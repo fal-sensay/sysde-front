@@ -1,5 +1,6 @@
 import type { IconName } from '@shared/ui/icon/icon.registry';
 
+import { POSTE_LABEL } from './settings.constants';
 import type { Poste } from './settings.models';
 
 /** « Voir » ouvre une consultation ; « Faire » autorise une action qui modifie des données. */
@@ -16,7 +17,8 @@ export interface PermissionDef {
   readonly section: string;
   readonly kind: PermissionKind;
   readonly label: string;
-  readonly description: string;
+  /** Explication complémentaire (absente quand le libellé suffit, comme avec le back). */
+  readonly description?: string;
   /** Droit nécessaire pour exercer celui-ci (une action suppose de voir l'écran). */
   readonly requires?: string;
 }
@@ -98,8 +100,21 @@ export const GRANTABLE_POSTES: readonly Poste[] = [
   'SE',
 ];
 
-/** Droits accordés à chaque poste (codes de `PERMISSIONS`). */
-export type PermissionGrants = Readonly<Record<Poste, readonly string[]>>;
+/** Un profil (colonne de la grille). */
+export interface PermissionProfile {
+  readonly code: string;
+  readonly label: string;
+}
+
+/** Ce que la grille affiche : colonnes (profils), sections et droits. Fourni par le back (`/permissions/catalogue`) ou par la démonstration. */
+export interface PermissionCatalog {
+  readonly profiles: readonly PermissionProfile[];
+  readonly sections: readonly PermissionSection[];
+  readonly permissions: readonly PermissionDef[];
+}
+
+/** Droits accordés à chaque profil (codes du catalogue). */
+export type PermissionGrants = Readonly<Record<string, readonly string[]>>;
 
 const ALL_BUT_SUPERVISOR = ['dashboard.voir', 'taches.voir', 'carte.voir'];
 
@@ -122,6 +137,13 @@ export const DEFAULT_GRANTS: PermissionGrants = {
   SE: ALL_BUT_SUPERVISOR,
 };
 
+/** Catalogue de la démonstration. */
+export const DEMO_CATALOG: PermissionCatalog = {
+  profiles: GRANTABLE_POSTES.map((code) => ({ code, label: POSTE_LABEL[code] })),
+  sections: PERMISSION_SECTIONS,
+  permissions: PERMISSIONS,
+};
+
 const BY_CODE = new Map(PERMISSIONS.map((permission) => [permission.code, permission]));
 
 export function permissionOf(code: string): PermissionDef | undefined {
@@ -136,22 +158,23 @@ export function withPermission(
   granted: readonly string[],
   code: string,
   enabled: boolean,
+  permissions: readonly PermissionDef[] = PERMISSIONS,
 ): readonly string[] {
   const next = new Set(granted);
   if (enabled) {
     next.add(code);
-    const required = permissionOf(code)?.requires;
+    const required = permissions.find((p) => p.code === code)?.requires;
     if (required) {
       next.add(required);
     }
   } else {
     next.delete(code);
-    for (const permission of PERMISSIONS) {
+    for (const permission of permissions) {
       if (permission.requires === code) {
         next.delete(permission.code);
       }
     }
   }
   // Ordre stable : celui du catalogue.
-  return PERMISSIONS.map((permission) => permission.code).filter((c) => next.has(c));
+  return permissions.map((permission) => permission.code).filter((c) => next.has(c));
 }

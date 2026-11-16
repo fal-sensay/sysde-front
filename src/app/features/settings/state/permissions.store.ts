@@ -1,27 +1,30 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
 
 import { toApiError } from '@core/http/api-error';
 import { ToastService } from '@core/notifications/toast.service';
 
 import { SettingsApi } from '../data/settings.api';
 import {
-  GRANTABLE_POSTES,
-  PERMISSIONS,
   withPermission,
+  type PermissionCatalog,
   type PermissionGrants,
 } from '../data/permissions.catalog';
-import type { Poste } from '../data/settings.models';
+import { LOCKED_FOR_ADMINISTRATOR } from '../data/permissions.mapper';
 
 export type PermissionsStatus = 'loading' | 'ready' | 'error';
 
-/** Droits par poste : version enregistrée, version en cours d'édition et enregistrement. */
+const EMPTY_CATALOG: PermissionCatalog = { profiles: [], sections: [], permissions: [] };
+
+/** Droits par profil : catalogue, version enregistrée, version en cours d'édition et enregistrement. */
 @Injectable()
 export class PermissionsStore {
   private readonly api = inject(SettingsApi).permissions;
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly _catalog = signal<PermissionCatalog>(EMPTY_CATALOG);
   private readonly _saved = signal<PermissionGrants | null>(null);
   private readonly _draft = signal<PermissionGrants | null>(null);
   private readonly _status = signal<PermissionsStatus>('loading');
@@ -32,7 +35,19 @@ export class PermissionsStore {
   readonly error = this._error.asReadonly();
   readonly saving = this._saving.asReadonly();
 
-  /** Cases modifiées depuis le dernier enregistrement, au format « poste|code ». */
+  /** Colonnes de la grille. */
+  readonly profiles = computed(() => this._catalog().profiles);
+  /** Lignes de la grille, groupées par section. */
+  readonly groups = computed(() => {
+    const { sections, permissions } = this._catalog();
+    return sections.map((section) => ({
+      ...section,
+      permissions: permissions.filter((permission) => permission.section === section.id),
+    }));
+  });
+  readonly total = computed(() => this._catalog().permissions.length);
+
+  /** Cases modifiées depuis le dernier enregistrement, au format « profil|code ». */
   readonly changed = computed(() => {
     const saved = this._saved();
     const draft = this._draft();
@@ -40,12 +55,13 @@ export class PermissionsStore {
     if (!saved || !draft) {
       return cells;
     }
-    for (const poste of GRANTABLE_POSTES) {
-      const before = new Set(saved[poste]);
-      const after = new Set(draft[poste]);
-      for (const { code } of PERMISSIONS) {
+    const { profiles, permissions } = this._catalog();
+    for (const { code: profile } of profiles) {
+      const before = new Set(saved[profile] ?? []);
+      const after = new Set(draft[profile] ?? []);
+      for (const { code } of permissions) {
         if (before.has(code) !== after.has(code)) {
-          cells.add(key(poste, code));
+          cells.add(key(profile, code));
         }
       }
     }
@@ -54,30 +70,40 @@ export class PermissionsStore {
   readonly changeCount = computed(() => this.changed().size);
   readonly dirty = computed(() => this.changeCount() > 0);
 
-  /** Nombre de droits accordés à chaque poste (en-têtes de colonnes). */
-  readonly counts = computed(() => {
+  /** Nombre de droits accordés à chaque profil (en-têtes de colonnes). */
+  readonly counts = computed<Readonly<Record<string, number>>>(() => {
     const draft = this._draft();
     return Object.fromEntries(
-      GRANTABLE_POSTES.map((poste) => [poste, draft?.[poste].length ?? 0]),
-    ) as Record<Poste, number>;
+      this._catalog().profiles.map((p) => [p.code, draft?.[p.code]?.length ?? 0]),
+    );
   });
 
-  has(poste: Poste, code: string): boolean {
-    return this._draft()?.[poste].includes(code) ?? false;
+  has(profile: string, code: string): boolean {
+    return this._draft()?.[profile]?.includes(code) ?? false;
   }
 
-  isChanged(poste: Poste, code: string): boolean {
-    return this.changed().has(key(poste, code));
+  isChanged(profile: string, code: string): boolean {
+    return this.changed().has(key(profile, code));
   }
 
-  toggle(poste: Poste, code: string): void {
+  /** L'administrateur ne peut pas se retirer la gestion des droits ni du référentiel (le back le refuserait). */
+  isLocked(profile: string, code: string): boolean {
+    return profile === 'AD' && LOCKED_FOR_ADMINISTRATOR.has(code);
+  }
+
+  toggle(profile: string, code: string): void {
     const draft = this._draft();
-    if (!draft) {
+    if (!draft || this.isLocked(profile, code)) {
       return;
     }
     this._draft.set({
       ...draft,
-      [poste]: withPermission(draft[poste], code, !this.has(poste, code)),
+      [profile]: withPermission(
+        draft[profile] ?? [],
+        code,
+        !this.has(profile, code),
+        this._catalog().permissions,
+      ),
     });
   }
 
@@ -88,11 +114,11 @@ export class PermissionsStore {
 
   load(): void {
     this._status.set('loading');
-    this.api
-      .load()
+    forkJoin({ catalog: this.api.catalog(), grants: this.api.load() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (grants) => {
+        next: ({ catalog, grants }) => {
+          this._catalog.set(catalog);
           this._saved.set(grants);
           this._draft.set(grants);
           this._status.set('ready');
@@ -128,6 +154,6 @@ export class PermissionsStore {
   }
 }
 
-function key(poste: Poste, code: string): string {
-  return `${poste}|${code}`;
+function key(profile: string, code: string): string {
+  return `${profile}|${code}`;
 }

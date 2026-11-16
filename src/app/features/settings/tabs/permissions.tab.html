@@ -1,6 +1,6 @@
 <ui-card
-  heading="Droits par poste"
-  subheading="Cochez ce que chaque poste peut voir ou faire dans l’application."
+  heading="Droits par profil"
+  subheading="Cochez ce que chaque profil peut voir ou faire dans l’application."
 >
   <div cardActions class="bar">
     @if (store.dirty()) {
@@ -36,7 +36,7 @@
 
   <p class="note">
     <ui-icon name="lock" />
-    Les administrateurs ont tous les droits, et les Paramètres leur restent réservés.
+    L’administrateur ne peut pas se retirer la gestion des droits ni celle du référentiel.
   </p>
 
   @switch (store.status()) {
@@ -58,29 +58,29 @@
       </ui-empty-state>
     }
     @default {
-      <div class="scroller" tabindex="0" role="region" aria-label="Tableau des droits par poste">
+      <div class="scroller" tabindex="0" role="region" aria-label="Tableau des droits par profil">
         <table class="matrix">
           <caption class="sr-only">
-            Droits accordés à chaque poste : une ligne par droit, une colonne par poste.
+            Droits accordés à chaque profil : une ligne par droit, une colonne par profil.
           </caption>
           <thead>
             <tr>
               <th scope="col" class="corner">Droit</th>
-              @for (poste of postes; track poste) {
+              @for (profile of store.profiles(); track profile.code) {
                 <th scope="col" class="poste">
-                  <span class="poste__code" [attr.title]="posteLabel[poste]">{{ poste }}</span>
-                  <span class="sr-only">{{ posteLabel[poste] }}</span>
+                  <span class="poste__code" [attr.title]="profile.label">{{ profile.code }}</span>
+                  <span class="sr-only">{{ profile.label }}</span>
                   <span class="poste__count" aria-hidden="true">
-                    {{ store.counts()[poste] }}/{{ total }}
+                    {{ store.counts()[profile.code] }}/{{ store.total() }}
                   </span>
                 </th>
               }
             </tr>
           </thead>
-          @for (group of groups; track group.id) {
+          @for (group of store.groups(); track group.id) {
             <tbody>
               <tr class="group">
-                <th scope="colgroup" [attr.colspan]="postes.length + 1">
+                <th scope="colgroup" [attr.colspan]="store.profiles().length + 1">
                   <ui-icon [name]="group.icon" />
                   {{ group.label }}
                 </th>
@@ -94,16 +94,19 @@
                         {{ permission.kind === 'voir' ? 'Voir' : 'Faire' }}
                       </span>
                     </span>
-                    <span class="what__hint">{{ permission.description }}</span>
+                    @if (permission.description) {
+                      <span class="what__hint">{{ permission.description }}</span>
+                    }
                   </th>
-                  @for (poste of postes; track poste) {
-                    <td [class.is-changed]="store.isChanged(poste, permission.code)">
+                  @for (profile of store.profiles(); track profile.code) {
+                    <td [class.is-changed]="store.isChanged(profile.code, permission.code)">
                       <input
                         type="checkbox"
                         class="cell"
-                        [checked]="store.has(poste, permission.code)"
-                        [attr.aria-label]="posteLabel[poste] + ' : ' + permission.label"
-                        (change)="toggle(poste, permission.code)"
+                        [checked]="store.has(profile.code, permission.code)"
+                        [disabled]="store.isLocked(profile.code, permission.code)"
+                        [attr.aria-label]="profile.label + ' : ' + permission.label"
+                        (change)="toggle(profile.code, permission.code)"
                       />
                     </td>
                   }

@@ -2,7 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_GRANTS, PERMISSIONS, withPermission } from '../data/permissions.catalog';
+import { of } from 'rxjs';
 import { DemoSettingsApi, SettingsApi } from '../data/settings.api';
+import { toPermissionCatalog } from '../data/permissions.mapper';
+import { ToastService } from '@core/notifications/toast.service';
 import { PermissionsStore } from './permissions.store';
 
 async function setup() {
@@ -72,6 +75,71 @@ describe('PermissionsStore', () => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(store.dirty()).toBe(false);
     expect(store.has('CF', 'reporting.voir')).toBe(true);
-    expect(store.counts().CF).toBe(DEFAULT_GRANTS.CF.length + 1);
+    expect(store.counts()['CF']).toBe((DEFAULT_GRANTS['CF']?.length ?? 0) + 1);
+  });
+});
+
+describe('PermissionsStore avec le back', () => {
+  const catalog = toPermissionCatalog({
+    profiles: [
+      { code: 'AD', label: 'Administrateur', order: 1 },
+      { code: 'CS', label: 'Chef secteur', order: 4 },
+    ],
+    permissions: [
+      { code: 'GERER_PERMISSIONS', domain: 'ADMINISTRATION', label: 'Ajuster les permissions' },
+      { code: 'VISUALISER_CARTE', domain: 'ANALYSE', label: 'Visualiser la carte' },
+    ],
+  });
+  const grants = { AD: ['GERER_PERMISSIONS'], CS: [] as string[] };
+
+  function setupBack() {
+    const saved: unknown[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        PermissionsStore,
+        { provide: ToastService, useValue: { show: () => undefined } },
+        {
+          provide: SettingsApi,
+          useValue: {
+            permissions: {
+              catalog: () => of(catalog),
+              load: () => of(grants),
+              save: (g: unknown) => {
+                saved.push(g);
+                return of(g);
+              },
+            },
+          },
+        },
+      ],
+    });
+    const store = TestBed.inject(PermissionsStore);
+    store.load();
+    return { store, saved };
+  }
+
+  it('affiche les profils et les droits du back', () => {
+    const { store } = setupBack();
+    expect(store.status()).toBe('ready');
+    expect(store.profiles().map((p) => p.code)).toEqual(['AD', 'CS']);
+    expect(store.total()).toBe(2);
+    expect(store.counts()).toEqual({ AD: 1, CS: 0 });
+  });
+
+  it("n'autorise pas l'administrateur à se retirer la gestion des droits", () => {
+    const { store } = setupBack();
+    expect(store.isLocked('AD', 'GERER_PERMISSIONS')).toBe(true);
+    store.toggle('AD', 'GERER_PERMISSIONS');
+    expect(store.dirty()).toBe(false);
+    expect(store.has('AD', 'GERER_PERMISSIONS')).toBe(true);
+  });
+
+  it('enregistre le bloc complet des droits modifiés', () => {
+    const { store, saved } = setupBack();
+    store.toggle('CS', 'VISUALISER_CARTE');
+    expect(store.changeCount()).toBe(1);
+    store.save();
+    expect(saved).toEqual([{ AD: ['GERER_PERMISSIONS'], CS: ['VISUALISER_CARTE'] }]);
+    expect(store.dirty()).toBe(false);
   });
 });

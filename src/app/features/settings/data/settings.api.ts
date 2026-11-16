@@ -15,7 +15,13 @@ import {
   type PageDto,
 } from './settings.mapper';
 
-import { DEFAULT_GRANTS, type PermissionGrants } from './permissions.catalog';
+import {
+  DEFAULT_GRANTS,
+  DEMO_CATALOG,
+  type PermissionCatalog,
+  type PermissionGrants,
+} from './permissions.catalog';
+import { toPermissionCatalog, type PermissionCatalogDto } from './permissions.mapper';
 import {
   DEMO_ACTIVITIES,
   DEMO_ATTRIBUTIONS,
@@ -60,6 +66,8 @@ export interface Crud<T extends { readonly id: string }, I> {
 
 /** Lecture et enregistrement des droits de chaque poste (un seul bloc, enregistré d'un coup). */
 export interface PermissionsResource {
+  /** Profils, sections et droits de la grille. */
+  catalog(): Observable<PermissionCatalog>;
   load(): Observable<PermissionGrants>;
   save(grants: PermissionGrants): Observable<PermissionGrants>;
 }
@@ -89,6 +97,12 @@ export abstract class SettingsApi {
 
 class HttpPermissions implements PermissionsResource {
   constructor(private readonly http: HttpClient) {}
+
+  catalog(): Observable<PermissionCatalog> {
+    return this.http
+      .get<PermissionCatalogDto>('/permissions/catalogue')
+      .pipe(map(toPermissionCatalog));
+  }
 
   load(): Observable<PermissionGrants> {
     return this.http.get<PermissionGrants>('/permissions');
@@ -274,6 +288,10 @@ class MemoryCrud<T extends { readonly id: string }, I> implements Crud<T, I> {
 
 class MemoryPermissions implements PermissionsResource {
   private grants: PermissionGrants = DEFAULT_GRANTS;
+
+  catalog(): Observable<PermissionCatalog> {
+    return of(DEMO_CATALOG).pipe(delay(LATENCY_MS));
+  }
 
   load(): Observable<PermissionGrants> {
     return of(this.grants).pipe(delay(LATENCY_MS));
