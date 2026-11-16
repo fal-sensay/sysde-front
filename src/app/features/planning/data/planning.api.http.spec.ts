@@ -3,12 +3,31 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
+import { CurrentUser } from '@core/auth/current-user';
+
 import { HttpPlanningApi } from './planning.api';
 
 function setup() {
-  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      {
+        provide: CurrentUser,
+        useValue: { user: () => ({ sector: { code: 'S1', name: 'Nord' } }) },
+      },
+    ],
+  });
   return { api: TestBed.inject(HttpPlanningApi), http: TestBed.inject(HttpTestingController) };
 }
+
+const PLAN = {
+  id: 'p1',
+  account: { id: 'c1', profile: 'MO' },
+  year: 2026,
+  status: 'BROUILLON',
+  lines: [],
+};
 
 describe('HttpPlanningApi', () => {
   it('cible le planning de l’utilisateur connecté sans userId', () => {
@@ -33,5 +52,66 @@ describe('HttpPlanningApi', () => {
     expect(
       http.expectOne('/plannings/collaborateurs/u7/soumission?annee=2026').request.method,
     ).toBe('POST');
+  });
+
+  it('enregistre les lignes avec lot, section et référence de plantation résolus', () => {
+    const { api, http } = setup();
+    let saved: unknown;
+    api
+      .saveLines(2026, [
+        {
+          date: '2026-03-02',
+          endDate: '2026-03-02',
+          activityId: 'a1:MO',
+          place: 'Lot 3 · B',
+          plantation: 'PL-9',
+        },
+      ])
+      .subscribe((plan) => (saved = plan));
+    http.expectOne('/secteurs').flush([
+      { id: 'sec1', code: 'S1' },
+      { id: 'sec2', code: 'S2' },
+    ]);
+    http.expectOne('/lots').flush([
+      { id: 'lot3', sectorId: 'sec1', number: 3 },
+      { id: 'autre', sectorId: 'sec2', number: 3 },
+    ]);
+    http.expectOne('/sections').flush([{ id: 'sb', lotId: 'lot3', name: 'B' }]);
+    const put = http.expectOne('/plannings/mon-planning/lignes?annee=2026');
+    expect(put.request.body).toEqual([
+      {
+        date: '2026-03-02',
+        endDate: '2026-03-02',
+        activityId: 'a1',
+        lotId: 'lot3',
+        sectionId: 'sb',
+        plantationRef: 'PL-9',
+      },
+    ]);
+    put.flush(PLAN);
+    expect(saved).toMatchObject({ userId: 'c1', status: 'BROUILLON' });
+  });
+
+  it('refuse un lieu inconnu avant tout envoi, avec le numéro de ligne', () => {
+    const { api, http } = setup();
+    let message = '';
+    api
+      .saveLines(2026, [
+        { date: '2026-03-02', endDate: '2026-03-02', activityId: 'a1:MO', place: 'Lot 9' },
+      ])
+      .subscribe({ error: (e: Error) => (message = e.message) });
+    http.expectOne('/secteurs').flush([{ id: 'sec1', code: 'S1' }]);
+    http.expectOne('/lots').flush([{ id: 'lot3', sectorId: 'sec1', number: 3 }]);
+    http.expectOne('/sections').flush([]);
+    http.expectNone('/plannings/mon-planning/lignes?annee=2026');
+    expect(message).toBe("Ligne 1 : le lot 9 n'existe pas dans votre secteur.");
+  });
+
+  it('rejette avec le motif sous la clé reason et retire le poste de l’activité', () => {
+    const { api, http } = setup();
+    api.decide('p1', { approve: false, reason: 'Dates' }).subscribe();
+    api.decideActivity('p1', 'a1:MO', { approve: true }).subscribe();
+    expect(http.expectOne('/plannings/p1/rejet').request.body).toEqual({ reason: 'Dates' });
+    expect(http.expectOne('/plannings/p1/activites/a1/validation').request.method).toBe('POST');
   });
 });

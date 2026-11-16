@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { delay, of, throwError, type Observable } from 'rxjs';
+import { delay, forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
 
 import { PLANNING_POSTES } from '@core/auth/access';
 import { APP_CONFIG } from '@core/config/app-config';
@@ -11,6 +11,14 @@ import { uniqueId } from '@shared/util/ids';
 
 import { DEMO_ACTIVITIES, DEMO_USERS } from '../../settings/data/settings.demo';
 import { DEMO_PLANS } from './planning.demo';
+import {
+  backActivityId,
+  toPlan,
+  toPlans,
+  type AnnualPlanDto,
+  type PlanLineInputDto,
+} from './planning.mapper';
+import { resolvePlace, type LotRef, type SectionRef } from './planning.places';
 import type { AnnualPlan, PlanDecision, PlanLineInput } from './planning.models';
 import {
   checkFrequency,
@@ -65,14 +73,17 @@ export abstract class PlanningApi {
 @Injectable({ providedIn: 'root' })
 export class HttpPlanningApi extends PlanningApi {
   private readonly http = inject(HttpClient);
+  private readonly currentUser = inject(CurrentUser);
 
-  /** Planning de l'utilisateur connecté, ou celui d'un collaborateur quand `userId` est donné. */
+  /** Planning de l'utilisateur connecté, ou celui d'un collaborateur (compte) quand `userId` est donné. */
   private base(userId?: string): string {
     return userId ? `/plannings/collaborateurs/${userId}` : '/plannings/mon-planning';
   }
 
   mine(year: number, userId?: string): Observable<AnnualPlan> {
-    return this.http.get<AnnualPlan>(this.base(userId), { params: { annee: year } });
+    return this.http
+      .get<AnnualPlanDto>(this.base(userId), { params: { annee: year } })
+      .pipe(map(toPlan));
   }
 
   saveLines(
@@ -80,41 +91,49 @@ export class HttpPlanningApi extends PlanningApi {
     lines: readonly PlanLineInput[],
     userId?: string,
   ): Observable<AnnualPlan> {
-    return this.http.put<AnnualPlan>(`${this.base(userId)}/lignes`, lines, {
-      params: { annee: year },
-    });
+    return this.inputs(lines).pipe(
+      switchMap((body) =>
+        this.http.put<AnnualPlanDto>(`${this.base(userId)}/lignes`, body, {
+          params: { annee: year },
+        }),
+      ),
+      map(toPlan),
+    );
   }
 
   submit(year: number, userId?: string): Observable<AnnualPlan> {
-    return this.http.post<AnnualPlan>(
-      `${this.base(userId)}/soumission`,
-      {},
-      { params: { annee: year } },
-    );
+    return this.http
+      .post<AnnualPlanDto>(`${this.base(userId)}/soumission`, {}, { params: { annee: year } })
+      .pipe(map(toPlan));
   }
 
   submitActivity(year: number, activityId: string): Observable<AnnualPlan> {
-    return this.http.post<AnnualPlan>(
-      `/plannings/mon-planning/activites/${activityId}/soumission`,
-      {},
-      { params: { annee: year } },
-    );
+    return this.http
+      .post<AnnualPlanDto>(
+        `/plannings/mon-planning/activites/${backActivityId(activityId)}/soumission`,
+        {},
+        { params: { annee: year } },
+      )
+      .pipe(map(toPlan));
   }
 
+  /** Le back n'a plus de « à valider » : l'équipe du secteur contient déjà tous les plannings, le tri se fait ici. */
   toReview(year: number): Observable<readonly AnnualPlan[]> {
-    return this.http.get<readonly AnnualPlan[]>('/plannings/a-valider', {
-      params: { annee: year },
-    });
+    return this.team(year);
   }
 
   team(year: number): Observable<readonly AnnualPlan[]> {
-    return this.http.get<readonly AnnualPlan[]>('/plannings/equipe', { params: { annee: year } });
+    return this.http
+      .get<readonly AnnualPlanDto[]>('/plannings/equipe', { params: { annee: year } })
+      .pipe(map(toPlans));
   }
 
   decide(planId: string, decision: PlanDecision): Observable<AnnualPlan> {
-    return decision.approve
-      ? this.http.post<AnnualPlan>(`/plannings/${planId}/validation`, {})
-      : this.http.post<AnnualPlan>(`/plannings/${planId}/rejet`, { motif: decision.reason });
+    return (
+      decision.approve
+        ? this.http.post<AnnualPlanDto>(`/plannings/${planId}/validation`, {})
+        : this.http.post<AnnualPlanDto>(`/plannings/${planId}/rejet`, { reason: decision.reason })
+    ).pipe(map(toPlan));
   }
 
   decideActivity(
@@ -122,10 +141,56 @@ export class HttpPlanningApi extends PlanningApi {
     activityId: string,
     decision: PlanDecision,
   ): Observable<AnnualPlan> {
-    const base = `/plannings/${planId}/activites/${activityId}`;
-    return decision.approve
-      ? this.http.post<AnnualPlan>(`${base}/validation`, {})
-      : this.http.post<AnnualPlan>(`${base}/rejet`, { motif: decision.reason });
+    const base = `/plannings/${planId}/activites/${backActivityId(activityId)}`;
+    return (
+      decision.approve
+        ? this.http.post<AnnualPlanDto>(`${base}/validation`, {})
+        : this.http.post<AnnualPlanDto>(`${base}/rejet`, { reason: decision.reason })
+    ).pipe(map(toPlan));
+  }
+
+  /** Lignes du front → corps du back : activité sans le profil, lieu résolu en lot et section, plantation en référence. */
+  private inputs(lines: readonly PlanLineInput[]): Observable<readonly PlanLineInputDto[]> {
+    if (lines.length === 0) {
+      return of([]);
+    }
+    return this.places().pipe(
+      switchMap(({ lots, sections }) => {
+        const body: PlanLineInputDto[] = [];
+        for (const [index, line] of lines.entries()) {
+          const result = resolvePlace(line.place, lots, sections);
+          if (!result.ok) {
+            return throwError(() => new ApiError(400, `Ligne ${index + 1} : ${result.message}`));
+          }
+          body.push({
+            date: line.date,
+            endDate: line.endDate,
+            activityId: backActivityId(line.activityId),
+            lotId: result.place.lotId,
+            ...(result.place.sectionId ? { sectionId: result.place.sectionId } : {}),
+            ...(line.plantation ? { plantationRef: line.plantation } : {}),
+          });
+        }
+        return of(body);
+      }),
+    );
+  }
+
+  /** Lots (de mon secteur) et sections du référentiel, pour résoudre les lieux saisis. */
+  private places(): Observable<{ lots: readonly LotRef[]; sections: readonly SectionRef[] }> {
+    const code = this.currentUser.user().sector?.code;
+    return forkJoin({
+      sectors: this.http.get<readonly { id: string; code: string }[]>('/secteurs'),
+      lots: this.http.get<readonly LotRef[]>('/lots'),
+      sections: this.http.get<readonly SectionRef[]>('/sections'),
+    }).pipe(
+      map(({ sectors, lots, sections }) => {
+        const own = new Set(sectors.filter((s) => s.code === code).map((s) => s.id));
+        const mine = lots.filter((l) => own.has(l.sectorId));
+        const ids = new Set(mine.map((l) => l.id));
+        return { lots: mine, sections: sections.filter((s) => ids.has(s.lotId)) };
+      }),
+    );
   }
 }
 

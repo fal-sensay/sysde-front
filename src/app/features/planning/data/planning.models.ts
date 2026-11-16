@@ -12,10 +12,13 @@ export interface PlanLine {
   readonly activityId: string;
   /** Lot ou section concerné, en texte libre (« Lot 3 », « Section B »). */
   readonly place: string;
+  /** Identifiants du lot et de la section (back réel) ; absents en démonstration et tant que le lieu n'est pas résolu. */
+  readonly lotId?: string;
+  readonly sectionId?: string;
   /** Nom de la plantation visitée ; renseigné pour les activités de catégorie Visite. */
   readonly plantation?: string;
 }
-export type PlanLineInput = Omit<PlanLine, 'id'>;
+export type PlanLineInput = Omit<PlanLine, 'id' | 'lotId' | 'sectionId'>;
 
 /** Dernier rejet par le chef secteur ; conservé jusqu'à la nouvelle soumission. */
 export interface PlanRejection {
