@@ -41,16 +41,16 @@
         <div class="alert" role="alert">{{ error() }}</div>
       }
 
-      <ui-field label="Adresse e-mail" [control]="form.controls.email">
+      <ui-field [label]="demo ? 'Adresse e-mail' : 'Matricule'" [control]="form.controls.email">
         <span class="input-wrap">
-          <ui-icon name="mail" />
+          <ui-icon [name]="demo ? 'mail' : 'user'" />
           <input
             class="ui-input"
-            type="email"
+            [type]="demo ? 'email' : 'text'"
             formControlName="email"
             autocomplete="username"
-            placeholder="prenom.nom@organisation.ci"
-            inputmode="email"
+            [placeholder]="demo ? 'prenom.nom@organisation.ci' : 'SAPH-00348'"
+            [attr.inputmode]="demo ? 'email' : 'text'"
           />
         </span>
       </ui-field>
@@ -90,22 +90,6 @@
       <button ui-button variant="primary" type="submit" class="submit" [loading]="loading()">
         Se connecter <ui-icon name="arrowRight" />
       </button>
-
-      @if (demo) {
-        <section class="demo" aria-label="Comptes de démonstration">
-          <p class="demo__title">Mode démonstration : choisissez un compte</p>
-          <ul class="demo__list">
-            @for (account of accounts; track account.email) {
-              <li>
-                <button type="button" class="demo__item" (click)="useAccount(account)">
-                  <span class="demo__name">{{ account.label }}</span>
-                  <span class="demo__detail">{{ account.detail }}</span>
-                </button>
-              </li>
-            }
-          </ul>
-        </section>
-      }
     </form>
   </main>
 </div>

@@ -1,8 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { delay, of } from 'rxjs';
+import { delay, map, of } from 'rxjs';
 
+import { toDashboardData, type DashboardDto } from './dashboard.mapper';
 import type { DashboardData } from './dashboard.models';
 import { DEMO_DASHBOARD } from './dashboard.demo';
 import type { DashboardScope } from './dashboard.profile';
@@ -19,17 +20,15 @@ export class HttpDashboardApi extends DashboardApi {
   private readonly http = inject(HttpClient);
 
   load(scope: DashboardScope): Observable<DashboardData> {
-    let params = new HttpParams().set('profile', scope.profile).set('operator', scope.operator);
-    if (scope.sector) {
-      params = params.set('sector', scope.sector);
-    }
+    // L'étendue vient du compte (jeton) : on n'envoie que les vrais filtres.
+    let params = new HttpParams();
     if (scope.filterOperator) {
       params = params.set('filterOperator', scope.filterOperator);
     }
     if (scope.filterSector) {
       params = params.set('filterSector', scope.filterSector);
     }
-    return this.http.get<DashboardData>('/dashboard', { params });
+    return this.http.get<DashboardDto>('/dashboard', { params }).pipe(map(toDashboardData));
   }
 }
 

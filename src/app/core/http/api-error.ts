@@ -24,6 +24,19 @@ const MESSAGES: Readonly<Record<number, string>> = {
 const SERVER_ERROR_MESSAGE = 'Le serveur a rencontré une erreur. Réessayez dans un instant.';
 const FALLBACK_MESSAGE = "Une erreur inattendue s'est produite. Réessayez dans un instant.";
 
+/**
+ * Message écrit par le back (corps RFC 9457, champ `message`, en français) : il explique la règle en cause
+ * (« Matricule ou mot de passe incorrect. », « Cette section n'appartient pas à ce lot. »…). On le garde pour les erreurs
+ * 4xx et 502/503 ; une erreur serveur 500 reste générique (rien d'utile à montrer).
+ */
+function serverMessage(error: HttpErrorResponse): string | null {
+  const retained =
+    (error.status >= 400 && error.status < 500) || error.status === 502 || error.status === 503;
+  const body: unknown = error.error;
+  const message = body && typeof body === 'object' ? (body as { message?: unknown }).message : null;
+  return retained && typeof message === 'string' && message.trim() ? message : null;
+}
+
 /** Convertit n'importe quelle erreur levée par un appel HTTP en `ApiError`. */
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) {
@@ -31,7 +44,9 @@ export function toApiError(error: unknown): ApiError {
   }
   if (error instanceof HttpErrorResponse) {
     const message =
-      MESSAGES[error.status] ?? (error.status >= 500 ? SERVER_ERROR_MESSAGE : FALLBACK_MESSAGE);
+      serverMessage(error) ??
+      MESSAGES[error.status] ??
+      (error.status >= 500 ? SERVER_ERROR_MESSAGE : FALLBACK_MESSAGE);
     return new ApiError(error.status, message, error);
   }
   return new ApiError(-1, FALLBACK_MESSAGE, error);

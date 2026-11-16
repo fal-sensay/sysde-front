@@ -17,6 +17,27 @@ describe('toApiError', () => {
     expect(toApiError(new HttpErrorResponse({ status: 503 })).message).toContain('serveur');
   });
 
+  it('garde le message du back pour une erreur 4xx', () => {
+    const error = toApiError(
+      new HttpErrorResponse({
+        status: 401,
+        error: { code: 'IDENTIFIANTS_INVALIDES', message: 'Matricule ou mot de passe incorrect.' },
+      }),
+    );
+    expect(error.status).toBe(401);
+    expect(error.message).toBe('Matricule ou mot de passe incorrect.');
+  });
+
+  it("ignore le corps d'une erreur 500 et un message absent", () => {
+    expect(
+      toApiError(new HttpErrorResponse({ status: 500, error: { message: 'trace interne' } }))
+        .message,
+    ).toContain('serveur');
+    expect(toApiError(new HttpErrorResponse({ status: 409, error: {} })).message).toContain(
+      'conflit',
+    );
+  });
+
   it('laisse passer une ApiError et enveloppe le reste', () => {
     const original = new ApiError(409, 'conflit');
     expect(toApiError(original)).toBe(original);

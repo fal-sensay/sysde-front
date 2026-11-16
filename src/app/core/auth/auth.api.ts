@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { map, type Observable } from 'rxjs';
 
+import { toSession, type LoginResponseDto } from './auth.mapper';
 import type { Credentials, PasswordChange, Session } from './auth.models';
 
 /** Accès à l'authentification ; deux implémentations interchangeables (démo et HTTP). */
@@ -18,8 +19,14 @@ export abstract class AuthApi {
 export class HttpAuthApi extends AuthApi {
   private readonly http = inject(HttpClient);
 
-  login(credentials: Credentials): Observable<Session> {
-    return this.http.post<Session>('/auth/login', credentials);
+  /**
+   * Le back identifie par **matricule** (ex. SAPH-00348), pas par e-mail : un e-mail peut être partagé par plusieurs comptes
+   * d'une même personne. Le champ `email` des identifiants porte donc le matricule en mode HTTP.
+   */
+  login({ email, password }: Credentials): Observable<Session> {
+    return this.http
+      .post<LoginResponseDto>('/auth/login', { matricule: email.trim(), password })
+      .pipe(map(toSession));
   }
 
   changePassword({ currentPassword, newPassword }: PasswordChange): Observable<void> {

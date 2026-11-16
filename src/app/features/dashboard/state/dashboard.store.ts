@@ -11,6 +11,7 @@ import type { IconName } from '@shared/ui/icon/icon.registry';
 import { formatInteger, formatPercentRounded } from '@shared/util/format';
 import { monthShortLabel } from '@shared/util/months';
 
+import { SettingsApi } from '../../settings/data/settings.api';
 import { DashboardApi } from '../data/dashboard.api';
 import {
   ALL_OPERATORS,
@@ -64,6 +65,8 @@ export class DashboardStore {
   private readonly clock = inject(Clock);
   private readonly currentUser = inject(CurrentUser);
   private readonly destroyRef = inject(DestroyRef);
+  /** Référentiel des opérateurs, pour le filtre de l'administrateur (facultatif : absent, la liste de repli sert). */
+  private readonly settings = inject(SettingsApi, { optional: true });
 
   private readonly _status = signal<LoadStatus>('loading');
   private readonly _data = signal<DashboardData | null>(null);
@@ -72,6 +75,8 @@ export class DashboardStore {
   private readonly _sector = signal(ALL_SECTORS);
   private readonly _sectors = signal<readonly { code: string; name: string }[]>([]);
   private readonly _period = signal<PeriodId>(DEFAULT_PERIOD);
+  /** Opérateurs techniques proposés à l'administrateur ; liste de repli tant que le référentiel n'est pas chargé. */
+  private readonly _operators = signal<readonly string[]>(FILTER_OPERATORS);
 
   readonly status = this._status.asReadonly();
   readonly error = this._error.asReadonly();
@@ -84,10 +89,10 @@ export class DashboardStore {
   ]);
   /** Le chef de département filtre par secteur de son opérateur. */
   readonly filtersBySector = computed(() => this.profile().id === 'operateur');
-  readonly operatorOptions = [
+  readonly operatorOptions = computed(() => [
     { value: ALL_OPERATORS, label: 'Tous les opérateurs' },
-    ...FILTER_OPERATORS.map((o) => ({ value: o, label: o })),
-  ];
+    ...this._operators().map((o) => ({ value: o, label: o })),
+  ]);
   /** L'administrateur filtre par opérateur ; les autres profils par période. */
   readonly filtersByOperator = computed(() => this.profile().id === 'organisme');
 
@@ -125,7 +130,8 @@ export class DashboardStore {
     }
     const produced = data.monthly.map((m) => m.produced);
     const lastTarget = data.monthly[data.monthly.length - 1]?.target ?? 0;
-    return [
+    const unavailable = new Set<string>(data.unavailable ?? []);
+    const all: readonly KpiView[] = [
       {
         id: 'production',
         label: this.profile().kpi.production,
@@ -167,11 +173,48 @@ export class DashboardStore {
         hint: 'Part du programme du mois',
       },
     ];
+    // Ce que le back ne fournit pas (production, planteurs, hectares) n'est pas affiché : pas de « 0 » trompeur.
+    const hidden: Readonly<Record<string, string>> = {
+      production: 'PRODUCTION',
+      planters: 'PLANTEURS',
+      hectares: 'HECTARES',
+    };
+    return all.filter((k) => !unavailable.has(hidden[k.id] ?? ''));
   });
 
-  readonly chartLabels = computed(() => this.window().map((m) => monthShortLabel(m.month)));
+  /** Production fournie ? Sinon le graphique montre les visites par mois. */
+  readonly hasProduction = computed(
+    () => !(this._data()?.unavailable ?? []).includes('PRODUCTION'),
+  );
+  readonly chartHeading = computed(() =>
+    this.hasProduction() ? this.profile().chartHeading : 'Visites par mois',
+  );
+  readonly chartSubheading = computed(() =>
+    this.hasProduction()
+      ? this.profile().chartSubheading
+      : 'Visites validées, prévues et réalisées, sur les derniers mois',
+  );
+  readonly chartAriaLabel = computed(() =>
+    this.hasProduction()
+      ? "Production mensuelle de caoutchouc sec comparée à l'objectif"
+      : 'Visites prévues et réalisées par mois',
+  );
+  readonly chartUnit = computed(() => (this.hasProduction() ? 't' : 'visites'));
+
+  readonly chartLabels = computed(() =>
+    this.hasProduction()
+      ? this.window().map((m) => monthShortLabel(m.month))
+      : this.visitWindow().map((m) => monthShortLabel(m.month)),
+  );
 
   readonly chartSeries = computed<readonly AreaSeries[]>(() => {
+    if (!this.hasProduction()) {
+      const visits = this.visitWindow();
+      return [
+        { name: 'Prévues', tone: 'violet', values: visits.map((m) => m.planned) },
+        { name: 'Réalisées', tone: 'green', values: visits.map((m) => m.done) },
+      ];
+    }
     const months = this.window();
     return [
       { name: 'Production', tone: 'green', values: months.map((m) => m.produced) },
@@ -185,7 +228,7 @@ export class DashboardStore {
       ? [
           { name: 'Réalisées', value: visits.done, tone: 'green' },
           { name: 'Planifiées', value: visits.planned, tone: 'mint' },
-          { name: 'Reportées', value: visits.postponed, tone: 'violet' },
+          { name: 'En retard', value: visits.postponed, tone: 'violet' },
         ]
       : [];
   });
@@ -208,6 +251,27 @@ export class DashboardStore {
       }))
       .sort((a, b) => a.daysLeft - b.daysLeft);
   });
+
+  constructor() {
+    // Les opérateurs à filtrer sont ceux du référentiel (le back refuse un opérateur inconnu), pas une liste figée.
+    if (this.settings && this.filtersByOperator()) {
+      this.settings.operators
+        .list()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: (operators) => {
+            const acronyms = operators
+              .filter((o) => o.type === 'TECHNIQUE' && o.active)
+              .map((o) => o.acronym)
+              .sort();
+            if (acronyms.length > 0) {
+              this._operators.set(acronyms);
+            }
+          },
+          error: () => undefined, // la liste de repli reste en place
+        });
+    }
+  }
 
   load(): void {
     this._status.set('loading');
@@ -242,6 +306,11 @@ export class DashboardStore {
   setPeriod(period: PeriodId): void {
     this._period.set(period);
   }
+
+  private readonly visitWindow = computed(() => {
+    const months = PERIOD_OPTIONS.find((o) => o.value === this._period())?.months ?? 12;
+    return lastMonths(this._data()?.visitMonths ?? [], months);
+  });
 
   private readonly window = computed(() => {
     const months = PERIOD_OPTIONS.find((o) => o.value === this._period())?.months ?? 12;

@@ -42,6 +42,17 @@ export interface VisitBreakdown {
   readonly postponed: number;
 }
 
+/** Blocs que le back ne sait pas (encore) fournir : le tableau de bord les masque. */
+export type UnavailableBlock = 'PRODUCTION' | 'PLANTEURS' | 'HECTARES' | 'RAPPORTS';
+
+/** Visites prévues et réalisées d'un mois (validées), fournies par le back. */
+export interface VisitMonth {
+  /** Mois au format aaaa-mm. */
+  readonly month: string;
+  readonly planned: number;
+  readonly done: number;
+}
+
 /** Données brutes renvoyées par `GET /dashboard`. */
 export interface DashboardData {
   readonly monthly: readonly MonthlyProduction[];
@@ -56,4 +67,8 @@ export interface DashboardData {
   readonly deadlines: readonly Deadline[];
   /** Secteurs de l'opérateur, pour le filtre du chef de département. */
   readonly sectors?: readonly { readonly code: string; readonly name: string }[];
+  /** Absent en démonstration ; avec le back : ce qui n'est pas fourni (production, planteurs, hectares, rapports). */
+  readonly unavailable?: readonly UnavailableBlock[];
+  /** Visites par mois (12 derniers mois), quand la production n'est pas fournie. */
+  readonly visitMonths?: readonly VisitMonth[];
 }

@@ -8,7 +8,6 @@ import { APP_CONFIG } from '@core/config/app-config';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { FieldComponent } from '@shared/ui/field/field.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
-import { DEMO_ACCOUNTS, type DemoAccount } from './data/demo-accounts';
 import { ThemeToggleComponent } from '@shared/ui/theme-toggle/theme-toggle.component';
 
 @Component({
@@ -31,7 +30,8 @@ export class LoginPage {
   protected readonly demo = inject(APP_CONFIG).useDemoData;
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    // Mode démonstration : adresse e-mail. Mode HTTP : matricule (ex. SAPH-00348), identifiant du back.
+    email: ['', this.demo ? [Validators.required, Validators.email] : [Validators.required]],
     password: ['', [Validators.required]],
     remember: [true],
   });
@@ -39,19 +39,11 @@ export class LoginPage {
   protected readonly loading = signal(false);
   protected readonly error = signal('');
 
-  protected readonly accounts = DEMO_ACCOUNTS;
-
   protected readonly points = [
     { icon: 'map', text: 'Suivi des secteurs, lots et parcelles sur une carte unique' },
     { icon: 'clipboard', text: 'Tâches et contrats de l’encadrement technique centralisés' },
     { icon: 'layers', text: 'Données synchronisées avec l’application mobile hors ligne' },
   ] as const;
-
-  /** Pré-remplit le formulaire avec un compte de démonstration. */
-  protected useAccount(account: DemoAccount): void {
-    this.error.set('');
-    this.form.patchValue({ email: account.email, password: account.password });
-  }
 
   protected submit(): void {
     this.error.set('');

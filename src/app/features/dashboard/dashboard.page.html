@@ -2,7 +2,7 @@
   @if (store.filtersByOperator()) {
     <ui-period-select
       label="Opérateur"
-      [options]="store.operatorOptions"
+      [options]="store.operatorOptions()"
       [value]="store.operator()"
       (valueChange)="store.setOperator($event)"
     />
@@ -74,13 +74,10 @@
     </section>
 
     <div class="lower">
-      <ui-card
-        [heading]="store.profile().chartHeading"
-        [subheading]="store.profile().chartSubheading"
-      >
+      <ui-card [heading]="store.chartHeading()" [subheading]="store.chartSubheading()">
         <ui-area-chart
-          ariaLabel="Production mensuelle de caoutchouc sec comparée à l'objectif"
-          unit="t"
+          [ariaLabel]="store.chartAriaLabel()"
+          [unit]="store.chartUnit()"
           [labels]="store.chartLabels()"
           [series]="store.chartSeries()"
         />
@@ -92,7 +89,7 @@
           [subheading]="formatPercentRounded(store.visitCompletion()) + ' du programme réalisé'"
         >
           <ui-donut
-            ariaLabel="Répartition des visites du mois : réalisées, planifiées et reportées"
+            ariaLabel="Répartition des visites du mois : réalisées, planifiées et en retard"
             caption="visites"
             [slices]="store.visitSlices()"
           />
