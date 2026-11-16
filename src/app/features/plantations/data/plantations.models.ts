@@ -7,7 +7,7 @@ export const STAGE_LABEL: Readonly<Record<PlantationStage, string>> = {
 };
 
 /**
- * Plantation telle que SysDE l'affiche. Les plantations viennent d'une base externe
+ * Plantation telle que SysDE l'affiche. Les plantations viennent d'une base externe, via le back
  * (voir `plantations.mapper.ts`) : SysDE les consulte, il ne les crée ni ne les modifie.
  */
 export interface Plantation {
@@ -31,28 +31,25 @@ export interface Plantation {
   readonly geolocated: boolean;
 }
 
-/**
- * Enregistrement renvoyé par l'API externe. Contrat PROVISOIRE : à aligner sur la
- * documentation de l'API quand elle sera fournie ; seul le mapper en dépend.
- */
+/** Plantation telle que la renvoie le back (`GET /plantations`, vocabulaire camelCase) ; les champs `null` sont absents. */
 export interface PlantationDto {
   readonly id: string;
   readonly code: string;
-  readonly planteur_nom: string;
-  readonly planteur_telephone?: string | null;
+  readonly planterName: string;
+  readonly planterPhone?: string | null;
   readonly village?: string | null;
-  readonly operateur: string;
-  readonly secteur_code: string;
-  readonly secteur_nom: string;
+  /** Acronyme de l'opérateur titulaire du lot dans SysDE. */
+  readonly operator: string;
+  readonly sectorCode: string;
+  readonly sectorName: string;
   readonly lot: number;
   readonly section: string;
   /** Affectation faite dans SysDE (section créée par le chef secteur). */
-  readonly section_id?: string | null;
-  readonly section_nom?: string | null;
-  readonly superficie_ha: number;
-  readonly annee_plantation?: number | null;
+  readonly sectionId?: string | null;
+  readonly sectionName?: string | null;
+  readonly hectares: number;
+  readonly plantedYear?: number | null;
   readonly clone?: string | null;
-  readonly en_saignee?: boolean | null;
-  readonly latitude?: number | null;
-  readonly longitude?: number | null;
+  readonly stage: PlantationStage;
+  readonly geolocated: boolean;
 }

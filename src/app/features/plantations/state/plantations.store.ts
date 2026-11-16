@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
 
 import { CurrentUser } from '@core/auth/current-user';
+import { toApiError } from '@core/http/api-error';
 import { ToastService } from '@core/notifications/toast.service';
 
 import { SettingsApi } from '../../settings/data/settings.api';
@@ -134,9 +135,9 @@ export class PlantationsStore {
           this.toast.show(message, 'success');
           done();
         },
-        error: () => {
+        error: (error: unknown) => {
           this._saving.set(false);
-          this.toast.show('L’affectation n’a pas pu être enregistrée. Réessayez.', 'error');
+          this.toast.show(toApiError(error).message, 'error');
         },
       });
   }
