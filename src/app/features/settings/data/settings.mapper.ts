@@ -50,6 +50,7 @@ export interface AccountDto {
   readonly firstName: string;
   readonly email?: string | null;
   readonly phone?: string | null;
+  readonly number?: string | null;
   readonly status: string;
   readonly sectorId?: string | null;
   readonly lotNumber?: number | null;
@@ -65,25 +66,23 @@ export interface PageDto<T> {
 
 /**
  * Le front manipule des « utilisateurs » avec un poste ; le back distingue utilisateur, compte et profil. Un compte devient un
- * utilisateur (identifiant = celui du compte, poste = profil). Les administrateurs (profil AD) n'ont pas de poste : ils sont écartés.
+ * utilisateur (identifiant = celui du compte, poste = profil, `AD` pour un administrateur).
  */
 export function toUsers(accounts: readonly AccountDto[]): readonly User[] {
-  return accounts
-    .filter((a) => a.profile !== 'AD')
-    .map((a) => ({
-      id: a.id,
-      lastName: a.lastName,
-      firstName: a.firstName,
-      email: a.email ?? '',
-      phone: a.phone ?? '',
-      operatorId: a.operatorId,
-      poste: a.profile as Poste,
-      matricule: a.matricule,
-      active: a.status === 'ACTIF',
-      ...(a.sectorId ? { sectorId: a.sectorId } : {}),
-      ...(typeof a.lotNumber === 'number' ? { lot: a.lotNumber } : {}),
-      ...(a.sections ? { section: a.sections } : {}),
-    }));
+  return accounts.map((a) => ({
+    id: a.id,
+    lastName: a.lastName,
+    firstName: a.firstName,
+    email: a.email ?? '',
+    phone: a.phone ?? '',
+    operatorId: a.operatorId,
+    poste: a.profile as Poste,
+    matricule: a.matricule,
+    active: a.status === 'ACTIF',
+    ...(a.sectorId ? { sectorId: a.sectorId } : {}),
+    ...(typeof a.lotNumber === 'number' ? { lot: a.lotNumber } : {}),
+    ...(a.sections ? { section: a.sections } : {}),
+  }));
 }
 
 // ------------------------------------------------------------------ activités

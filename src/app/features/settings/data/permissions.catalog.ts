@@ -88,7 +88,7 @@ export const PERMISSIONS: readonly PermissionDef[] = [
 
 /** Postes auxquels l'administrateur attribue des droits, dans l'ordre des colonnes. */
 export const GRANTABLE_POSTES: readonly Poste[] = [
-  'DI',
+  'AD',
   'SU',
   'CD',
   'CS',
@@ -120,7 +120,7 @@ const ALL_BUT_SUPERVISOR = ['dashboard.voir', 'taches.voir', 'carte.voir'];
 
 /** Droits d'origine : ceux dont l'application disposait avant que l'administrateur puisse les régler. */
 export const DEFAULT_GRANTS: PermissionGrants = {
-  DI: [
+  AD: [
     ...ALL_BUT_SUPERVISOR,
     'taches.chefs-departement',
     'taches.chefs-secteur',

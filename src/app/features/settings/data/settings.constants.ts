@@ -24,7 +24,7 @@ export const POSTE_LABEL: Readonly<Record<Poste, string>> = {
   ES: 'Équipe spéciale',
   SE: 'Secrétaire',
   SU: 'Superviseur',
-  DI: 'Directeur',
+  AD: 'Administrateur',
 };
 
 /**
@@ -33,7 +33,7 @@ export const POSTE_LABEL: Readonly<Record<Poste, string>> = {
  * gérée dans les onglets Chef département, Chef secteur et Collaborateur.
  */
 export const POSTES_BY_OPERATOR_TYPE: Readonly<Record<OperatorType, readonly Poste[]>> = {
-  ORGANISME: ['DI', 'SU'],
+  ORGANISME: ['AD', 'SU'],
   TECHNIQUE: ['CD'],
 };
 

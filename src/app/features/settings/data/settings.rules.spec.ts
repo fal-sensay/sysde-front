@@ -91,7 +91,7 @@ describe('settings.rules', () => {
 
   it('limite les postes selon l’organisation', () => {
     expect(allowedPostes('TECHNIQUE')).toEqual(['CD']);
-    expect(allowedPostes('ORGANISME')).toEqual(['DI', 'SU']);
+    expect(allowedPostes('ORGANISME')).toEqual(['AD', 'SU']);
     expect(allowedPostes('TECHNIQUE', 'CS')).toEqual(['CD', 'CS']);
   });
 
@@ -118,7 +118,7 @@ describe('settings.rules', () => {
       const operator = DEMO_OPERATORS.find((o) => o.id === user.operatorId);
       expect(operator, user.email).toBeDefined();
       if (operator?.type === 'ORGANISME') {
-        expect(['DI', 'SU']).toContain(user.poste);
+        expect(['AD', 'SU']).toContain(user.poste);
       }
     }
   });

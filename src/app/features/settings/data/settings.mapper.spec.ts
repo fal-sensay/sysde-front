@@ -54,14 +54,17 @@ describe('toUsers', () => {
     ]);
   });
 
-  it('écarte les administrateurs et marque inactif un compte désactivé', () => {
+  it('garde les administrateurs (poste AD) et marque inactif un compte désactivé', () => {
     const users = toUsers([
       { ...base, id: 'ad', profile: 'AD' },
       { ...base, id: 'off', status: 'DESACTIVE', sectorId: null, lotNumber: null, sections: null },
     ]);
-    expect(users.map((u) => u.id)).toEqual(['off']);
-    expect(users[0]?.active).toBe(false);
-    expect('sectorId' in (users[0] ?? {})).toBe(false);
+    expect(users.map((u) => [u.id, u.poste])).toEqual([
+      ['ad', 'AD'],
+      ['off', 'MO'],
+    ]);
+    expect(users[1]?.active).toBe(false);
+    expect('sectorId' in (users[1] ?? {})).toBe(false);
   });
 });
 

@@ -93,7 +93,7 @@ export interface Exercise {
 }
 export type ExerciseInput = Omit<Exercise, 'id'>;
 
-export type Poste = 'CD' | 'CS' | 'CF' | 'CO' | 'FS' | 'MO' | 'ES' | 'SE' | 'SU' | 'DI';
+export type Poste = 'AD' | 'CD' | 'CS' | 'CF' | 'CO' | 'FS' | 'MO' | 'ES' | 'SE' | 'SU';
 
 export interface User {
   readonly id: string;

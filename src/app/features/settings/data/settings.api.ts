@@ -1,19 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { EMPTY, delay, expand, map, of, reduce, throwError } from 'rxjs';
+import { delay, map, of, throwError } from 'rxjs';
 
 import { APP_CONFIG } from '@core/config/app-config';
 import { ApiError } from '@core/http/api-error';
-import {
-  toActivityRows,
-  toOperator,
-  toUsers,
-  type AccountDto,
-  type ActivityDto,
-  type OperatorDto,
-  type PageDto,
-} from './settings.mapper';
+import { toActivityRows, toOperator, type ActivityDto, type OperatorDto } from './settings.mapper';
 
 import {
   DEFAULT_GRANTS,
@@ -22,6 +14,8 @@ import {
   type PermissionGrants,
 } from './permissions.catalog';
 import { toPermissionCatalog, type PermissionCatalogDto } from './permissions.mapper';
+import { TemporaryPasswordHold } from './temporary-password.hold';
+import { HttpUsers } from './users.http';
 import {
   DEMO_ACTIVITIES,
   DEMO_ATTRIBUTIONS,
@@ -152,38 +146,6 @@ class HttpOperators implements Crud<Operator, OperatorInput> {
 }
 
 /**
- * « Utilisateurs » = comptes du back (`/comptes`, paginés : on lit toutes les pages). **Lecture seule pour l'instant** : créer,
- * modifier, désactiver, affecter un compte passe par des routes dédiées (`/comptes/{id}/affectations`…), à brancher avec l'écran Tâches.
- */
-class HttpUsers implements Crud<User, UserInput> {
-  private static readonly PAGE = 100;
-
-  constructor(private readonly http: HttpClient) {}
-
-  list(): Observable<readonly User[]> {
-    const page = (n: number) =>
-      this.http.get<PageDto<AccountDto>>('/comptes', { params: { page: n, size: HttpUsers.PAGE } });
-    return page(0).pipe(
-      expand((p) => (p.page + 1 < p.totalPages ? page(p.page + 1) : EMPTY)),
-      reduce<PageDto<AccountDto>, readonly AccountDto[]>((all, p) => [...all, ...p.content], []),
-      map(toUsers),
-    );
-  }
-
-  create(): Observable<User> {
-    return throwError(
-      () => new ApiError(501, 'La création de comptes sera branchée avec l’écran Tâches.'),
-    );
-  }
-
-  update(): Observable<User> {
-    return throwError(
-      () => new ApiError(501, 'La modification de comptes sera branchée avec l’écran Tâches.'),
-    );
-  }
-}
-
-/**
  * Activités : le back a une activité **partagée entre profils** ; le front une ligne par poste. Lecture aplatie, **lecture seule**
  * en attendant de reprendre l'écran sur le modèle du back.
  */
@@ -241,7 +203,7 @@ export class HttpSettingsApi extends SettingsApi {
   readonly contracts = new HttpCrud<Contract, ContractInput>(this.http, '/contrats');
   readonly attributions = new HttpCrud<Attribution, AttributionInput>(this.http, '/attributions');
   readonly exercises = new HttpExercises(this.http);
-  readonly users = new HttpUsers(this.http);
+  readonly users = new HttpUsers(this.http, inject(TemporaryPasswordHold));
   readonly sectors = new HttpCrud<Sector, SectorInput>(this.http, '/secteurs');
   readonly lots = new HttpCrud<Lot, LotInput>(this.http, '/lots');
   readonly sections = new HttpCrud<Section, SectionInput>(this.http, '/sections');

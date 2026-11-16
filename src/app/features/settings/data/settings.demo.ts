@@ -210,7 +210,7 @@ const user = (
 });
 
 const DEMO_USERS_BASE: readonly User[] = [
-  user(1, 'Koné', 'Mariam', 'op-2', 'DI'),
+  user(1, 'Koné', 'Mariam', 'op-2', 'AD'),
   user(2, 'Yao', 'Konan', 'op-2', 'SU'),
   user(3, 'Diabaté', 'Salif', 'op-1', 'SU'),
   user(4, 'Traoré', 'Ibrahim', 'op-3', 'CD'),
@@ -218,7 +218,7 @@ const DEMO_USERS_BASE: readonly User[] = [
   user(6, 'Kouassi', 'Anne', 'op-5', 'CD'),
   user(7, 'Bamba', 'Awa', 'op-7', 'CD'),
   { ...user(8, 'Ouattara', 'Fatou', 'op-8', 'CD'), active: false },
-  user(9, 'Coulibaly', 'Adama', 'op-1', 'DI'),
+  user(9, 'Coulibaly', 'Adama', 'op-1', 'AD'),
   user(10, 'Soro', 'Adama', 'op-3', 'CS', 'sec-1'),
   user(11, 'Kouadio', 'Marie', 'op-4', 'CS', 'sec-5'),
   user(12, 'Dosso', 'Lanciné', 'op-5', 'CS', 'sec-2'),
@@ -228,8 +228,8 @@ const DEMO_USERS_BASE: readonly User[] = [
   user(16, 'Tano', 'Koffi', 'op-5', 'MO', 'sec-2'),
   user(17, 'Zadi', 'Rose', 'op-4', 'CO', 'sec-5'),
   // Comptes de connexion de démonstration (voir features/auth/data/demo-accounts.ts).
-  { ...user(18, 'Bamba', 'Seydou', 'op-2', 'DI'), email: 'admin.firca@sysde.ci' },
-  { ...user(19, 'Kouamé', 'Yves', 'op-1', 'DI'), email: 'admin.apromac@sysde.ci' },
+  { ...user(18, 'Bamba', 'Seydou', 'op-2', 'AD'), email: 'admin.firca@sysde.ci' },
+  { ...user(19, 'Kouamé', 'Yves', 'op-1', 'AD'), email: 'admin.apromac@sysde.ci' },
   { ...user(20, 'Konaté', 'Mamadou', 'op-3', 'CD'), email: 'chef.departement@sysde.ci' },
   { ...user(21, 'Brou', 'Clarisse', 'op-3', 'CS', 'sec-1'), email: 'chef.secteur@sysde.ci' },
   { ...user(23, 'Kra', 'Estelle', 'op-3', 'CF', 'sec-1'), email: 'collaborateur@sysde.ci' },

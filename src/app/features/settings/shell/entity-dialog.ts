@@ -1,11 +1,13 @@
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { inject, signal } from '@angular/core';
 import type { FormGroup } from '@angular/forms';
 
 import { ToastService } from '@core/notifications/toast.service';
 import { toApiError } from '@core/http/api-error';
 
+import { TemporaryPasswordHold } from '../data/temporary-password.hold';
 import { SettingsStore, type EntityState } from '../state/settings.store';
+import { TemporaryPasswordDialog } from './temporary-password.dialog';
 
 export interface EntityDialogData<T> {
   /** Élément à modifier ; `null` pour une création. */
@@ -16,6 +18,8 @@ export interface EntityDialogData<T> {
 export abstract class EntityDialog<T extends { readonly id: string }, I> {
   protected readonly store = inject(SettingsStore);
   protected readonly toast = inject(ToastService);
+  private readonly dialogs = inject(Dialog);
+  private readonly passwords = inject(TemporaryPasswordHold);
   protected readonly ref = inject<DialogRef<T>>(DialogRef);
   protected readonly item = inject<EntityDialogData<T>>(DIALOG_DATA).item;
 
@@ -36,9 +40,20 @@ export abstract class EntityDialog<T extends { readonly id: string }, I> {
     }
     this.saving.set(true);
     this.state.save(this.item?.id ?? null, this.toInput()).subscribe({
-      next: () => {
+      next: (saved) => {
         this.toast.show(this.successMessage, 'success');
         this.ref.close();
+        // Un compte créé : le mot de passe temporaire n'est montré qu'une fois, on l'affiche à celui qui l'a créé.
+        const password = this.passwords.take(saved.id);
+        if (password) {
+          const matricule = 'matricule' in saved ? String(saved.matricule) : '';
+          this.dialogs.open(TemporaryPasswordDialog, {
+            data: { matricule, password },
+            panelClass: 'ui-dialog-panel',
+            width: 'min(480px, calc(100vw - 32px))',
+            backdropClass: 'ui-dialog-backdrop',
+          });
+        }
       },
       error: (error: unknown) => {
         this.saving.set(false);
