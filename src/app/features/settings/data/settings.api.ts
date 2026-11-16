@@ -1,10 +1,19 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { delay, of, throwError } from 'rxjs';
+import { EMPTY, delay, expand, map, of, reduce, throwError } from 'rxjs';
 
 import { APP_CONFIG } from '@core/config/app-config';
 import { ApiError } from '@core/http/api-error';
+import {
+  toActivityRows,
+  toOperator,
+  toUsers,
+  type AccountDto,
+  type ActivityDto,
+  type OperatorDto,
+  type PageDto,
+} from './settings.mapper';
 
 import { DEFAULT_GRANTS, type PermissionGrants } from './permissions.catalog';
 import {
@@ -109,21 +118,121 @@ class HttpCrud<T extends { readonly id: string }, I> implements Crud<T, I> {
   }
 }
 
+/** Opérateurs : l'e-mail et le téléphone absents du back deviennent des chaînes vides. */
+class HttpOperators implements Crud<Operator, OperatorInput> {
+  constructor(private readonly http: HttpClient) {}
+
+  list(): Observable<readonly Operator[]> {
+    return this.http
+      .get<readonly OperatorDto[]>('/operateurs')
+      .pipe(map((rows) => rows.map(toOperator)));
+  }
+
+  create(input: OperatorInput): Observable<Operator> {
+    return this.http.post<OperatorDto>('/operateurs', input).pipe(map(toOperator));
+  }
+
+  update(id: string, input: OperatorInput): Observable<Operator> {
+    return this.http.put<OperatorDto>(`/operateurs/${id}`, input).pipe(map(toOperator));
+  }
+}
+
+/**
+ * « Utilisateurs » = comptes du back (`/comptes`, paginés : on lit toutes les pages). **Lecture seule pour l'instant** : créer,
+ * modifier, désactiver, affecter un compte passe par des routes dédiées (`/comptes/{id}/affectations`…), à brancher avec l'écran Tâches.
+ */
+class HttpUsers implements Crud<User, UserInput> {
+  private static readonly PAGE = 100;
+
+  constructor(private readonly http: HttpClient) {}
+
+  list(): Observable<readonly User[]> {
+    const page = (n: number) =>
+      this.http.get<PageDto<AccountDto>>('/comptes', { params: { page: n, size: HttpUsers.PAGE } });
+    return page(0).pipe(
+      expand((p) => (p.page + 1 < p.totalPages ? page(p.page + 1) : EMPTY)),
+      reduce<PageDto<AccountDto>, readonly AccountDto[]>((all, p) => [...all, ...p.content], []),
+      map(toUsers),
+    );
+  }
+
+  create(): Observable<User> {
+    return throwError(
+      () => new ApiError(501, 'La création de comptes sera branchée avec l’écran Tâches.'),
+    );
+  }
+
+  update(): Observable<User> {
+    return throwError(
+      () => new ApiError(501, 'La modification de comptes sera branchée avec l’écran Tâches.'),
+    );
+  }
+}
+
+/**
+ * Activités : le back a une activité **partagée entre profils** ; le front une ligne par poste. Lecture aplatie, **lecture seule**
+ * en attendant de reprendre l'écran sur le modèle du back.
+ */
+class HttpActivities implements Crud<Activity, ActivityInput> {
+  constructor(private readonly http: HttpClient) {}
+
+  list(): Observable<readonly Activity[]> {
+    return this.http.get<readonly ActivityDto[]>('/activites').pipe(map(toActivityRows));
+  }
+
+  create(): Observable<Activity> {
+    return throwError(
+      () =>
+        new ApiError(
+          501,
+          'L’édition des activités sera reprise sur le modèle du back (activité partagée entre profils).',
+        ),
+    );
+  }
+
+  update(): Observable<Activity> {
+    return this.create();
+  }
+}
+
+/** Exercices : générés par le back à partir du contrat ; seule la date de clôture se modifie. */
+class HttpExercises implements Crud<Exercise, ExerciseInput> {
+  constructor(private readonly http: HttpClient) {}
+
+  list(): Observable<readonly Exercise[]> {
+    return this.http.get<readonly Exercise[]>('/exercices');
+  }
+
+  create(): Observable<Exercise> {
+    return throwError(
+      () =>
+        new ApiError(
+          409,
+          'Les exercices sont générés avec le contrat : on ne les crée pas à la main.',
+        ),
+    );
+  }
+
+  update(id: string, input: ExerciseInput): Observable<Exercise> {
+    return this.http.put<Exercise>(`/exercices/${id}`, { closingDate: input.closingDate });
+  }
+}
+
 /** Appelle la passerelle Spring Boot : `GET/POST {apiBaseUrl}/operateurs`, `PUT …/operateurs/{id}`, `GET/PUT …/permissions`, etc. */
 @Injectable({ providedIn: 'root' })
 export class HttpSettingsApi extends SettingsApi {
   private readonly http = inject(HttpClient);
 
-  readonly operators = new HttpCrud<Operator, OperatorInput>(this.http, '/operateurs');
+  readonly operators = new HttpOperators(this.http);
   readonly contracts = new HttpCrud<Contract, ContractInput>(this.http, '/contrats');
   readonly attributions = new HttpCrud<Attribution, AttributionInput>(this.http, '/attributions');
-  readonly exercises = new HttpCrud<Exercise, ExerciseInput>(this.http, '/exercices');
-  readonly users = new HttpCrud<User, UserInput>(this.http, '/utilisateurs');
+  readonly exercises = new HttpExercises(this.http);
+  readonly users = new HttpUsers(this.http);
   readonly sectors = new HttpCrud<Sector, SectorInput>(this.http, '/secteurs');
   readonly lots = new HttpCrud<Lot, LotInput>(this.http, '/lots');
   readonly sections = new HttpCrud<Section, SectionInput>(this.http, '/sections');
   readonly groups = new HttpCrud<Group, GroupInput>(this.http, '/groupes');
-  readonly activities = new HttpCrud<Activity, ActivityInput>(this.http, '/activites');
+  readonly activities = new HttpActivities(this.http);
   readonly permissions = new HttpPermissions(this.http);
 }
 
