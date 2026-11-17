@@ -1,6 +1,9 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { toApiError } from '@core/http/api-error';
+import { ToastService } from '@core/notifications/toast.service';
+
 import { MapApi } from '../data/map.api';
 import type { MapFilter, MapOperatorOption, MapPlantation } from '../data/map.models';
 
@@ -9,6 +12,7 @@ import type { MapFilter, MapOperatorOption, MapPlantation } from '../data/map.mo
 export class MapStore {
   private readonly api = inject(MapApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   private readonly _catalog = signal<readonly MapOperatorOption[]>([]);
   private readonly _filter = signal<MapFilter | null>(null);
@@ -53,7 +57,10 @@ export class MapStore {
     this.api
       .catalog()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((catalog) => this._catalog.set(catalog));
+      .subscribe({
+        next: (catalog) => this._catalog.set(catalog),
+        error: (error: unknown) => this.toast.show(toApiError(error).message, 'error'),
+      });
   }
 
   apply(filter: MapFilter): void {
@@ -67,9 +74,10 @@ export class MapStore {
           this._plantations.set(plantations);
           this._loading.set(false);
         },
-        error: () => {
+        error: (error: unknown) => {
           this._plantations.set([]);
           this._loading.set(false);
+          this.toast.show(toApiError(error).message, 'error');
         },
       });
   }
