@@ -1,0 +1,151 @@
+<ui-page-header
+  title="Reporting national"
+  subtitle="Activités réalisées par les opérateurs techniques."
+>
+  <ui-period-select
+    label="Période"
+    [options]="monthOptions()"
+    [value]="month()"
+    (valueChange)="month.set($event)"
+  />
+  <ui-period-select
+    label="Opérateur"
+    [options]="operatorOptions()"
+    [value]="operator()"
+    (valueChange)="operator.set($event)"
+  />
+  <button ui-button variant="secondary" type="button" (click)="exportCsv()">
+    <ui-icon name="download" />
+    Exporter
+  </button>
+</ui-page-header>
+
+@if (reports().available) {
+  <div class="sync" role="status">
+    <span class="sync__text">
+      Rapports mensuels de {{ periodLabel().toLowerCase() }} : {{ reports().sent.length }} transmis
+      sur
+      {{ reports().total }}
+    </span>
+    @if (reports().pending.length > 0) {
+      <ui-status-pill tone="amber">En cours : {{ names(reports().pending) }}</ui-status-pill>
+    }
+    @if (reports().late.length > 0) {
+      <ui-status-pill tone="red">Non transmis : {{ names(reports().late) }}</ui-status-pill>
+    }
+  </div>
+}
+
+<section class="stats" [attr.aria-label]="'Synthèse de ' + periodLabel()">
+  <div class="stat">
+    <span class="stat__label">Taux de réalisation</span>
+    <strong class="stat__value">{{ pct(summary().rate) }}</strong>
+    <span class="bar" aria-hidden="true"><span [style.width.%]="summary().rate * 100"></span></span>
+    @if (delta(); as d) {
+      <span class="stat__hint" [class.stat__hint--down]="d.points < 0">
+        {{ d.points < 0 ? '▼' : '▲' }} {{ d.points < 0 ? -d.points : d.points }} pts vs
+        {{ d.previous }}
+      </span>
+    }
+  </div>
+  <div class="stat">
+    <span class="stat__label">Activités réalisées</span>
+    <strong class="stat__value">
+      {{ summary().done }} <small>/ {{ summary().planned }} prévues</small>
+    </strong>
+    <span class="stat__hint"
+      >{{ collaborators() }} collaborateurs · {{ sectorCount() }} secteur{{
+        sectorCount() > 1 ? 's' : ''
+      }}</span
+    >
+  </div>
+  <div class="stat">
+    <span class="stat__label">Opérateurs en retard</span>
+    <strong class="stat__value stat__value--red">
+      {{ lateOperators().length }} <small>sur {{ rows().length }}</small>
+    </strong>
+    <span class="stat__hint">
+      @if (lateOperators().length > 0) {
+        Taux sous 75 % : {{ lateNames() }}
+      } @else {
+        Aucun opérateur sous 75 %
+      }
+    </span>
+  </div>
+  <div class="stat">
+    <span class="stat__label">À vérifier</span>
+    <strong class="stat__value stat__value--amber">{{ summary().toCheck }}</strong>
+    <span class="stat__hint">Anomalies remontées par les opérateurs</span>
+  </div>
+</section>
+
+<div class="layout">
+  <ui-card heading="Taux de réalisation par opérateur" [subheading]="periodLabel()">
+    <ul class="bars">
+      @for (r of rows(); track r.id) {
+        <li class="bars__row">
+          <span>{{ r.acronym }}</span>
+          <span class="bar" [attr.data-tone]="r.progress" aria-hidden="true">
+            <span [style.width.%]="r.rate * 100"></span>
+          </span>
+          <strong>{{ pct(r.rate) }}</strong>
+        </li>
+      }
+    </ul>
+  </ui-card>
+
+  <ui-card heading="Plannings annuels" subheading="État de validation, tous opérateurs">
+    <ul class="bars">
+      <li class="bars__row">
+        <span>Validés</span>
+        <span class="bar" aria-hidden="true"
+          ><span [style.width.%]="(plans().validated / planTotal()) * 100"></span
+        ></span>
+        <strong>{{ plans().validated }}</strong>
+      </li>
+      <li class="bars__row">
+        <span>Soumis</span>
+        <span class="bar" data-tone="leger-retard" aria-hidden="true"
+          ><span [style.width.%]="(plans().submitted / planTotal()) * 100"></span
+        ></span>
+        <strong>{{ plans().submitted }}</strong>
+      </li>
+      <li class="bars__row">
+        <span>Brouillon</span>
+        <span class="bar" data-tone="en-retard" aria-hidden="true"
+          ><span [style.width.%]="(plans().draft / planTotal()) * 100"></span
+        ></span>
+        <strong>{{ plans().draft }}</strong>
+      </li>
+    </ul>
+  </ui-card>
+</div>
+
+<ui-card
+  heading="Réalisation par opérateur"
+  [subheading]="'Les plus en retard en premier · ' + periodLabel()"
+>
+  <ui-data-table
+    [columns]="columns()"
+    [rows]="rows()"
+    caption="Réalisation par opérateur"
+    [rowLabel]="rowLabel"
+    [editable]="false"
+    searchPlaceholder="Rechercher un opérateur…"
+  />
+</ui-card>
+
+<ui-card heading="À traiter" subheading="Points qui demandent votre attention">
+  @if (todos().length > 0) {
+    <ul class="todos">
+      @for (todo of todos(); track todo.title) {
+        <li class="todos__item" [attr.data-tone]="todo.tone">
+          <strong>{{ todo.title }}</strong>
+          <span>{{ todo.detail }}</span>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="todos__empty">Rien à traiter pour cette période.</p>
+  }
+</ui-card>

@@ -74,7 +74,7 @@ export const routes: Routes = [
         title: 'Reporting',
         canActivate: [reportingGuard],
         loadComponent: () =>
-          import('./features/reporting/reporting.page').then((m) => m.ReportingPage),
+          import('./features/reporting/reporting.host').then((m) => m.ReportingHost),
       },
       {
         path: 'parametres',

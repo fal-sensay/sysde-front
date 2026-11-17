@@ -1,0 +1,147 @@
+<ui-page-header
+  title="Reporting du secteur"
+  subtitle="Activités réalisées par vos collaborateurs, remontées depuis l'application mobile."
+>
+  <ui-period-select
+    label="Période"
+    [options]="monthOptions()"
+    [value]="month()"
+    (valueChange)="month.set($event)"
+  />
+  <ui-period-select
+    label="Poste"
+    [options]="posteOptions()"
+    [value]="poste()"
+    (valueChange)="poste.set($event)"
+  />
+  <button ui-button variant="secondary" type="button" (click)="exportCsv()">
+    <ui-icon name="download" />
+    Exporter
+  </button>
+</ui-page-header>
+
+<div class="sync" role="status">
+  <span class="sync__text">
+    Dernière synchronisation mobile : {{ sync().lastSync }} · {{ sync().upToDate }} appareils sur
+    {{ sync().total }} à jour
+  </span>
+  @for (device of sync().stale; track device.name) {
+    <ui-status-pill tone="amber">
+      Appareil de {{ device.name }} sans synchro depuis {{ device.days }} jours
+    </ui-status-pill>
+  }
+</div>
+
+<section class="stats" [attr.aria-label]="'Synthèse de ' + periodLabel()">
+  <div class="stat">
+    <span class="stat__label">Taux de réalisation</span>
+    <strong class="stat__value">{{ pct(summary().rate) }}</strong>
+    <span class="bar" aria-hidden="true"><span [style.width.%]="summary().rate * 100"></span></span>
+    @if (delta(); as d) {
+      <span class="stat__hint" [class.stat__hint--down]="d.points < 0">
+        {{ d.points < 0 ? '▼' : '▲' }} {{ d.points < 0 ? -d.points : d.points }} pts vs
+        {{ d.previous }}
+      </span>
+    }
+  </div>
+  <div class="stat">
+    <span class="stat__label">Activités réalisées</span>
+    <strong class="stat__value">
+      {{ summary().done }} <small>/ {{ summary().planned }} prévues</small>
+    </strong>
+  </div>
+  <div class="stat">
+    <span class="stat__label">En retard</span>
+    <strong class="stat__value stat__value--red">{{ summary().late }}</strong>
+    <span class="stat__hint">Prévues avant le {{ todayLabel() }}, non réalisées</span>
+  </div>
+  <div class="stat">
+    <span class="stat__label">À vérifier</span>
+    <strong class="stat__value stat__value--amber">{{ summary().toCheck }}</strong>
+    <span class="stat__hint">Durée courte, hors secteur, doublon…</span>
+  </div>
+</section>
+
+<div class="layout">
+  <ui-card heading="Prévu et réalisé" [subheading]="'Janvier à ' + periodLabel().toLowerCase()">
+    <svg
+      class="chart"
+      viewBox="0 0 640 220"
+      role="img"
+      [attr.aria-label]="'Activités prévues et réalisées par mois, jusqu’en ' + periodLabel()"
+    >
+      <line x1="0" y1="190" x2="640" y2="190" class="chart__axis" />
+      @for (bar of chart(); track bar.label) {
+        <g>
+          <title>{{ bar.title }}</title>
+          <rect
+            class="chart__planned"
+            [attr.x]="bar.x - 17"
+            [attr.y]="bar.planned.y"
+            width="16"
+            [attr.height]="bar.planned.h"
+            rx="3"
+          />
+          <rect
+            class="chart__done"
+            [attr.x]="bar.x + 1"
+            [attr.y]="bar.done.y"
+            width="16"
+            [attr.height]="bar.done.h"
+            rx="3"
+          />
+          <text class="chart__label" [attr.x]="bar.x" y="209" text-anchor="middle">
+            {{ bar.label }}
+          </text>
+        </g>
+      }
+    </svg>
+    <p class="legend">
+      <span class="legend__item"><i class="legend__dot legend__dot--planned"></i>Prévu</span>
+      <span class="legend__item"><i class="legend__dot legend__dot--done"></i>Réalisé</span>
+    </p>
+  </ui-card>
+
+  <ui-card heading="Réalisation par catégorie" [subheading]="'Sur ' + periodLabel().toLowerCase()">
+    <ul class="categories">
+      @for (c of categories(); track c.category) {
+        <li>
+          <div class="categories__row">
+            <span>{{ c.label }}</span>
+            <strong>{{ pct(c.rate) }}</strong>
+          </div>
+          <span class="bar" [attr.data-tone]="c.tone" aria-hidden="true">
+            <span [style.width.%]="c.rate * 100"></span>
+          </span>
+          <span class="categories__sub">{{ c.done }} réalisées sur {{ c.planned }} prévues</span>
+        </li>
+      }
+    </ul>
+  </ui-card>
+</div>
+
+<ui-card heading="À traiter" subheading="Points qui demandent votre attention">
+  @if (todos().length > 0) {
+    <ul class="todos">
+      @for (todo of todos(); track todo.text) {
+        <li class="todos__item" [attr.data-tone]="todo.tone">{{ todo.text }}</li>
+      }
+    </ul>
+  } @else {
+    <p class="todos__empty">Rien à traiter pour cette période.</p>
+  }
+</ui-card>
+
+<ui-card
+  heading="Réalisation par collaborateur"
+  [subheading]="'Les plus en retard en premier · ' + periodLabel()"
+>
+  <ui-data-table
+    [columns]="columns"
+    [rows]="rows()"
+    caption="Réalisation par collaborateur"
+    [rowLabel]="rowLabel"
+    [editable]="false"
+    searchPlaceholder="Rechercher un collaborateur…"
+  />
+</ui-card>
