@@ -57,6 +57,7 @@ export class AccountPage {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly theme = inject(ThemeService);
   protected readonly currentUser = inject(CurrentUser);
+  protected readonly mustChange = this.auth.mustChangePassword;
 
   protected readonly themes: readonly ThemeChoice[] = [
     { mode: 'light', label: 'Clair', icon: 'sun', hint: 'Fond clair, idéal en plein jour' },

@@ -30,6 +30,8 @@ export function toSession(dto: LoginResponseDto): Session {
   const { user } = dto;
   return {
     token: dto.token,
+    ...(dto.refreshToken ? { refreshToken: dto.refreshToken } : {}),
+    ...(dto.mustChangePassword ? { mustChangePassword: true } : {}),
     user: {
       firstName: user.firstNames,
       lastName: user.lastName,

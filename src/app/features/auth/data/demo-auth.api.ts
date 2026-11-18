@@ -78,4 +78,13 @@ export class DemoAuthApi extends AuthApi {
     changedPasswords.set(key, newPassword);
     return of(undefined).pipe(delay(600));
   }
+
+  /** La démonstration n'émet pas de jeton de rafraîchissement. */
+  refresh(): Observable<Session> {
+    return throwError(() => new ApiError(401, 'Votre session a expiré : reconnectez-vous.'));
+  }
+
+  logout(): Observable<void> {
+    return of(undefined);
+  }
 }

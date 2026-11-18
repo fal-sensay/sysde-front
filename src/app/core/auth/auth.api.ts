@@ -9,6 +9,10 @@ import type { Credentials, PasswordChange, Session } from './auth.models';
 export abstract class AuthApi {
   abstract login(credentials: Credentials): Observable<Session>;
   abstract changePassword(change: PasswordChange): Observable<void>;
+  /** Échange le jeton de rafraîchissement contre une nouvelle session (le back le fait tourner : il ne sert qu'une fois). */
+  abstract refresh(refreshToken: string): Observable<Session>;
+  /** Révoque le jeton de rafraîchissement et sa famille. */
+  abstract logout(refreshToken: string): Observable<void>;
 }
 
 /**
@@ -29,7 +33,19 @@ export class HttpAuthApi extends AuthApi {
       .pipe(map(toSession));
   }
 
-  changePassword({ currentPassword, newPassword }: PasswordChange): Observable<void> {
-    return this.http.post<void>('/auth/mot-de-passe', { currentPassword, newPassword });
+  changePassword({ currentPassword, newPassword, refreshToken }: PasswordChange): Observable<void> {
+    return this.http.post<void>('/auth/mot-de-passe', {
+      currentPassword,
+      newPassword,
+      ...(refreshToken ? { refreshToken } : {}),
+    });
+  }
+
+  refresh(refreshToken: string): Observable<Session> {
+    return this.http.post<LoginResponseDto>('/auth/refresh', { refreshToken }).pipe(map(toSession));
+  }
+
+  logout(refreshToken: string): Observable<void> {
+    return this.http.post<void>('/auth/logout', { refreshToken });
   }
 }

@@ -3,6 +3,13 @@
   subtitle="Vos informations, votre mot de passe et l’apparence de l’application."
 />
 
+@if (mustChange()) {
+  <p class="ui-form__error" role="alert">
+    Votre mot de passe est temporaire : choisissez un mot de passe personnel pour accéder à
+    l’application.
+  </p>
+}
+
 <section class="hero" aria-label="Identité">
   <div class="hero__who">
     <span class="avatar" aria-hidden="true">{{ currentUser.initials() }}</span>
