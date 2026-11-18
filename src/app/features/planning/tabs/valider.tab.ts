@@ -19,6 +19,7 @@ import { POSTE_LABEL } from '../../settings/data/settings.constants';
 import type { User } from '../../settings/data/settings.models';
 import { SettingsStore } from '../../settings/state/settings.store';
 import type { AnnualPlan } from '../data/planning.models';
+import { ownerOf } from '../data/plan-owner';
 import {
   activityStatusView,
   frequencyLabel,
@@ -142,7 +143,7 @@ export class ValiderTab {
   }
 
   private userOf(plan: AnnualPlan): User | undefined {
-    return this.settings.users.items().find((u) => u.id === plan.userId);
+    return ownerOf(plan, this.settings.users.items());
   }
 
   protected readonly rowLabel = (plan: AnnualPlan) => {

@@ -9,6 +9,7 @@ import { StatusPillComponent } from '@shared/ui/status-pill/status-pill.componen
 
 import { POSTE_LABEL } from '../../settings/data/settings.constants';
 import { SettingsStore } from '../../settings/state/settings.store';
+import { ownerOf } from '../data/plan-owner';
 import {
   activityStatusView,
   checkFrequency,
@@ -221,7 +222,8 @@ export class ActivityReviewDialog {
       : { ok: true, expected: null, actual: 0, issues: [] as string[] };
   });
   protected readonly subtitle = computed(() => {
-    const user = this.settings.users.items().find((u) => u.id === this.plan()?.userId);
+    const plan = this.plan();
+    const user = plan ? ownerOf(plan, this.settings.users.items()) : undefined;
     return user
       ? `${user.firstName} ${user.lastName} · ${POSTE_LABEL[user.poste]} · Planning ${this.year()}`
       : `Planning ${this.year()}`;

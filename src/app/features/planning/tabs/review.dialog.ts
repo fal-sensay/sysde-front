@@ -10,6 +10,7 @@ import { StatusPillComponent } from '@shared/ui/status-pill/status-pill.componen
 import { POSTE_LABEL } from '../../settings/data/settings.constants';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { formatPeriod, planStatusView, summarize } from '../data/planning.rules';
+import { ownerOf } from '../data/plan-owner';
 import { ReviewStore } from '../state/review.store';
 import { PlanCalendar } from '../ui/plan-calendar.component';
 
@@ -279,9 +280,10 @@ export class PlanReviewDialog {
 
   /** Lu dans le store pour suivre la décision prise. */
   protected readonly plan = computed(() => this.store.plans().find((p) => p.id === this.planId));
-  private readonly owner = computed(() =>
-    this.settings.users.items().find((u) => u.id === this.plan()?.userId),
-  );
+  private readonly owner = computed(() => {
+    const plan = this.plan();
+    return plan ? ownerOf(plan, this.settings.users.items()) : undefined;
+  });
   protected readonly name = computed(() => {
     const user = this.owner();
     return user ? `${user.firstName} ${user.lastName}` : 'Collaborateur';

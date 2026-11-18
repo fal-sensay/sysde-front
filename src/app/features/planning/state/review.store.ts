@@ -10,6 +10,7 @@ import type { User } from '../../settings/data/settings.models';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { PendingReviewService, countToDo } from './pending-review.service';
 import { PlanningApi } from '../data/planning.api';
+import { ownerOf } from '../data/plan-owner';
 import type { ActivitySubmission, AnnualPlan, PlanDecision } from '../data/planning.models';
 import {
   checkFrequency,
@@ -169,7 +170,7 @@ export class ReviewStore {
   );
 
   userOf(plan: AnnualPlan): User | undefined {
-    return this.settings.users.items().find((u) => u.id === plan.userId);
+    return ownerOf(plan, this.settings.users.items());
   }
 
   /** Prévient le collaborateur de la décision du chef secteur. */

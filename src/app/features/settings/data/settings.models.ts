@@ -115,6 +115,25 @@ export interface User {
 }
 export type UserInput = Omit<User, 'id'>;
 
+/** Critères d'une page de comptes ; le serveur filtre et pagine. */
+export interface UserQuery {
+  /** Nom, prénoms ou matricule (sans casse ni accents). */
+  readonly q?: string;
+  /** Un ou plusieurs postes. */
+  readonly postes?: readonly Poste[];
+  readonly active?: boolean;
+  readonly operatorId?: string;
+  /** Page, en base 0. */
+  readonly page: number;
+  readonly size: number;
+}
+
+/** Une page de comptes et le nombre total qui répondent aux critères. */
+export interface UserPage {
+  readonly items: readonly User[];
+  readonly total: number;
+}
+
 /** Postes qui ont un planning d'activités. */
 export type PlanningPoste = Extract<Poste, 'CS' | 'CF' | 'CO' | 'FS' | 'MO' | 'ES'>;
 

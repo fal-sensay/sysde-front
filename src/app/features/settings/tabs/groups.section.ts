@@ -44,6 +44,11 @@ export class GroupsSection {
   private readonly dialog = inject(Dialog);
   private readonly injector = inject(Injector);
 
+  constructor() {
+    // Les moniteurs (nom affiché dans la liste, choix dans le formulaire) se lisent à part de la liste des comptes.
+    this.store.loadMonitors();
+  }
+
   private readonly lotIds = computed(
     () => new Set(ownLots(this.store, this.currentUser).map((l) => l.id)),
   );

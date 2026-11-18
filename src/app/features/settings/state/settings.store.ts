@@ -1,11 +1,13 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
-import { forkJoin, tap } from 'rxjs';
+import { EMPTY, expand, forkJoin, of, reduce, tap } from 'rxjs';
 
 import { toApiError } from '@core/http/api-error';
+import { ToastService } from '@core/notifications/toast.service';
 
 import { SettingsApi, type Crud } from '../data/settings.api';
+import type { User } from '../data/settings.models';
 import { lotsOfOperatorInSector } from '../data/settings.rules';
 
 export type LoadStatus = 'loading' | 'ready' | 'error';
@@ -19,6 +21,16 @@ export class EntityState<T extends { readonly id: string }, I> {
 
   setAll(items: readonly T[]): void {
     this._items.set(items);
+  }
+
+  /** Ajoute ou remplace des éléments connus par ailleurs (page lue, recherche) sans toucher aux autres. */
+  merge(items: readonly T[]): void {
+    this._items.update((list) => {
+      const incoming = new Map(items.map((item) => [item.id, item]));
+      const merged = list.map((item) => incoming.get(item.id) ?? item);
+      const known = new Set(list.map((item) => item.id));
+      return [...merged, ...items.filter((item) => !known.has(item.id))];
+    });
   }
 
   /** Crée (`id` nul) ou modifie une ressource et répercute le résultat dans la liste. */
@@ -41,6 +53,7 @@ export class EntityState<T extends { readonly id: string }, I> {
 export class SettingsStore {
   private readonly api = inject(SettingsApi);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastService);
 
   readonly operators = new EntityState(this.api.operators);
   readonly contracts = new EntityState(this.api.contracts);
@@ -160,6 +173,32 @@ export class SettingsStore {
     return contract ? `${contract.reference} (${this.operatorLabel(contract.operatorId)})` : '—';
   }
 
+  /**
+   * Charge les moniteurs visibles de l'utilisateur (le choix du moniteur d'un groupe, son nom dans la liste des groupes) : un
+   * secteur en compte quelques dizaines, bien moins que la liste de tous les comptes. Sans effet en démo (tout est déjà chargé).
+   */
+  loadMonitors(): void {
+    if (this.api.eagerUsers) {
+      return;
+    }
+    const size = 100;
+    this.api.users
+      .search({ postes: ['MO'], page: 0, size })
+      .pipe(
+        expand((first, i) =>
+          first.total > (i + 1) * size
+            ? this.api.users.search({ postes: ['MO'], page: i + 1, size })
+            : EMPTY,
+        ),
+        reduce((all, page) => [...all, ...page.items], [] as readonly User[]),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: (monitors) => this.users.merge(monitors),
+        error: (error: unknown) => this.toast.show(toApiError(error).message, 'error'),
+      });
+  }
+
   load(): void {
     this._status.set('loading');
     forkJoin({
@@ -167,7 +206,7 @@ export class SettingsStore {
       contracts: this.api.contracts.list(),
       attributions: this.api.attributions.list(),
       exercises: this.api.exercises.list(),
-      users: this.api.users.list(),
+      users: this.api.eagerUsers ? this.api.users.list() : of([] as readonly User[]),
       sectors: this.api.sectors.list(),
       lots: this.api.lots.list(),
       sections: this.api.sections.list(),

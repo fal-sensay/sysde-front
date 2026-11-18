@@ -1,4 +1,4 @@
-import type { HttpClient } from '@angular/common/http';
+import { HttpParams, type HttpClient } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 import {
   EMPTY,
@@ -19,7 +19,7 @@ import { ApiError } from '@core/http/api-error';
 import { toUsers, type AccountDto, type PageDto } from './settings.mapper';
 import type { UsersResource } from './settings.api';
 import type { TemporaryPasswordHold } from './temporary-password.hold';
-import type { User, UserInput } from './settings.models';
+import type { User, UserInput, UserPage, UserQuery } from './settings.models';
 
 interface LotDto {
   readonly id: string;
@@ -86,6 +86,28 @@ export class HttpUsers implements UsersResource {
     private readonly http: HttpClient,
     private readonly hold: TemporaryPasswordHold,
   ) {}
+
+  /** Une page de comptes : le serveur filtre (`q`, profils, statut, organisme) et pagine. */
+  search(query: UserQuery): Observable<UserPage> {
+    let params = new HttpParams().set('page', query.page).set('size', query.size);
+    if (query.q) {
+      params = params.set('q', query.q);
+    }
+    if (query.postes && query.postes.length > 0) {
+      params = params.set('profile', query.postes.join(','));
+    }
+    if (query.active !== undefined) {
+      params = params.set('status', query.active ? 'ACTIF' : 'DESACTIVE');
+    }
+    if (query.operatorId) {
+      params = params.set('operatorId', query.operatorId);
+    }
+    return this.http
+      .get<PageDto<AccountDto>>('/comptes', { params })
+      .pipe(
+        map((p) => ({ items: toUsers(p.content), total: p.totalElements ?? p.content.length })),
+      );
+  }
 
   /** Nouveau mot de passe temporaire (montré une seule fois) ; le back coupe toutes les sessions du compte. */
   resetPassword(id: string): Observable<string> {

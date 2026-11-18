@@ -19,6 +19,7 @@ import { SHORT_MONTHS } from '@shared/util/months';
 
 import { PlanningApi } from '../../planning/data/planning.api';
 import type { AnnualPlan } from '../../planning/data/planning.models';
+import { ownerOf } from '../../planning/data/plan-owner';
 import { rosterStatusOf } from '../../planning/data/planning.rules';
 import { ROSTER_STATUS } from '../../planning/data/roster';
 import { POSTE_LABEL } from '../../settings/data/settings.constants';
@@ -354,7 +355,7 @@ export class StaffDashboardPage {
 
   protected readonly entries = computed<readonly StaffEntry[]>(() =>
     this.plans().flatMap((plan) => {
-      const user = this.settings.users.items().find((u) => u.id === plan.userId);
+      const user = ownerOf(plan, this.settings.users.items());
       if (!user) {
         return [];
       }

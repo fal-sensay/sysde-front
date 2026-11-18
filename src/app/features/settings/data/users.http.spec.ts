@@ -128,4 +128,39 @@ describe('HttpUsers', () => {
     expect(password).toBe('Tmp-1234-abcd');
     http.verify();
   });
+
+  it('lit une page de comptes : le serveur filtre (recherche, postes, statut, organisme) et pagine', () => {
+    const { users, http } = setup();
+    let result: { items: readonly unknown[]; total: number } | null = null;
+    users
+      .search({
+        q: 'koua',
+        postes: ['CF', 'CO'],
+        active: true,
+        operatorId: 'op1',
+        page: 2,
+        size: 25,
+      })
+      .subscribe((r) => (result = r));
+    const req = http.expectOne((r) => r.url === '/comptes');
+    expect(req.request.params.get('q')).toBe('koua');
+    expect(req.request.params.get('profile')).toBe('CF,CO');
+    expect(req.request.params.get('status')).toBe('ACTIF');
+    expect(req.request.params.get('operatorId')).toBe('op1');
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('size')).toBe('25');
+    req.flush({ content: [account()], page: 2, size: 25, totalElements: 61, totalPages: 3 });
+    expect(result!.total).toBe(61);
+    expect(result!.items.length).toBe(1);
+    http.verify();
+  });
+
+  it('n’envoie pas les critères absents', () => {
+    const { users, http } = setup();
+    users.search({ page: 0, size: 10 }).subscribe();
+    const req = http.expectOne((r) => r.url === '/comptes');
+    expect(req.request.params.keys().sort()).toEqual(['page', 'size']);
+    req.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+    http.verify();
+  });
 });

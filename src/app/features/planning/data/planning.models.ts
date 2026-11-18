@@ -1,3 +1,5 @@
+import type { Poste } from '../../settings/data/settings.models';
+
 /** Un planning annuel est brouillon, soumis au chef secteur ou validé. Un rejet le remet en brouillon. */
 export type PlanStatus = 'BROUILLON' | 'SOUMIS' | 'VALIDE';
 
@@ -40,10 +42,20 @@ export interface ActivitySubmission {
   readonly rejection?: PlanRejection;
 }
 
+/** Titulaire d'un planning, tel que le back le décrit (`account`) : de quoi l'afficher sans charger la liste des comptes. */
+export interface PlanOwner {
+  readonly lastName: string;
+  readonly firstName: string;
+  readonly poste: Poste;
+  readonly matricule?: string;
+}
+
 /** Planning annuel d'activités d'un compte. */
 export interface AnnualPlan {
   readonly id: string;
   readonly userId: string;
+  /** Absent en démonstration (le titulaire se retrouve alors dans la liste des comptes). */
+  readonly owner?: PlanOwner;
   readonly year: number;
   readonly status: PlanStatus;
   readonly lines: readonly PlanLine[];

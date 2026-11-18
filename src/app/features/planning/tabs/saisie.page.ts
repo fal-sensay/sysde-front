@@ -18,6 +18,7 @@ import { formatDate } from '@shared/util/format';
 import { POSTE_LABEL } from '../../settings/data/settings.constants';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { rosterStatusOf } from '../data/planning.rules';
+import { ownerOf } from '../data/plan-owner';
 import { PlanningStore } from '../state/planning.store';
 import { ReviewStore } from '../state/review.store';
 import { ElaborerTab } from './elaborer.tab';
@@ -268,9 +269,18 @@ export class SaisiePage implements OnDestroy {
     { initialValue: '' },
   );
 
-  protected readonly user = computed(
-    () => this.settings.users.items().find((u) => u.id === this.userId()) ?? null,
-  );
+  protected readonly user = computed(() => {
+    const id = this.userId();
+    const known = this.settings.users.items().find((u) => u.id === id);
+    if (known) {
+      return known;
+    }
+    // Sans liste de comptes chargée : le titulaire est décrit par son planning.
+    const current = this.store.plan();
+    const plan =
+      current?.userId === id ? current : this.review.plans().find((p) => p.userId === id);
+    return (plan ? ownerOf(plan, []) : undefined) ?? null;
+  });
   protected readonly initials = computed(() => {
     const u = this.user();
     return u ? `${u.lastName.charAt(0)}${u.firstName.charAt(0)}`.toUpperCase() : '';

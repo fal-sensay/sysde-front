@@ -1,15 +1,32 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, Injector, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Injector,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { CurrentUser } from '@core/auth/current-user';
+import { ToastService } from '@core/notifications/toast.service';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
-import { DataTableComponent, type TableColumn } from '@shared/ui/data-table/data-table.component';
+import {
+  DataTableComponent,
+  type TableColumn,
+  type TableQuery,
+} from '@shared/ui/data-table/data-table.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
 
+import { SettingsApi } from '../../settings/data/settings.api';
 import { ACTIVE_TONE, POSTE_LABEL } from '../../settings/data/settings.constants';
-import type { User } from '../../settings/data/settings.models';
+import type { Poste, User } from '../../settings/data/settings.models';
 import { SettingsStore } from '../../settings/state/settings.store';
+import { UsersListing } from '../../settings/state/users-listing';
 import { UserDialog } from './users.dialog';
 
 @Component({
@@ -26,8 +43,10 @@ import { UserDialog } from './users.dialog';
       <ui-data-table
         [columns]="columns"
         [columnFilters]="true"
-        [rows]="users()"
-        [loading]="store.status() === 'loading'"
+        [rows]="listing.rows()"
+        [serverTotal]="listing.total()"
+        [loading]="store.status() === 'loading' || listing.initialLoading()"
+        (queryChange)="tableQuery.set($event)"
         caption="Liste des comptes utilisateur"
         [rowLabel]="rowLabel"
         searchPlaceholder="Rechercher un utilisateur…"
@@ -58,10 +77,36 @@ export class UsersTab {
   protected readonly own = computed(() =>
     this.store.operatorByAcronym(this.currentUser.user().operator.acronym),
   );
-  protected readonly users = computed(() => {
-    const own = this.own();
-    return own ? this.store.users.items().filter((u) => u.operatorId === own.id) : [];
-  });
+  /** Page de comptes affichée : le serveur filtre et pagine (recherche, poste, statut). */
+  protected readonly listing = new UsersListing(
+    inject(SettingsApi).users,
+    inject(ToastService),
+    inject(DestroyRef),
+    (users) => this.store.users.merge(users),
+  );
+  protected readonly tableQuery = signal<TableQuery | null>(null);
+
+  constructor() {
+    effect(() => {
+      const query = this.tableQuery();
+      const own = this.own();
+      if (!query || !own) {
+        return;
+      }
+      const active = query.filters['active'];
+      const poste = query.filters['poste'] as Poste | undefined;
+      untracked(() =>
+        this.listing.load({
+          q: query.q,
+          operatorId: own.id,
+          ...(poste ? { postes: [poste] } : {}),
+          ...(active ? { active: active === 'Actif' } : {}),
+          page: query.page,
+          size: query.size,
+        }),
+      );
+    });
+  }
 
   private readonly injector = inject(Injector);
 
@@ -69,21 +114,19 @@ export class UsersTab {
   protected readonly columns: readonly TableColumn<User>[] = [
     {
       id: 'matricule',
-      filter: 'text',
       header: 'Matricule',
       text: (u) => u.matricule ?? '—',
       nowrap: true,
     },
     {
       id: 'name',
-      filter: 'text',
       header: 'Nom',
       text: (u) => `${u.lastName} ${u.firstName}`,
       sub: (u) => u.email,
     },
     {
       id: 'poste',
-      filter: 'text',
+      filter: Object.keys(POSTE_LABEL),
       header: 'Poste',
       text: (u) => u.poste,
       sub: (u) => POSTE_LABEL[u.poste],
@@ -98,7 +141,7 @@ export class UsersTab {
   ];
 
   protected open(item: User | null): void {
-    this.dialog.open(UserDialog, {
+    const ref = this.dialog.open(UserDialog, {
       data: { item },
       // Le store est fourni par la route : la fenêtre doit hériter de cet injecteur.
       injector: this.injector,
@@ -109,5 +152,7 @@ export class UsersTab {
       maxHeight: '100vh',
       backdropClass: 'ui-dialog-backdrop',
     });
+    // Une création ou une modification change la page affichée : on la relit.
+    ref.closed.subscribe(() => this.listing.reload());
   }
 }

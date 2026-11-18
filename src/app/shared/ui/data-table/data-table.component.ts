@@ -1,6 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import type { TemplateRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import type { Tone } from '@shared/models/tone';
 
@@ -29,6 +37,18 @@ export interface TableColumn<T> {
   readonly pill?: (row: T) => { readonly label: string; readonly tone: Tone };
 }
 
+/** Demande de page d'un tableau piloté par le serveur : page (base 0), taille, recherche et filtres par colonne. */
+export interface TableQuery {
+  readonly page: number;
+  readonly size: number;
+  readonly q: string;
+  /** Valeur saisie dans la zone de filtre de chaque colonne (par identifiant de colonne), vides exclues. */
+  readonly filters: Readonly<Record<string, string>>;
+}
+
+/** Délai avant d'envoyer une demande, pour ne pas interroger le serveur à chaque frappe. */
+const QUERY_DELAY_MS = 250;
+
 function normalize(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
@@ -36,6 +56,10 @@ function normalize(value: string): string {
 /**
  * Tableau de données : recherche, pagination, états vide et chargement.
  * Le bouton de création est projeté dans `[tableActions]`.
+ *
+ * Deux modes. Par défaut, `rows` contient tout et le tableau filtre et pagine lui-même. Avec `serverTotal`, `rows` ne contient
+ * que la page affichée : le tableau ne filtre ni ne pagine, il émet `queryChange` (après un court délai) à chaque changement
+ * de page, de recherche ou de filtre, et le parent recharge la page correspondante.
  */
 @Component({
   selector: 'ui-data-table',
@@ -78,7 +102,12 @@ export class DataTableComponent<T extends { readonly id: string }> {
   readonly emptyTitle = input('Aucun élément');
   readonly emptyDescription = input("Rien n'a encore été enregistré.");
 
+  /** Nombre total de lignes côté serveur ; active le mode « serveur » (voir la description du composant). */
+  readonly serverTotal = input<number | null>(null);
+
   readonly rowEdit = output<T>();
+  /** Mode serveur : la page, la recherche ou un filtre a changé. */
+  readonly queryChange = output<TableQuery>();
 
   protected readonly query = signal('');
   protected readonly requestedPage = signal(0);
@@ -92,7 +121,12 @@ export class DataTableComponent<T extends { readonly id: string }> {
     Object.values(this.columnQuery()).some((value) => value.trim() !== ''),
   );
 
+  protected readonly server = computed(() => this.serverTotal() !== null);
+
   protected readonly filtered = computed(() => {
+    if (this.server()) {
+      return this.rows();
+    }
     const term = normalize(this.query().trim());
     const columns = this.columns();
     const perColumn = this.columnFilters()
@@ -119,8 +153,18 @@ export class DataTableComponent<T extends { readonly id: string }> {
     );
   });
 
+  /** Lignes que la pagination compte : toutes celles du serveur, ou celles qui passent les filtres locaux. */
+  protected readonly total = computed(() => this.serverTotal() ?? this.filtered().length);
+
+  /** Aucune ligne et aucun critère : le tableau n'a rien à montrer (le vide ne vient pas d'un filtre). */
+  protected readonly nothingToShow = computed(() =>
+    this.server()
+      ? this.total() === 0 && this.query().trim() === '' && !this.hasColumnFilter()
+      : this.rows().length === 0,
+  );
+
   protected readonly pageCount = computed(() =>
-    Math.max(1, Math.ceil(this.filtered().length / this.pageSize())),
+    Math.max(1, Math.ceil(this.total() / this.pageSize())),
   );
 
   protected readonly page = computed(() => Math.min(this.requestedPage(), this.pageCount() - 1));
@@ -129,6 +173,28 @@ export class DataTableComponent<T extends { readonly id: string }> {
     const start = this.page() * this.pageSize();
     return this.filtered().slice(start, start + this.pageSize());
   });
+
+  constructor() {
+    // Mode serveur : une demande par changement, groupée pour ne pas suivre chaque frappe.
+    effect((onCleanup) => {
+      if (!this.server()) {
+        return;
+      }
+      const filters = Object.fromEntries(
+        Object.entries(this.columnQuery())
+          .map(([id, value]) => [id, value.trim()] as const)
+          .filter(([, value]) => value !== ''),
+      );
+      const request: TableQuery = {
+        page: this.page(),
+        size: this.pageSize(),
+        q: this.query().trim(),
+        filters,
+      };
+      const timer = setTimeout(() => this.queryChange.emit(request), QUERY_DELAY_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
 
   protected onColumnFilter(id: string, event: Event): void {
     const value = (event.target as HTMLInputElement | HTMLSelectElement).value;

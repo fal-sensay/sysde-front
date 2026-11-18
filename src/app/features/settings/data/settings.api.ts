@@ -48,6 +48,8 @@ import type {
   Sector,
   SectorInput,
   User,
+  UserPage,
+  UserQuery,
   UserInput,
 } from './settings.models';
 
@@ -60,6 +62,8 @@ export interface Crud<T extends { readonly id: string }, I> {
 
 /** Les comptes : lecture / écriture, et réinitialisation du mot de passe. */
 export interface UsersResource extends Crud<User, UserInput> {
+  /** Une page de comptes, filtrée et paginée côté serveur (`GET /comptes`). */
+  search(query: UserQuery): Observable<UserPage>;
   /** Remet un mot de passe temporaire au compte (ses sessions sont coupées) et le renvoie : il ne sera plus montré. */
   resetPassword(id: string): Observable<string>;
 }
@@ -87,6 +91,11 @@ export abstract class SettingsApi {
   abstract readonly attributions: Crud<Attribution, AttributionInput>;
   abstract readonly exercises: Crud<Exercise, ExerciseInput>;
   abstract readonly users: UsersResource;
+  /**
+   * `true` (démo) : toute la liste des comptes est chargée avec l'écran, les données étant en mémoire. `false` (back) : les comptes
+   * se lisent par pages, à la demande (un tableau, la liste des moniteurs d'un secteur…).
+   */
+  abstract readonly eagerUsers: boolean;
   abstract readonly sectors: Crud<Sector, SectorInput>;
   abstract readonly lots: Crud<Lot, LotInput>;
   abstract readonly sections: Crud<Section, SectionInput>;
@@ -210,6 +219,7 @@ export class HttpSettingsApi extends SettingsApi {
   readonly attributions = new HttpCrud<Attribution, AttributionInput>(this.http, '/attributions');
   readonly exercises = new HttpExercises(this.http);
   readonly users = new HttpUsers(this.http, inject(TemporaryPasswordHold));
+  readonly eagerUsers = false;
   readonly sectors = new HttpCrud<Sector, SectorInput>(this.http, '/secteurs');
   readonly lots = new HttpCrud<Lot, LotInput>(this.http, '/lots');
   readonly sections = new HttpCrud<Section, SectionInput>(this.http, '/sections');
@@ -219,6 +229,10 @@ export class HttpSettingsApi extends SettingsApi {
 }
 
 const LATENCY_MS = 250;
+
+function normalizeSearch(value: string): string {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
 
 class MemoryCrud<T extends { readonly id: string }, I> implements Crud<T, I> {
   private items: T[];
@@ -273,6 +287,26 @@ class MemoryPermissions implements PermissionsResource {
 
 /** Comptes de démonstration : la réinitialisation rend un mot de passe fictif. */
 class MemoryUsers extends MemoryCrud<User, UserInput> implements UsersResource {
+  search(query: UserQuery): Observable<UserPage> {
+    const term = normalizeSearch(query.q ?? '');
+    return this.list().pipe(
+      map((all) => {
+        const found = all.filter(
+          (u) =>
+            (!term ||
+              normalizeSearch(`${u.lastName} ${u.firstName} ${u.matricule ?? ''}`).includes(
+                term,
+              )) &&
+            (!query.postes || query.postes.includes(u.poste)) &&
+            (query.active === undefined || u.active === query.active) &&
+            (!query.operatorId || u.operatorId === query.operatorId),
+        );
+        const start = query.page * query.size;
+        return { items: found.slice(start, start + query.size), total: found.length };
+      }),
+    );
+  }
+
   resetPassword(): Observable<string> {
     return of('Demo-' + Math.random().toString(36).slice(2, 10)).pipe(delay(LATENCY_MS));
   }
@@ -286,6 +320,7 @@ export class DemoSettingsApi extends SettingsApi {
   readonly attributions = new MemoryCrud<Attribution, AttributionInput>(DEMO_ATTRIBUTIONS, 'at');
   readonly exercises = new MemoryCrud<Exercise, ExerciseInput>(DEMO_EXERCISES, 'ex');
   readonly users = new MemoryUsers(DEMO_USERS, 'us');
+  readonly eagerUsers = true;
   readonly sectors = new MemoryCrud<Sector, SectorInput>(DEMO_SECTORS, 'sec');
   readonly lots = new MemoryCrud<Lot, LotInput>(DEMO_LOTS, 'lot');
   readonly sections = new MemoryCrud<Section, SectionInput>(DEMO_SECTIONS, 'sc');

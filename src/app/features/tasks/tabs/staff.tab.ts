@@ -2,20 +2,31 @@ import { Dialog } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Injector,
   computed,
+  effect,
   inject,
   input,
+  signal,
+  untracked,
 } from '@angular/core';
 
+import { ToastService } from '@core/notifications/toast.service';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
-import { DataTableComponent, type TableColumn } from '@shared/ui/data-table/data-table.component';
+import {
+  DataTableComponent,
+  type TableColumn,
+  type TableQuery,
+} from '@shared/ui/data-table/data-table.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
 
+import { SettingsApi } from '../../settings/data/settings.api';
 import { ACTIVE_TONE, POSTE_LABEL } from '../../settings/data/settings.constants';
-import type { User } from '../../settings/data/settings.models';
+import type { Poste, User } from '../../settings/data/settings.models';
 import { SettingsStore } from '../../settings/state/settings.store';
+import { UsersListing } from '../../settings/state/users-listing';
 import { StaffDialog } from './staff.dialog';
 import { STAFF_CONFIG, type StaffKind } from './staff.config';
 import { createStaffScope } from './staff.scope';
@@ -32,8 +43,10 @@ import { createStaffScope } from './staff.scope';
     <ui-card [heading]="config().heading" [subheading]="config().subheading">
       <ui-data-table
         [columns]="columns()"
-        [rows]="rows()"
-        [loading]="store.status() === 'loading'"
+        [rows]="listing.rows()"
+        [serverTotal]="listing.total()"
+        [loading]="store.status() === 'loading' || listing.initialLoading()"
+        (queryChange)="tableQuery.set($event)"
         [columnFilters]="true"
         [caption]="'Liste : ' + config().heading"
         [rowLabel]="rowLabel"
@@ -59,20 +72,44 @@ export class StaffTab {
   private readonly scope = createStaffScope();
   protected readonly config = computed(() => STAFF_CONFIG[this.kind()]);
 
-  protected readonly rows = computed(() => {
-    const { postes } = this.config();
-    const { restricted, operator, sector, isSectorHead } = this.scope;
-    return this.store.users.items().filter((u) => {
-      if (!postes.includes(u.poste)) {
-        return false;
+  /** Page de personnel affichée : le serveur filtre et pagine (recherche, poste, opérateur, statut). */
+  protected readonly listing = new UsersListing(
+    inject(SettingsApi).users,
+    inject(ToastService),
+    inject(DestroyRef),
+    (users) => this.store.users.merge(users),
+  );
+  protected readonly tableQuery = signal<TableQuery | null>(null);
+
+  constructor() {
+    effect(() => {
+      const query = this.tableQuery();
+      const { postes } = this.config();
+      const { restricted, operator } = this.scope;
+      // Tant que le périmètre n'est pas connu, rien n'est demandé.
+      if (!query || (restricted() && !operator())) {
+        return;
       }
-      if (!restricted()) {
-        return true;
-      }
-      // Tant que le périmètre n'est pas connu, rien n'est affiché.
-      return u.operatorId === operator()?.id && (!isSectorHead() || u.sectorId === sector()?.id);
+      const filteredPoste = query.filters['poste'] as Poste | undefined;
+      const active = query.filters['active'];
+      const filteredOperator = query.filters['operator'];
+      const operatorId = restricted()
+        ? operator()?.id
+        : filteredOperator
+          ? this.store.operators.items().find((o) => o.acronym === filteredOperator)?.id
+          : undefined;
+      untracked(() =>
+        this.listing.load({
+          q: query.q,
+          postes: filteredPoste && postes.includes(filteredPoste) ? [filteredPoste] : postes,
+          ...(operatorId ? { operatorId } : {}),
+          ...(active ? { active: active === 'Actif' } : {}),
+          page: query.page,
+          size: query.size,
+        }),
+      );
     });
-  });
+  }
 
   protected readonly rowLabel = (u: User) => `${u.firstName} ${u.lastName}`;
 
@@ -82,48 +119,43 @@ export class StaffTab {
     const fixedScope = this.scope.isSectorHead();
     const name: TableColumn<User> = {
       id: 'name',
-      filter: 'text',
       header: 'Nom',
       text: (u) => `${u.lastName} ${u.firstName}`,
       sub: (u) => u.email,
     };
     const matricule: TableColumn<User> = {
       id: 'matricule',
-      filter: 'text',
       header: 'Matricule',
       text: (u) => u.matricule ?? '—',
       nowrap: true,
     };
     const operator: TableColumn<User> = {
       id: 'operator',
-      filter: 'text',
+      filter: this.store.operators.items().map((o) => o.acronym),
       header: 'Opérateur',
       text: (u) => this.store.operatorLabel(u.operatorId),
       sub: (u) => this.store.operatorOf(u.operatorId)?.name ?? '',
     };
     const poste: TableColumn<User> = {
       id: 'poste',
-      filter: 'text',
+      filter: postes,
       header: 'Poste',
       text: (u) => u.poste,
       sub: (u) => POSTE_LABEL[u.poste],
     };
     const sectorColumn: TableColumn<User> = {
       id: 'sector',
-      filter: 'text',
       header: 'Secteur',
       text: (u) => (u.sectorId ? this.store.sectorLabel(u.sectorId) : '—'),
     };
     const lot: TableColumn<User> = {
       id: 'lot',
-      filter: 'text',
       header: 'Lot',
       text: (u) => (u.lot === undefined ? '—' : `Lot ${u.lot}`),
       nowrap: true,
     };
     const section: TableColumn<User> = {
       id: 'section',
-      filter: 'text',
       header: 'Section',
       text: (u) => u.section || '—',
     };
@@ -160,7 +192,7 @@ export class StaffTab {
   });
 
   protected open(item: User | null): void {
-    this.dialog.open(StaffDialog, {
+    const ref = this.dialog.open(StaffDialog, {
       data: { item, kind: this.kind() },
       injector: this.injector,
       panelClass: 'ui-drawer-panel',
@@ -169,5 +201,7 @@ export class StaffTab {
       maxHeight: '100vh',
       backdropClass: 'ui-dialog-backdrop',
     });
+    // Une création ou une modification change la page affichée : on la relit.
+    ref.closed.subscribe(() => this.listing.reload());
   }
 }

@@ -19,9 +19,9 @@
       <ui-skeleton height="44px" />
     }
   </div>
-} @else if (rows().length === 0) {
+} @else if (nothingToShow()) {
   <ui-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
-} @else if (filtered().length === 0 && !columnFilters()) {
+} @else if (total() === 0 && !columnFilters()) {
   <ui-empty-state
     icon="search"
     title="Aucun résultat"
@@ -92,7 +92,7 @@
         }
       </thead>
       <tbody>
-        @if (filtered().length === 0) {
+        @if (total() === 0) {
           <tr>
             <td class="none" [attr.colspan]="columns().length + 1">
               Aucun élément ne correspond à votre recherche.
@@ -134,5 +134,5 @@
     </table>
   </div>
 
-  <ui-pagination [total]="filtered().length" [(page)]="requestedPage" [(pageSize)]="pageSize" />
+  <ui-pagination [total]="total()" [(page)]="requestedPage" [(pageSize)]="pageSize" />
 }

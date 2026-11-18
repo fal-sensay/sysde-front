@@ -62,6 +62,7 @@ export interface PageDto<T> {
   readonly content: readonly T[];
   readonly page: number;
   readonly totalPages: number;
+  readonly totalElements?: number;
 }
 
 /**

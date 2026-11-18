@@ -1,9 +1,13 @@
+import type { Poste } from '../../settings/data/settings.models';
 import type { ActivityStatus, AnnualPlan, PlanLine, PlanRejection } from './planning.models';
 
 /** Formats du back (`PlanningDtos`). Les champs `null` sont absents du JSON. */
 export interface PersonRefDto {
   readonly id: string;
   readonly profile: string;
+  readonly matricule?: string;
+  readonly lastName?: string;
+  readonly firstName?: string;
 }
 
 export interface PlanLineDto {
@@ -90,6 +94,16 @@ export function toPlan(dto: AnnualPlanDto): AnnualPlan {
     // Un collaborateur sans planning enregistré n'a pas encore d'identifiant : il est créé à la première saisie.
     id: dto.id ?? '',
     userId: dto.account.id,
+    ...(dto.account.lastName !== undefined && dto.account.firstName !== undefined
+      ? {
+          owner: {
+            lastName: dto.account.lastName,
+            firstName: dto.account.firstName,
+            poste: profile as Poste,
+            ...(dto.account.matricule ? { matricule: dto.account.matricule } : {}),
+          },
+        }
+      : {}),
     year: dto.year,
     status: dto.status,
     lines,
