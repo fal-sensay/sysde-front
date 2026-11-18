@@ -299,7 +299,11 @@ class MemoryUsers extends MemoryCrud<User, UserInput> implements UsersResource {
               )) &&
             (!query.postes || query.postes.includes(u.poste)) &&
             (query.active === undefined || u.active === query.active) &&
-            (!query.operatorId || u.operatorId === query.operatorId),
+            (!query.operatorId || u.operatorId === query.operatorId) &&
+            (!query.sectorId || u.sectorId === query.sectorId) &&
+            (query.lot === undefined || u.lot === query.lot) &&
+            (!query.section ||
+              normalizeSearch(u.section ?? '').includes(normalizeSearch(query.section))),
         );
         const start = query.page * query.size;
         return { items: found.slice(start, start + query.size), total: found.length };

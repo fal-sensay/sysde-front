@@ -123,6 +123,10 @@ export interface UserQuery {
   readonly postes?: readonly Poste[];
   readonly active?: boolean;
   readonly operatorId?: string;
+  /** Territoire d'affectation : secteur, numéro de lot, nom de section (contient, sans casse ni accents). */
+  readonly sectorId?: string;
+  readonly lot?: number;
+  readonly section?: string;
   /** Page, en base 0. */
   readonly page: number;
   readonly size: number;

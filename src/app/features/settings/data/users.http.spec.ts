@@ -138,6 +138,9 @@ describe('HttpUsers', () => {
         postes: ['CF', 'CO'],
         active: true,
         operatorId: 'op1',
+        sectorId: 'sec1',
+        lot: 3,
+        section: 'nord',
         page: 2,
         size: 25,
       })
@@ -147,6 +150,9 @@ describe('HttpUsers', () => {
     expect(req.request.params.get('profile')).toBe('CF,CO');
     expect(req.request.params.get('status')).toBe('ACTIF');
     expect(req.request.params.get('operatorId')).toBe('op1');
+    expect(req.request.params.get('sectorId')).toBe('sec1');
+    expect(req.request.params.get('lot')).toBe('3');
+    expect(req.request.params.get('section')).toBe('nord');
     expect(req.request.params.get('page')).toBe('2');
     expect(req.request.params.get('size')).toBe('25');
     req.flush({ content: [account()], page: 2, size: 25, totalElements: 61, totalPages: 3 });

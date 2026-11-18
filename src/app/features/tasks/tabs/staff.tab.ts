@@ -93,6 +93,12 @@ export class StaffTab {
       const filteredPoste = query.filters['poste'] as Poste | undefined;
       const active = query.filters['active'];
       const filteredOperator = query.filters['operator'];
+      const sectorId = query.filters['sector']
+        ? this.store.sectors().find((x) => this.store.sectorLabel(x.id) === query.filters['sector'])
+            ?.id
+        : undefined;
+      const lot = Number.parseInt(query.filters['lot'] ?? '', 10);
+      const section = query.filters['section'];
       const operatorId = restricted()
         ? operator()?.id
         : filteredOperator
@@ -104,6 +110,9 @@ export class StaffTab {
           postes: filteredPoste && postes.includes(filteredPoste) ? [filteredPoste] : postes,
           ...(operatorId ? { operatorId } : {}),
           ...(active ? { active: active === 'Actif' } : {}),
+          ...(sectorId ? { sectorId } : {}),
+          ...(Number.isNaN(lot) ? {} : { lot }),
+          ...(section ? { section } : {}),
           page: query.page,
           size: query.size,
         }),
@@ -145,17 +154,20 @@ export class StaffTab {
     };
     const sectorColumn: TableColumn<User> = {
       id: 'sector',
+      filter: this.store.sectors().map((x) => this.store.sectorLabel(x.id)),
       header: 'Secteur',
       text: (u) => (u.sectorId ? this.store.sectorLabel(u.sectorId) : '—'),
     };
     const lot: TableColumn<User> = {
       id: 'lot',
+      filter: 'text',
       header: 'Lot',
       text: (u) => (u.lot === undefined ? '—' : `Lot ${u.lot}`),
       nowrap: true,
     };
     const section: TableColumn<User> = {
       id: 'section',
+      filter: 'text',
       header: 'Section',
       text: (u) => u.section || '—',
     };

@@ -102,6 +102,15 @@ export class HttpUsers implements UsersResource {
     if (query.operatorId) {
       params = params.set('operatorId', query.operatorId);
     }
+    if (query.sectorId) {
+      params = params.set('sectorId', query.sectorId);
+    }
+    if (query.lot !== undefined) {
+      params = params.set('lot', query.lot);
+    }
+    if (query.section) {
+      params = params.set('section', query.section);
+    }
     return this.http
       .get<PageDto<AccountDto>>('/comptes', { params })
       .pipe(
