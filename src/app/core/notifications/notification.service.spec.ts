@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { describe, expect, it, beforeEach } from 'vitest';
 
 import { AuthService } from '@core/auth/auth.service';
@@ -45,9 +45,11 @@ describe('NotificationService avec le back', () => {
   function setup(list: NotificationDto[]) {
     const calls: string[] = [];
     const session = signal<object | null>({ token: 't' });
+    const live = new Subject<NotificationDto>();
     const api = {
       remote: true,
       list: () => of(list),
+      stream: () => live,
       markRead: (id: string) => {
         calls.push(`lue:${id}`);
         return of(undefined);
@@ -64,7 +66,7 @@ describe('NotificationService avec le back', () => {
         { provide: NotificationsApi, useValue: api },
       ],
     });
-    return { service: TestBed.inject(NotificationService), calls, session };
+    return { service: TestBed.inject(NotificationService), calls, session, live };
   }
 
   it('lit les notifications du serveur, même sans e-mail, et ne fabrique rien en local', () => {
@@ -93,5 +95,23 @@ describe('NotificationService avec le back', () => {
     session.set(null);
     TestBed.tick();
     expect(service.mine()).toEqual([]);
+  });
+
+  it('ajoute une notification poussée par le flux, une seule fois', () => {
+    const { service, live } = setup([dto()]);
+    TestBed.tick();
+    live.next(dto({ id: 'n9', title: 'Activité rejetée', createdAt: '2026-11-18T10:00:00Z' }));
+    live.next(dto({ id: 'n9', title: 'Activité rejetée', createdAt: '2026-11-18T10:00:00Z' }));
+    expect(service.mine().map((n) => n.id)).toEqual(['n9', 'n1']);
+    expect(service.unread()).toBe(2);
+  });
+
+  it('coupe le flux à la déconnexion', () => {
+    const { session, live } = setup([dto()]);
+    TestBed.tick();
+    expect(live.observed).toBe(true);
+    session.set(null);
+    TestBed.tick();
+    expect(live.observed).toBe(false);
   });
 });

@@ -1,9 +1,10 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { defer, repeat, retry, tap, timer, type Subscription } from 'rxjs';
 
 import { AuthService } from '@core/auth/auth.service';
 import { CurrentUser } from '@core/auth/current-user';
 
-import { NotificationsApi } from './notifications.api';
+import { NotificationsApi, type NotificationDto } from './notifications.api';
 import { ToastService, type ToastTone } from './toast.service';
 
 export interface AppNotification {
@@ -18,8 +19,14 @@ export interface AppNotification {
 }
 
 const KEY = 'sysde.notifications';
-/** Intervalle de relecture des notifications du back (le serveur ne pousse rien). */
-const POLL_MS = 60_000;
+/**
+ * Relecture de secours des notifications du back : le temps réel passe par le flux SSE, mais une instance du serveur ne
+ * connaît que ses propres abonnés et un proxy peut couper le flux.
+ */
+const POLL_MS = 5 * 60_000;
+/** Pause avant de rouvrir le flux (fermeture normale du serveur), et plafond du recul après des échecs. */
+const RECONNECT_MS = 1_000;
+const MAX_BACKOFF_MS = 30_000;
 
 function load(): readonly AppNotification[] {
   try {
@@ -32,8 +39,8 @@ function load(): readonly AppNotification[] {
 
 /**
  * Notifications de l'application. En démo elles sont gardées dans le navigateur. Avec le back réel, elles viennent de
- * `GET /notifications` (destinataire déduit du jeton), relues toutes les minutes tant que la session est ouverte ; c'est le
- * serveur qui les crée (validation d'un planning, etc.) : {@link notify} ne fait alors rien.
+ * `GET /notifications` (destinataire déduit du jeton) puis poussées en temps réel par le flux SSE `GET /notifications/flux`
+ * tant que la session est ouverte (relecture de secours toutes les 5 minutes) ; c'est le serveur qui les crée (validation d'un planning, etc.) : {@link notify} ne fait alors rien.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
@@ -78,7 +85,7 @@ export class NotificationService {
       }
     });
 
-    // Avec le back : lecture à l'ouverture de la session, puis toutes les minutes ; vidées à la déconnexion.
+    // Avec le back : lecture à l'ouverture de la session, flux temps réel, relecture de secours ; vidées à la déconnexion.
     if (this.auth) {
       const signedIn = computed(() => this.auth?.session() !== null);
       effect((onCleanup) => {
@@ -87,14 +94,49 @@ export class NotificationService {
           return;
         }
         untracked(() => this.reload());
-        const timer = setInterval(() => {
+        const poll = setInterval(() => {
           if (typeof document === 'undefined' || !document.hidden) {
             this.reload();
           }
         }, POLL_MS);
-        onCleanup(() => clearInterval(timer));
+        const live = untracked(() => this.listen());
+        onCleanup(() => {
+          clearInterval(poll);
+          live.unsubscribe();
+        });
       });
     }
+  }
+
+  /**
+   * Flux temps réel : chaque notification poussée s'ajoute à la liste et s'annonce. Le serveur ferme le flux
+   * périodiquement (fin normale) ou la connexion tombe (erreur) : on se reconnecte, avec un recul croissant après un échec,
+   * et on relit la liste pour rattraper ce qui a pu être manqué entre-temps.
+   */
+  private listen(): Subscription {
+    let failures = 0;
+    let first = true;
+    return defer(() => {
+      if (!first) {
+        this.reload();
+      }
+      first = false;
+      return this.api.stream();
+    })
+      .pipe(
+        tap(() => (failures = 0)),
+        retry({ delay: () => timer(Math.min(MAX_BACKOFF_MS, RECONNECT_MS * 2 ** failures++)) }),
+        repeat({ delay: () => timer(RECONNECT_MS) }),
+      )
+      .subscribe((dto) => this.receive(dto));
+  }
+
+  private receive(dto: NotificationDto): void {
+    if (this.all().some((n) => n.id === dto.id)) {
+      return;
+    }
+    this.all.set([{ ...dto, to: '' }, ...this.all()].slice(0, 200));
+    this.toast.show(dto.title, dto.tone, 6000);
   }
 
   /** Relit les notifications du back ; en cas d'échec on garde la liste affichée (rien à signaler à l'utilisateur). */

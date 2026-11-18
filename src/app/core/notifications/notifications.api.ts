@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpEventType } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { of, type Observable } from 'rxjs';
+import { EMPTY, Observable, filter, map, of, type OperatorFunction } from 'rxjs';
 
 import { APP_CONFIG } from '@core/config/app-config';
 
@@ -32,6 +32,11 @@ export abstract class NotificationsApi {
   abstract readonly remote: boolean;
   /** Les 50 dernières, la plus récente d'abord. */
   abstract list(): Observable<readonly NotificationDto[]>;
+  /**
+   * Flux temps réel des nouvelles notifications (SSE, `GET /notifications/flux`). Le serveur le ferme au bout de quelques
+   * minutes : l'observable se **termine** alors, à l'appelant de se reconnecter (avec un jeton à jour).
+   */
+  abstract stream(): Observable<NotificationDto>;
   abstract markRead(id: string): Observable<void>;
   abstract markAllRead(): Observable<void>;
 }
@@ -45,6 +50,22 @@ export class HttpNotificationsApi extends NotificationsApi {
     return this.http.get<readonly NotificationDto[]>('/notifications');
   }
 
+  stream(): Observable<NotificationDto> {
+    // Le flux passe par HttpClient (jeton, renouvellement sur 401, adresse de l'API) : le texte reçu arrive par morceaux.
+    return this.http
+      .get('/notifications/flux', {
+        responseType: 'text',
+        observe: 'events',
+        reportProgress: true,
+        headers: { Accept: 'text/event-stream' },
+      })
+      .pipe(
+        filter((event) => event.type === HttpEventType.DownloadProgress),
+        map((event) => (event as { partialText?: string }).partialText ?? ''),
+        parseNotifications(),
+      );
+  }
+
   markRead(id: string): Observable<void> {
     return this.http.post<void>(`/notifications/${encodeURIComponent(id)}/lue`, {});
   }
@@ -54,12 +75,58 @@ export class HttpNotificationsApi extends NotificationsApi {
   }
 }
 
+/**
+ * Texte SSE cumulé → notifications. Seules les trames complètes (finies par une ligne vide) sont lues ; les commentaires
+ * (battement de cœur) et les événements d'un autre nom sont ignorés.
+ */
+export function parseNotifications(): OperatorFunction<string, NotificationDto> {
+  return (source) =>
+    new Observable<NotificationDto>((subscriber) => {
+      let offset = 0;
+      return source.subscribe({
+        next: (text) => {
+          const normalized = text.replace(/\r\n/g, '\n');
+          const end = normalized.lastIndexOf('\n\n');
+          if (end < offset) {
+            return;
+          }
+          const frames = normalized.slice(offset, end).split('\n\n');
+          offset = end + 2;
+          for (const frame of frames) {
+            let event = 'message';
+            const data: string[] = [];
+            for (const line of frame.split('\n')) {
+              if (line.startsWith('event:')) {
+                event = line.slice(6).trim();
+              } else if (line.startsWith('data:')) {
+                data.push(line.slice(5).trimStart());
+              }
+            }
+            if (event === 'notification' && data.length > 0) {
+              try {
+                subscriber.next(JSON.parse(data.join('\n')) as NotificationDto);
+              } catch {
+                // Trame illisible : ignorée.
+              }
+            }
+          }
+        },
+        error: (e: unknown) => subscriber.error(e),
+        complete: () => subscriber.complete(),
+      });
+    });
+}
+
 /** Démo : rien à lire ni à marquer côté serveur ; le service garde tout dans le navigateur. */
 export class DemoNotificationsApi extends NotificationsApi {
   readonly remote = false;
 
   list(): Observable<readonly NotificationDto[]> {
     return of([]);
+  }
+
+  stream(): Observable<NotificationDto> {
+    return EMPTY;
   }
 
   markRead(): Observable<void> {
