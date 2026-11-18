@@ -7,6 +7,8 @@ import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.compo
 export interface TemporaryPasswordData {
   readonly matricule: string;
   readonly password: string;
+  /** Mot de passe remis à un compte existant (et non à un compte créé). */
+  readonly reset?: boolean;
 }
 
 /**
@@ -19,7 +21,7 @@ export interface TemporaryPasswordData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-dialog-shell
-      title="Compte créé"
+      [title]="data.reset ? 'Mot de passe réinitialisé' : 'Compte créé'"
       subtitle="Remettez ces identifiants à la personne : le mot de passe ne sera plus affiché."
     >
       <dl class="creds">
@@ -28,7 +30,9 @@ export interface TemporaryPasswordData {
         <dt>Mot de passe temporaire</dt>
         <dd class="secret">{{ data.password }}</dd>
       </dl>
-      <p class="note">À son premier accès, la personne devra choisir un mot de passe personnel.</p>
+      <p class="note">
+        À sa prochaine connexion, la personne devra choisir un mot de passe personnel.
+      </p>
       <div dialogActions>
         <button ui-button variant="secondary" type="button" (click)="copy()">
           {{ copied() ? 'Copié' : 'Copier le mot de passe' }}

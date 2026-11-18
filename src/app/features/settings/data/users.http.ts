@@ -17,7 +17,7 @@ import {
 import { ApiError } from '@core/http/api-error';
 
 import { toUsers, type AccountDto, type PageDto } from './settings.mapper';
-import type { Crud } from './settings.api';
+import type { UsersResource } from './settings.api';
 import type { TemporaryPasswordHold } from './temporary-password.hold';
 import type { User, UserInput } from './settings.models';
 
@@ -79,13 +79,20 @@ function sections(text: string | undefined): readonly string[] {
  *   <li>changer de territoire clôt les affectations en cours et en ouvre de nouvelles (l'historique est conservé).</li>
  * </ul>
  */
-export class HttpUsers implements Crud<User, UserInput> {
+export class HttpUsers implements UsersResource {
   private static readonly PAGE = 100;
 
   constructor(
     private readonly http: HttpClient,
     private readonly hold: TemporaryPasswordHold,
   ) {}
+
+  /** Nouveau mot de passe temporaire (montré une seule fois) ; le back coupe toutes les sessions du compte. */
+  resetPassword(id: string): Observable<string> {
+    return this.http
+      .post<AccountWithPasswordDto>(`/comptes/${id}/reinitialisation`, {})
+      .pipe(map((reset) => reset.temporaryPassword));
+  }
 
   list(): Observable<readonly User[]> {
     const page = (n: number) =>

@@ -58,6 +58,12 @@ export interface Crud<T extends { readonly id: string }, I> {
   update(id: string, input: I): Observable<T>;
 }
 
+/** Les comptes : lecture / écriture, et réinitialisation du mot de passe. */
+export interface UsersResource extends Crud<User, UserInput> {
+  /** Remet un mot de passe temporaire au compte (ses sessions sont coupées) et le renvoie : il ne sera plus montré. */
+  resetPassword(id: string): Observable<string>;
+}
+
 /** Lecture et enregistrement des droits de chaque poste (un seul bloc, enregistré d'un coup). */
 export interface PermissionsResource {
   /** Profils, sections et droits de la grille. */
@@ -80,7 +86,7 @@ export abstract class SettingsApi {
   abstract readonly contracts: Crud<Contract, ContractInput>;
   abstract readonly attributions: Crud<Attribution, AttributionInput>;
   abstract readonly exercises: Crud<Exercise, ExerciseInput>;
-  abstract readonly users: Crud<User, UserInput>;
+  abstract readonly users: UsersResource;
   abstract readonly sectors: Crud<Sector, SectorInput>;
   abstract readonly lots: Crud<Lot, LotInput>;
   abstract readonly sections: Crud<Section, SectionInput>;
@@ -265,6 +271,13 @@ class MemoryPermissions implements PermissionsResource {
   }
 }
 
+/** Comptes de démonstration : la réinitialisation rend un mot de passe fictif. */
+class MemoryUsers extends MemoryCrud<User, UserInput> implements UsersResource {
+  resetPassword(): Observable<string> {
+    return of('Demo-' + Math.random().toString(36).slice(2, 10)).pipe(delay(LATENCY_MS));
+  }
+}
+
 /** Données en mémoire : les modifications durent le temps de la session de navigation. */
 @Injectable({ providedIn: 'root' })
 export class DemoSettingsApi extends SettingsApi {
@@ -272,7 +285,7 @@ export class DemoSettingsApi extends SettingsApi {
   readonly contracts = new MemoryCrud<Contract, ContractInput>(DEMO_CONTRACTS, 'ct');
   readonly attributions = new MemoryCrud<Attribution, AttributionInput>(DEMO_ATTRIBUTIONS, 'at');
   readonly exercises = new MemoryCrud<Exercise, ExerciseInput>(DEMO_EXERCISES, 'ex');
-  readonly users = new MemoryCrud<User, UserInput>(DEMO_USERS, 'us');
+  readonly users = new MemoryUsers(DEMO_USERS, 'us');
   readonly sectors = new MemoryCrud<Sector, SectorInput>(DEMO_SECTORS, 'sec');
   readonly lots = new MemoryCrud<Lot, LotInput>(DEMO_LOTS, 'lot');
   readonly sections = new MemoryCrud<Section, SectionInput>(DEMO_SECTIONS, 'sc');

@@ -7,6 +7,7 @@ import { toApiError } from '@core/http/api-error';
 
 import { TemporaryPasswordHold } from '../data/temporary-password.hold';
 import { SettingsStore, type EntityState } from '../state/settings.store';
+import { ResetPasswordDialog } from './reset-password.dialog';
 import { TemporaryPasswordDialog } from './temporary-password.dialog';
 
 export interface EntityDialogData<T> {
@@ -60,6 +61,18 @@ export abstract class EntityDialog<T extends { readonly id: string }, I> {
         this.toast.show(toApiError(error).message, 'error');
       },
     });
+  }
+
+  /** Réinitialisation du mot de passe d'un compte existant et actif (fenêtre de confirmation). */
+  protected resetPassword(): void {
+    if (this.item && 'matricule' in this.item) {
+      this.dialogs.open(ResetPasswordDialog, {
+        data: { user: this.item },
+        panelClass: 'ui-dialog-panel',
+        width: 'min(480px, calc(100vw - 32px))',
+        backdropClass: 'ui-dialog-backdrop',
+      });
+    }
   }
 
   protected cancel(): void {

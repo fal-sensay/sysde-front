@@ -68,6 +68,11 @@ const PHONE = /^[0-9 +().-]{8,20}$/;
         </label>
       </form>
       <div dialogActions>
+        @if (editing && item?.active) {
+          <button ui-button variant="secondary" type="button" (click)="resetPassword()">
+            Réinitialiser le mot de passe
+          </button>
+        }
         <button ui-button variant="secondary" type="button" (click)="cancel()">Annuler</button>
         <button ui-button variant="primary" type="submit" form="user-form" [loading]="saving()">
           Enregistrer

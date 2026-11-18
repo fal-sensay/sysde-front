@@ -128,6 +128,11 @@ const SECTION = /^[A-Za-z0-9 ,.-]{1,30}$/;
         </label>
       </form>
       <div dialogActions>
+        @if (editing && item?.active) {
+          <button ui-button variant="secondary" type="button" (click)="resetPassword()">
+            Réinitialiser le mot de passe
+          </button>
+        }
         <button ui-button variant="secondary" type="button" (click)="cancel()">Annuler</button>
         <button ui-button variant="primary" type="submit" form="staff-form" [loading]="saving()">
           Enregistrer

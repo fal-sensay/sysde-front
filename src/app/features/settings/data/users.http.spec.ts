@@ -117,4 +117,15 @@ describe('HttpUsers', () => {
     http.expectOne((r) => r.method === 'GET' && r.url === '/comptes/a1').flush(current);
     http.verify();
   });
+
+  it('réinitialise le mot de passe d’un compte et rend le mot de passe temporaire', () => {
+    const { users, http } = setup();
+    let password = '';
+    users.resetPassword('a1').subscribe((p) => (password = p));
+    const req = http.expectOne('/comptes/a1/reinitialisation');
+    expect(req.request.method).toBe('POST');
+    req.flush({ account: account(), temporaryPassword: 'Tmp-1234-abcd' });
+    expect(password).toBe('Tmp-1234-abcd');
+    http.verify();
+  });
 });
