@@ -44,3 +44,13 @@ export interface MapPlantation {
   /** Contour de la parcelle, sommets [latitude, longitude] dans l'ordre. */
   readonly polygon: readonly (readonly [number, number])[];
 }
+
+/** Contour d'un secteur ou d'un lot : `Feature` GeoJSON (`MultiPolygon`, [longitude, latitude]). */
+export interface MapContour {
+  readonly type: 'Feature';
+  readonly properties: Readonly<Record<string, unknown>> | null;
+  readonly geometry: {
+    readonly type: 'Polygon' | 'MultiPolygon';
+    readonly coordinates: readonly unknown[];
+  };
+}

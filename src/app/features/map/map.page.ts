@@ -17,7 +17,7 @@ import * as L from 'leaflet';
 import { CurrentUser } from '@core/auth/current-user';
 import { IconComponent } from '@shared/ui/icon/icon.component';
 
-import type { MapPlantation } from './data/map.models';
+import type { MapContour, MapPlantation } from './data/map.models';
 import { MapFilterDrawer } from './map-filter.drawer';
 import { MapStore } from './state/map.store';
 import {
@@ -124,6 +124,7 @@ export class MapPage {
   private map?: L.Map;
   private readonly ready = signal(false);
   private layer?: L.FeatureGroup;
+  private contourLayer?: L.GeoJSON;
   private tiles: L.TileLayer[] = [];
 
   constructor() {
@@ -132,10 +133,11 @@ export class MapPage {
     // Les plantations filtrées sont redessinés dès que la liste change.
     effect(() => {
       const plantations = this.store.plantations();
+      const contour = this.store.contour();
       if (!this.ready()) {
         return;
       }
-      this.drawPlantations(plantations);
+      this.drawPlantations(plantations, contour);
     });
 
     // Leaflet manipule le DOM : on l'initialise côté navigateur, une fois la vue rendue.
@@ -227,14 +229,33 @@ export class MapPage {
     new Control({ position: 'topright' }).addTo(map);
   }
 
-  private drawPlantations(plantations: readonly MapPlantation[]): void {
+  private drawPlantations(plantations: readonly MapPlantation[], contour: MapContour | null): void {
     const map = this.map;
     if (!map) {
       return;
     }
     this.layer?.remove();
+    this.contourLayer?.remove();
+    this.contourLayer = undefined;
+    // Le contour du secteur ou du lot, en filigrane sous les plantations.
+    if (contour) {
+      this.contourLayer = L.geoJSON(contour, {
+        interactive: false,
+        style: {
+          color: '#b45309',
+          weight: 3,
+          dashArray: '8 6',
+          fillColor: '#f59e0b',
+          fillOpacity: 0.08,
+        },
+      }).addTo(map);
+      this.contourLayer.bringToBack();
+    }
     if (plantations.length === 0) {
       this.layer = undefined;
+      if (this.contourLayer) {
+        map.fitBounds(this.contourLayer.getBounds(), { padding: [60, 60] });
+      }
       return;
     }
     const group = L.featureGroup(
@@ -253,7 +274,10 @@ export class MapPage {
       ),
     ).addTo(map);
     this.layer = group;
-    map.fitBounds(group.getBounds(), { padding: [60, 60], maxZoom: 13 });
+    const bounds = this.contourLayer
+      ? group.getBounds().extend(this.contourLayer.getBounds())
+      : group.getBounds();
+    map.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
   }
 
   protected select(basemap: Basemap): void {

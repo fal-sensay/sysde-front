@@ -1,11 +1,12 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
 
 import { toApiError } from '@core/http/api-error';
 import { ToastService } from '@core/notifications/toast.service';
 
 import { MapApi } from '../data/map.api';
-import type { MapFilter, MapOperatorOption, MapPlantation } from '../data/map.models';
+import type { MapContour, MapFilter, MapOperatorOption, MapPlantation } from '../data/map.models';
 
 /** Filtre de la carte et plantations affichées ; fourni au niveau de la route. */
 @Injectable()
@@ -17,11 +18,13 @@ export class MapStore {
   private readonly _catalog = signal<readonly MapOperatorOption[]>([]);
   private readonly _filter = signal<MapFilter | null>(null);
   private readonly _plantations = signal<readonly MapPlantation[]>([]);
+  private readonly _contour = signal<MapContour | null>(null);
   private readonly _loading = signal(false);
 
   readonly catalog = this._catalog.asReadonly();
   readonly filter = this._filter.asReadonly();
   readonly plantations = this._plantations.asReadonly();
+  readonly contour = this._contour.asReadonly();
   readonly loading = this._loading.asReadonly();
 
   /** Libellé du filtre actif : « SAPH · S01 · Lot 2 ». */
@@ -66,16 +69,17 @@ export class MapStore {
   apply(filter: MapFilter): void {
     this._filter.set(filter);
     this._loading.set(true);
-    this.api
-      .plantations(filter)
+    forkJoin({ plantations: this.api.plantations(filter), contour: this.api.contour(filter) })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (plantations) => {
+        next: ({ plantations, contour }) => {
           this._plantations.set(plantations);
+          this._contour.set(contour);
           this._loading.set(false);
         },
         error: (error: unknown) => {
           this._plantations.set([]);
+          this._contour.set(null);
           this._loading.set(false);
           this.toast.show(toApiError(error).message, 'error');
         },
@@ -85,5 +89,6 @@ export class MapStore {
   reset(): void {
     this._filter.set(null);
     this._plantations.set([]);
+    this._contour.set(null);
   }
 }
