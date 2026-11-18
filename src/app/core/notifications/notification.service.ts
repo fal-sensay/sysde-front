@@ -1,7 +1,9 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { AuthService } from '@core/auth/auth.service';
 import { CurrentUser } from '@core/auth/current-user';
 
+import { NotificationsApi } from './notifications.api';
 import { ToastService, type ToastTone } from './toast.service';
 
 export interface AppNotification {
@@ -16,6 +18,8 @@ export interface AppNotification {
 }
 
 const KEY = 'sysde.notifications';
+/** Intervalle de relecture des notifications du back (le serveur ne pousse rien). */
+const POLL_MS = 60_000;
 
 function load(): readonly AppNotification[] {
   try {
@@ -27,20 +31,30 @@ function load(): readonly AppNotification[] {
 }
 
 /**
- * Notifications de l'application. En démo elles sont gardées dans le navigateur ; avec le back
- * réel elles viendront de `GET /notifications` (le destinataire est alors déduit du jeton).
+ * Notifications de l'application. En démo elles sont gardées dans le navigateur. Avec le back réel, elles viennent de
+ * `GET /notifications` (destinataire déduit du jeton), relues toutes les minutes tant que la session est ouverte ; c'est le
+ * serveur qui les crée (validation d'un planning, etc.) : {@link notify} ne fait alors rien.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
   private readonly currentUser = inject(CurrentUser);
   private readonly toast = inject(ToastService);
-  private readonly all = signal<readonly AppNotification[]>(load());
+  private readonly api = inject(NotificationsApi);
+  private readonly remote = this.api.remote;
+  /** Seulement avec le back réel : l'état de la session décide du moment où lire les notifications. */
+  private readonly auth = this.remote ? inject(AuthService) : null;
+  private readonly all = signal<readonly AppNotification[]>(this.remote ? [] : load());
   private announcedFor = '';
+
+  /** Qui est connecté, pour annoncer une fois par connexion ; vide si personne. */
+  private readonly identity = computed(() =>
+    this.auth ? (this.auth.session() ? 'session' : '') : this.currentUser.user().email,
+  );
 
   /** Notifications du collaborateur connecté, les plus récentes d'abord. */
   readonly mine = computed(() =>
     this.all()
-      .filter((n) => n.to === this.currentUser.user().email)
+      .filter((n) => this.remote || n.to === this.currentUser.user().email)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
   );
   readonly unread = computed(() => this.mine().filter((n) => !n.read).length);
@@ -48,10 +62,12 @@ export class NotificationService {
   constructor() {
     // À la connexion, prévient une fois si des notifications attendent.
     effect(() => {
-      const email = this.currentUser.user().email;
+      const identity = this.identity();
       const count = this.unread();
-      if (email && email !== this.announcedFor && count > 0) {
-        this.announcedFor = email;
+      if (!identity) {
+        this.announcedFor = '';
+      } else if (identity !== this.announcedFor && count > 0) {
+        this.announcedFor = identity;
         this.toast.show(
           count === 1
             ? 'Vous avez une nouvelle notification.'
@@ -61,11 +77,37 @@ export class NotificationService {
         );
       }
     });
+
+    // Avec le back : lecture à l'ouverture de la session, puis toutes les minutes ; vidées à la déconnexion.
+    if (this.auth) {
+      const signedIn = computed(() => this.auth?.session() !== null);
+      effect((onCleanup) => {
+        if (!signedIn()) {
+          this.all.set([]);
+          return;
+        }
+        untracked(() => this.reload());
+        const timer = setInterval(() => {
+          if (typeof document === 'undefined' || !document.hidden) {
+            this.reload();
+          }
+        }, POLL_MS);
+        onCleanup(() => clearInterval(timer));
+      });
+    }
+  }
+
+  /** Relit les notifications du back ; en cas d'échec on garde la liste affichée (rien à signaler à l'utilisateur). */
+  reload(): void {
+    this.api.list().subscribe({
+      next: (list) => this.all.set(list.map((n) => ({ ...n, to: '' }))),
+      error: () => undefined,
+    });
   }
 
   /** Envoie une notification au destinataire (identifié par son e-mail). */
   notify(to: string, title: string, message: string, tone: ToastTone = 'info'): void {
-    if (!to) {
+    if (this.remote || !to) {
       return;
     }
     const item: AppNotification = {
@@ -82,15 +124,24 @@ export class NotificationService {
 
   markAllRead(): void {
     const email = this.currentUser.user().email;
-    this.save(this.all().map((n) => (n.to === email ? { ...n, read: true } : n)));
+    this.save(this.all().map((n) => (this.remote || n.to === email ? { ...n, read: true } : n)));
+    if (this.remote) {
+      this.api.markAllRead().subscribe({ error: () => this.reload() });
+    }
   }
 
   markRead(id: string): void {
     this.save(this.all().map((n) => (n.id === id ? { ...n, read: true } : n)));
+    if (this.remote) {
+      this.api.markRead(id).subscribe({ error: () => this.reload() });
+    }
   }
 
   private save(list: readonly AppNotification[]): void {
     this.all.set(list);
+    if (this.remote) {
+      return;
+    }
     try {
       localStorage.setItem(KEY, JSON.stringify(list));
     } catch {
