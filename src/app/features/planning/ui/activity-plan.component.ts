@@ -137,10 +137,11 @@ export class ActivityPlan {
   }
 
   private verify(activity: Activity): void {
-    const check = this.store.verify(activity.id);
-    if (check) {
-      const { tone, text } = checkMessage(activity, check);
-      this.toast.show(text, tone, tone === 'warning' ? ALERT_DURATION_MS : undefined);
-    }
+    this.store.verify(activity.id).subscribe((check) => {
+      if (check) {
+        const { tone, text } = checkMessage(activity, check);
+        this.toast.show(text, tone, tone === 'warning' ? ALERT_DURATION_MS : undefined);
+      }
+    });
   }
 }

@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { EMPTY, catchError, map, of, tap, type Observable } from 'rxjs';
 
 import { CurrentUser } from '@core/auth/current-user';
 import { toApiError } from '@core/http/api-error';
@@ -159,24 +160,43 @@ export class PlanningStore {
     return states;
   });
 
-  /** Contrôle les dates d'une activité face à sa fréquence et mémorise le résultat. */
-  verify(activityId: string): FrequencyCheck | null {
-    const activity = this.activities().find((a) => a.id === activityId);
-    if (!activity) {
-      return null;
+  /**
+   * Contrôle d'un coup les dates du brouillon et mémorise un résultat par activité du poste. Les règles sont celles du serveur
+   * (une seule source de vérité) ; la secrétaire qui saisit à la place d'un collaborateur n'a pas ce contrôle côté serveur (il
+   * porte sur son propre poste) : elle garde le contrôle local. Le résultat repasse à « à vérifier » dès que les dates changent.
+   */
+  refreshChecks(): Observable<void> {
+    const activities = this.activities();
+    // La signature est prise avant la demande : des dates modifiées entre-temps rendent le résultat caduc.
+    const signatures = new Map(activities.map((a) => [a.id, this.signatureOf(a)]));
+    const keep = (checks: ReadonlyMap<string, FrequencyCheck>) =>
+      this.results.update((all) => {
+        const next = { ...all };
+        for (const activity of activities) {
+          const check = checks.get(activity.id);
+          if (check) {
+            next[activity.id] = { check, signature: signatures.get(activity.id)! };
+          }
+        }
+        return next;
+      });
+    if (this.proxy()) {
+      keep(new Map(activities.map((a) => [a.id, checkFrequency(a, this.datesOf(a.id))])));
+      return of(undefined);
     }
-    const check = checkFrequency(activity, this.datesOf(activityId));
-    const stored: StoredCheck = { check, signature: this.signatureOf(activity) };
-    this.results.update((all) => ({ ...all, [activityId]: stored }));
-    return check;
+    return this.api.checkDraft(this.year(), this.draft()).pipe(
+      tap(keep),
+      map(() => undefined),
+      catchError((error: unknown) => {
+        this.fail(error);
+        return EMPTY;
+      }),
+    );
   }
 
-  /** Contrôle d'un coup toutes les activités du poste. */
-  verifyAll(): readonly { readonly activity: Activity; readonly check: FrequencyCheck }[] {
-    return this.activities().flatMap((activity) => {
-      const check = this.verify(activity.id);
-      return check ? [{ activity, check }] : [];
-    });
+  /** Contrôle les dates d'une activité (comme toutes les autres, d'un coup) ; rien n'est émis si le contrôle échoue. */
+  verify(activityId: string): Observable<FrequencyCheck | null> {
+    return this.refreshChecks().pipe(map(() => this.checkOf(activityId)));
   }
 
   /** Durée par défaut d'une séance de l'activité, en jours. */
@@ -342,11 +362,17 @@ export class PlanningStore {
     if (!activity || this.saving() || !this.editable() || this.isLocked(activityId)) {
       return;
     }
-    const check = this.verify(activityId);
-    if (check && !check.ok) {
-      this.toast.show(checkMessage(activity, check).text, 'warning', ALERT_DURATION_MS);
-      return;
-    }
+    this.verify(activityId).subscribe((check) => {
+      if (check && !check.ok) {
+        this.toast.show(checkMessage(activity, check).text, 'warning', ALERT_DURATION_MS);
+        return;
+      }
+      this.saveThenSubmit(activity);
+    });
+  }
+
+  private saveThenSubmit(activity: Activity): void {
+    const activityId = activity.id;
     this.saving.set(true);
     this.api.saveLines(this.year(), this.draft()).subscribe({
       next: (saved) => {

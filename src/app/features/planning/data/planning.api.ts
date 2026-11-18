@@ -14,14 +14,17 @@ import { DEMO_PLANS } from './planning.demo';
 import {
   backActivityId,
   toPlan,
+  toChecks,
   toPlans,
   type AnnualPlanDto,
+  type FrequencyCheckDto,
   type PlanLineInputDto,
 } from './planning.mapper';
 import { resolvePlace, type LotRef, type SectionRef } from './planning.places';
 import type { AnnualPlan, PlanDecision, PlanLineInput } from './planning.models';
 import {
   checkFrequency,
+  type FrequencyCheck,
   isActivityLocked,
   sortLines,
   submissionOf,
@@ -60,6 +63,16 @@ export abstract class PlanningApi {
   abstract toReview(year: number): Observable<readonly AnnualPlan[]>;
   /** Plannings de l'équipe du secteur, en lecture seule (chef secteur et secrétaire). */
   abstract team(year: number): Observable<readonly AnnualPlan[]>;
+  /**
+   * Contrôle des dates du brouillon (pas encore enregistrées) face aux fréquences du poste de l'utilisateur connecté : un
+   * résultat par activité, indexé par identifiant d'activité du front. C'est le back qui applique les règles.
+   */
+  abstract checkDraft(
+    year: number,
+    lines: readonly PlanLineInput[],
+  ): Observable<ReadonlyMap<string, FrequencyCheck>>;
+  /** Contrôle d'un planning enregistré (celui d'un collaborateur, par le chef secteur), même résultat que `checkDraft`. */
+  abstract checkPlan(plan: AnnualPlan): Observable<ReadonlyMap<string, FrequencyCheck>>;
   abstract decide(planId: string, decision: PlanDecision): Observable<AnnualPlan>;
   /** Valide ou rejette (avec motif) une activité soumise seule. */
   abstract decideActivity(
@@ -126,6 +139,28 @@ export class HttpPlanningApi extends PlanningApi {
     return this.http
       .get<readonly AnnualPlanDto[]>('/plannings/equipe', { params: { annee: year } })
       .pipe(map(toPlans));
+  }
+
+  checkDraft(
+    year: number,
+    lines: readonly PlanLineInput[],
+  ): Observable<ReadonlyMap<string, FrequencyCheck>> {
+    const profile = this.currentUser.user().poste ?? '';
+    return this.inputs(lines).pipe(
+      switchMap((body) =>
+        this.http.post<readonly FrequencyCheckDto[]>('/plannings/mon-planning/controle', body, {
+          params: { annee: year },
+        }),
+      ),
+      map((dtos) => toChecks(dtos, profile)),
+    );
+  }
+
+  checkPlan(plan: AnnualPlan): Observable<ReadonlyMap<string, FrequencyCheck>> {
+    const profile = plan.owner?.poste ?? '';
+    return this.http
+      .get<readonly FrequencyCheckDto[]>(`/plannings/${plan.id}/controle`)
+      .pipe(map((dtos) => toChecks(dtos, profile)));
   }
 
   decide(planId: string, decision: PlanDecision): Observable<AnnualPlan> {
@@ -408,6 +443,34 @@ export class DemoPlanningApi extends PlanningApi {
         u.sectorId === me.sectorId,
     );
     return of(members.map((u) => this.plan(u.id, year))).pipe(delay(LATENCY_MS));
+  }
+
+  /** Démo : les mêmes règles que le serveur, appliquées ici aux activités actives du poste de l'utilisateur connecté. */
+  checkDraft(
+    _year: number,
+    lines: readonly PlanLineInput[],
+  ): Observable<ReadonlyMap<string, FrequencyCheck>> {
+    return of(this.checksOf(this.me()?.poste, lines));
+  }
+
+  checkPlan(plan: AnnualPlan): Observable<ReadonlyMap<string, FrequencyCheck>> {
+    const owner = DEMO_USERS.find((u) => u.id === plan.userId);
+    return of(this.checksOf(owner?.poste, plan.lines));
+  }
+
+  private checksOf(
+    poste: string | undefined,
+    lines: readonly PlanLineInput[],
+  ): ReadonlyMap<string, FrequencyCheck> {
+    return new Map(
+      DEMO_ACTIVITIES.filter((a) => a.poste === poste && a.active).map((a) => [
+        a.id,
+        checkFrequency(
+          a,
+          lines.filter((l) => l.activityId === a.id),
+        ),
+      ]),
+    );
   }
 
   decide(planId: string, decision: PlanDecision): Observable<AnnualPlan> {

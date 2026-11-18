@@ -17,6 +17,7 @@ import {
   isActivityLocked,
   sortLines,
   validateLine,
+  type FrequencyCheck,
   type TeamImportPerson,
   type TeamMember,
 } from '../data/planning.rules';
@@ -145,6 +146,11 @@ export class ReviewStore {
   readonly todoTotal = computed(() => countToDo(this.plans()));
   readonly pendingTotal = computed(() => this.items().length);
 
+  /** Contrôles faits par le serveur, par planning (identifiant) puis par activité ; rechargés avec les plannings. */
+  private readonly serverChecks = signal<ReadonlyMap<string, ReadonlyMap<string, FrequencyCheck>>>(
+    new Map(),
+  );
+
   /** Contrôle automatique de chaque élément, recalculé quand les données changent. */
   readonly assessments = computed<ReadonlyMap<string, ItemAssessment>>(
     () => new Map(this.items().map((item) => [item.id, this.assess(item)])),
@@ -218,7 +224,9 @@ export class ReviewStore {
         return [];
       }
       const lines = item.plan.lines.filter((l) => l.activityId === id);
-      const check = checkFrequency(activity, lines);
+      // Le contrôle du serveur fait foi quand il est arrivé ; en attendant, les mêmes règles appliquées ici.
+      const check =
+        this.serverChecks().get(item.plan.id)?.get(id) ?? checkFrequency(activity, lines);
       return [
         {
           activityId: id,
@@ -244,12 +252,35 @@ export class ReviewStore {
       next: (plans) => {
         this.plans.set(plans);
         this.status.set('ready');
+        this.loadChecks();
       },
       error: (error: unknown) => {
         this.error.set(toApiError(error).message);
         this.status.set('error');
       },
     });
+  }
+
+  /** Demande au serveur le contrôle des plannings qui attendent une décision (un appel par planning). */
+  private loadChecks(): void {
+    const plans = [...new Map(this.items().map((i) => [i.plan.id, i.plan])).values()].filter(
+      (p) => p.id !== '',
+    );
+    if (plans.length === 0) {
+      this.serverChecks.set(new Map());
+      return;
+    }
+    forkJoin(
+      plans.map((plan) =>
+        this.api.checkPlan(plan).pipe(
+          map((checks) => [plan.id, checks] as const),
+          // Un contrôle qui échoue laisse le contrôle local de ce planning, sans bruit.
+          catchError(() => of(null)),
+        ),
+      ),
+    ).subscribe((results) =>
+      this.serverChecks.set(new Map(results.filter((r): r is NonNullable<typeof r> => r !== null))),
+    );
   }
 
   /** Valide ou rejette ; `onDone` est appelé en cas de succès (fermeture du panneau). */

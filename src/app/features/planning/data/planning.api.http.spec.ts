@@ -14,7 +14,7 @@ function setup() {
       provideHttpClientTesting(),
       {
         provide: CurrentUser,
-        useValue: { user: () => ({ sector: { code: 'S1', name: 'Nord' } }) },
+        useValue: { user: () => ({ poste: 'MO', sector: { code: 'S1', name: 'Nord' } }) },
       },
     ],
   });
@@ -113,5 +113,41 @@ describe('HttpPlanningApi', () => {
     api.decideActivity('p1', 'a1:MO', { approve: true }).subscribe();
     expect(http.expectOne('/plannings/p1/rejet').request.body).toEqual({ reason: 'Dates' });
     expect(http.expectOne('/plannings/p1/activites/a1/validation').request.method).toBe('POST');
+  });
+
+  it('fait contrôler le brouillon par le serveur et rend un résultat par activité du front', () => {
+    const { api, http } = setup();
+    let checks: ReadonlyMap<string, unknown> | null = null;
+    api.checkDraft(2026, []).subscribe((c) => (checks = c));
+    const req = http.expectOne('/plannings/mon-planning/controle?annee=2026');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual([]);
+    req.flush([
+      { activityId: 'a1', label: 'Visite', ok: false, expected: 36, actual: 1, issues: ['x'] },
+      { activityId: 'a2', label: 'Groupe', ok: true, actual: 4, issues: [] },
+    ]);
+    expect(checks!.get('a1:MO')).toEqual({ ok: false, expected: 36, actual: 1, issues: ['x'] });
+    expect(checks!.get('a2:MO')).toEqual({ ok: true, expected: null, actual: 4, issues: [] });
+    http.verify();
+  });
+
+  it('fait contrôler par le serveur le planning enregistré d’un collaborateur', () => {
+    const { api, http } = setup();
+    let checks: ReadonlyMap<string, unknown> | null = null;
+    api
+      .checkPlan({
+        id: 'p1',
+        userId: 'c1',
+        year: 2026,
+        status: 'SOUMIS',
+        lines: [],
+        owner: { lastName: 'A', firstName: 'B', poste: 'CO' },
+      })
+      .subscribe((c) => (checks = c));
+    const req = http.expectOne('/plannings/p1/controle');
+    expect(req.request.method).toBe('GET');
+    req.flush([{ activityId: 'a1', label: 'Visite', ok: true, actual: 3, issues: [] }]);
+    expect([...checks!.keys()]).toEqual(['a1:CO']);
+    http.verify();
   });
 });

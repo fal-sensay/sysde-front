@@ -1,4 +1,5 @@
 import type { Poste } from '../../settings/data/settings.models';
+import type { FrequencyCheck } from './planning.rules';
 import type { ActivityStatus, AnnualPlan, PlanLine, PlanRejection } from './planning.models';
 
 /** Formats du back (`PlanningDtos`). Les champs `null` sont absents du JSON. */
@@ -124,4 +125,27 @@ export function toPlan(dto: AnnualPlanDto): AnnualPlan {
 
 export function toPlans(dtos: readonly AnnualPlanDto[]): readonly AnnualPlan[] {
   return dtos.map(toPlan);
+}
+
+/** Résultat du contrôle des fréquences d'une activité, tel que le back le renvoie. */
+export interface FrequencyCheckDto {
+  readonly activityId: string;
+  readonly label: string;
+  readonly ok: boolean;
+  readonly expected?: number;
+  readonly actual: number;
+  readonly issues: readonly string[];
+}
+
+/** Contrôles du back → un résultat par activité du front (identifiant « activité:PROFIL »). */
+export function toChecks(
+  dtos: readonly FrequencyCheckDto[],
+  profile: string,
+): ReadonlyMap<string, FrequencyCheck> {
+  return new Map(
+    dtos.map((d) => [
+      frontActivityId(d.activityId, profile),
+      { ok: d.ok, expected: d.expected ?? null, actual: d.actual, issues: d.issues },
+    ]),
+  );
 }

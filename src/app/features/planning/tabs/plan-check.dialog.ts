@@ -12,6 +12,8 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
 
+import { firstValueFrom } from 'rxjs';
+
 import { checkAllMessage, type FrequencyCheck } from '../data/planning.rules';
 import { PlanningStore } from '../state/planning.store';
 
@@ -315,13 +317,22 @@ export class PlanCheckDialog {
   }
 
   private async run(): Promise<void> {
+    // Un seul contrôle pour tout le planning (règles du serveur) ; les étapes ci-dessous en déroulent le résultat.
+    this.patch('prepare', 'running');
+    try {
+      await firstValueFrom(this.store.refreshChecks());
+    } catch {
+      // Le contrôle a échoué (message déjà affiché) : rien à dérouler.
+      this.ref.close();
+      return;
+    }
     await this.step('prepare', 'Planning chargé', () => 'ok');
     for (const activity of this.store.activities()) {
       if (this.cancelled()) {
         return;
       }
       await this.step(activity.id, '', () => {
-        const check = this.store.verify(activity.id);
+        const check = this.store.checkOf(activity.id);
         if (!check) {
           return 'ok';
         }
