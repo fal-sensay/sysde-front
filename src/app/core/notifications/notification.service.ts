@@ -80,7 +80,6 @@ export class NotificationService {
             ? 'Vous avez une nouvelle notification.'
             : `Vous avez ${count} nouvelles notifications.`,
           'info',
-          6000,
         );
       }
     });
@@ -136,7 +135,7 @@ export class NotificationService {
       return;
     }
     this.all.set([{ ...dto, to: '' }, ...this.all()].slice(0, 200));
-    this.toast.show(dto.title, dto.tone, 6000);
+    this.toast.show(dto.title, dto.tone);
   }
 
   /** Relit les notifications du back ; en cas d'échec on garde la liste affichée (rien à signaler à l'utilisateur). */

@@ -8,7 +8,8 @@ export interface Toast {
   readonly tone: ToastTone;
 }
 
-const DEFAULT_DURATION_MS = 4000;
+/** Durée d'affichage de tout message (information, succès, avertissement, erreur) avant qu'il disparaisse. */
+const DEFAULT_DURATION_MS = 10_000;
 
 /** Messages éphémères affichés par `ui-toast-host`. */
 @Injectable({ providedIn: 'root' })
