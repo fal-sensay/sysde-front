@@ -7,14 +7,17 @@
   height: 100%;
 }
 
+// Même hauteur que la barre d'outils (`--app-bar-height`, bordure comprise) : le filet sous la marque
+// est au niveau de celui de la barre d'outils. La hauteur vient de la coque, qui est aussi celle de la barre.
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-bottom: 8px;
+  height: var(--app-bar-height, 63px);
+  box-sizing: border-box;
   margin-bottom: -6px;
   border-bottom: 1px solid var(--line);
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
 
@@ -26,9 +29,9 @@
 
 .logo {
   flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   filter: drop-shadow(0 4px 10px rgb(11 61 36 / 0.18));
 }
 
@@ -207,7 +210,6 @@
   :host(.collapsed) {
     .brand {
       justify-content: center;
-      padding-bottom: 8px;
     }
 
     .logo {
