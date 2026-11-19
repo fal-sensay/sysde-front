@@ -172,7 +172,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   background: var(--paper);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-pop);
 
   @include m.max-width(m.$bp-sm) {
     padding: 28px 20px;
