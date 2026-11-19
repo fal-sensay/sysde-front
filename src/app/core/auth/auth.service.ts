@@ -4,6 +4,7 @@ import { EMPTY, catchError, finalize, shareReplay, tap, type Observable } from '
 
 import { AuthApi } from './auth.api';
 import type { Credentials, Session } from './auth.models';
+import { INACTIVITY_MESSAGE, clearActivity, markActivity } from './inactivity';
 
 const STORAGE_KEY = 'sysde-session';
 
@@ -51,7 +52,11 @@ export class AuthService {
   /** Rafraîchissement en cours : plusieurs appels refusés en même temps n'en déclenchent qu'un seul (le jeton ne sert qu'une fois). */
   private refreshing: Observable<Session> | null = null;
 
+  /** Pourquoi la session s'est fermée sans que l'utilisateur l'ait demandé (affiché sur la page de connexion) ; vide sinon. */
+  private readonly _notice = signal('');
+
   readonly session = this._session.asReadonly();
+  readonly notice = this._notice.asReadonly();
   readonly isAuthenticated = computed(() => this._session() !== null);
   /** Mot de passe temporaire : l'application reste fermée tant qu'il n'est pas changé. */
   readonly mustChangePassword = computed(() => this._session()?.mustChangePassword === true);
@@ -65,6 +70,9 @@ export class AuthService {
       tap((session) => {
         this.clearStorage();
         this.open(session, remember ? 'local' : 'session');
+        // La connexion est une action : elle repart à zéro (sinon l'activité d'un utilisateur précédent déconnecterait aussitôt).
+        markActivity();
+        this._notice.set('');
       }),
     );
   }
@@ -111,6 +119,12 @@ export class AuthService {
     return this.refreshing;
   }
 
+  /** Ferme la session pour inactivité (règle des 15 minutes) et l'explique sur la page de connexion. */
+  expire(): void {
+    this._notice.set(INACTIVITY_MESSAGE);
+    this.logout();
+  }
+
   logout(): void {
     const token = this._session()?.refreshToken;
     if (token) {
@@ -121,6 +135,7 @@ export class AuthService {
         .subscribe();
     }
     this.clearStorage();
+    clearActivity();
     this._session.set(null);
     void this.router.navigate(['/connexion']);
   }

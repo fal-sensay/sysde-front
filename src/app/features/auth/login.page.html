@@ -41,6 +41,10 @@
           <p>Entrez vos identifiants pour accéder à votre espace.</p>
         </header>
 
+        @if (notice() && !error()) {
+          <div class="notice" role="status">{{ notice() }}</div>
+        }
+
         @if (error()) {
           <div class="alert" role="alert">{{ error() }}</div>
         }

@@ -38,6 +38,8 @@ export class LoginPage {
   protected readonly showPassword = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
+  /** Raison d'une déconnexion automatique (inactivité), affichée au-dessus du formulaire. */
+  protected readonly notice = this.auth.notice;
 
   protected readonly points = [
     { icon: 'map', text: 'Suivi des secteurs, lots et parcelles sur une carte unique' },

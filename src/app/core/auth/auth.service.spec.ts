@@ -31,6 +31,21 @@ describe('AuthService (démo)', () => {
     expect(TestBed.inject(CurrentUser).fullName()).toBe('Jean Kouame');
   });
 
+  it('explique une déconnexion pour inactivité, puis efface le message à la connexion suivante', async () => {
+    await firstValueFrom(auth.login({ email: 'jean.kouame@exemple.ci', password: 'abcd' }, false));
+    auth.expire();
+    expect(auth.isAuthenticated()).toBe(false);
+    expect(auth.notice()).toContain('15 minutes d’inactivité');
+    await firstValueFrom(auth.login({ email: 'jean.kouame@exemple.ci', password: 'abcd' }, false));
+    expect(auth.notice()).toBe('');
+  });
+
+  it('ne laisse aucun message après une déconnexion voulue', async () => {
+    await firstValueFrom(auth.login({ email: 'jean.kouame@exemple.ci', password: 'abcd' }, false));
+    auth.logout();
+    expect(auth.notice()).toBe('');
+  });
+
   it('donne au superviseur la vue nationale, sans le menu Tâches', async () => {
     const supervisor = DEMO_ACCOUNTS.find((a) => a.email === 'superviseur@sysde.ci');
     expect(supervisor).toBeDefined();
