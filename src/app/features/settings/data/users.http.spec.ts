@@ -138,6 +138,8 @@ describe('HttpUsers', () => {
         postes: ['CF', 'CO'],
         active: true,
         operatorId: 'op1',
+        matricule: 'saph-0',
+        name: 'kouamé',
         sectorId: 'sec1',
         lot: 3,
         section: 'nord',
@@ -150,6 +152,8 @@ describe('HttpUsers', () => {
     expect(req.request.params.get('profile')).toBe('CF,CO');
     expect(req.request.params.get('status')).toBe('ACTIF');
     expect(req.request.params.get('operatorId')).toBe('op1');
+    expect(req.request.params.get('matricule')).toBe('saph-0');
+    expect(req.request.params.get('name')).toBe('kouamé');
     expect(req.request.params.get('sectorId')).toBe('sec1');
     expect(req.request.params.get('lot')).toBe('3');
     expect(req.request.params.get('section')).toBe('nord');

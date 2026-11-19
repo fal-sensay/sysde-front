@@ -300,6 +300,12 @@ class MemoryUsers extends MemoryCrud<User, UserInput> implements UsersResource {
             (!query.postes || query.postes.includes(u.poste)) &&
             (query.active === undefined || u.active === query.active) &&
             (!query.operatorId || u.operatorId === query.operatorId) &&
+            (!query.matricule ||
+              normalizeSearch(u.matricule ?? '').includes(normalizeSearch(query.matricule))) &&
+            (!query.name ||
+              normalizeSearch(`${u.lastName} ${u.firstName}`).includes(
+                normalizeSearch(query.name),
+              )) &&
             (!query.sectorId || u.sectorId === query.sectorId) &&
             (query.lot === undefined || u.lot === query.lot) &&
             (!query.section ||

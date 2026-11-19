@@ -102,6 +102,12 @@ export class HttpUsers implements UsersResource {
     if (query.operatorId) {
       params = params.set('operatorId', query.operatorId);
     }
+    if (query.matricule) {
+      params = params.set('matricule', query.matricule);
+    }
+    if (query.name) {
+      params = params.set('name', query.name);
+    }
     if (query.sectorId) {
       params = params.set('sectorId', query.sectorId);
     }

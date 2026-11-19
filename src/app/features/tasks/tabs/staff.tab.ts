@@ -93,6 +93,8 @@ export class StaffTab {
       const filteredPoste = query.filters['poste'] as Poste | undefined;
       const active = query.filters['active'];
       const filteredOperator = query.filters['operator'];
+      const matricule = query.filters['matricule'];
+      const name = query.filters['name'];
       const sectorId = query.filters['sector']
         ? this.store.sectors().find((x) => this.store.sectorLabel(x.id) === query.filters['sector'])
             ?.id
@@ -110,6 +112,8 @@ export class StaffTab {
           postes: filteredPoste && postes.includes(filteredPoste) ? [filteredPoste] : postes,
           ...(operatorId ? { operatorId } : {}),
           ...(active ? { active: active === 'Actif' } : {}),
+          ...(matricule ? { matricule } : {}),
+          ...(name ? { name } : {}),
           ...(sectorId ? { sectorId } : {}),
           ...(Number.isNaN(lot) ? {} : { lot }),
           ...(section ? { section } : {}),
@@ -128,12 +132,14 @@ export class StaffTab {
     const fixedScope = this.scope.isSectorHead();
     const name: TableColumn<User> = {
       id: 'name',
+      filter: 'text',
       header: 'Nom',
       text: (u) => `${u.lastName} ${u.firstName}`,
       sub: (u) => u.email,
     };
     const matricule: TableColumn<User> = {
       id: 'matricule',
+      filter: 'text',
       header: 'Matricule',
       text: (u) => u.matricule ?? '—',
       nowrap: true,

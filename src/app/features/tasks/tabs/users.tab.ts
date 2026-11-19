@@ -95,12 +95,16 @@ export class UsersTab {
       }
       const active = query.filters['active'];
       const poste = query.filters['poste'] as Poste | undefined;
+      const matricule = query.filters['matricule'];
+      const name = query.filters['name'];
       untracked(() =>
         this.listing.load({
           q: query.q,
           operatorId: own.id,
           ...(poste ? { postes: [poste] } : {}),
           ...(active ? { active: active === 'Actif' } : {}),
+          ...(matricule ? { matricule } : {}),
+          ...(name ? { name } : {}),
           page: query.page,
           size: query.size,
         }),
@@ -114,12 +118,14 @@ export class UsersTab {
   protected readonly columns: readonly TableColumn<User>[] = [
     {
       id: 'matricule',
+      filter: 'text',
       header: 'Matricule',
       text: (u) => u.matricule ?? '—',
       nowrap: true,
     },
     {
       id: 'name',
+      filter: 'text',
       header: 'Nom',
       text: (u) => `${u.lastName} ${u.firstName}`,
       sub: (u) => u.email,

@@ -123,6 +123,9 @@ export interface UserQuery {
   readonly postes?: readonly Poste[];
   readonly active?: boolean;
   readonly operatorId?: string;
+  /** Filtres de colonne : matricule, et nom ou prénoms (contient, sans casse ni accents). */
+  readonly matricule?: string;
+  readonly name?: string;
   /** Territoire d'affectation : secteur, numéro de lot, nom de section (contient, sans casse ni accents). */
   readonly sectorId?: string;
   readonly lot?: number;
