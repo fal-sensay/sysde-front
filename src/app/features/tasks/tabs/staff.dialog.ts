@@ -1,6 +1,6 @@
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
@@ -28,13 +28,66 @@ import { STAFF_CONFIG, type StaffKind } from './staff.config';
 import { createStaffScope } from './staff.scope';
 
 const PHONE = /^[0-9 +().-]{8,20}$/;
-const SECTION = /^[A-Za-z0-9 ,.-]{1,30}$/;
 
 /** Création et modification du personnel d'un opérateur technique, selon la catégorie ouverte. */
 @Component({
   selector: 'sysde-staff-dialog',
   imports: [ReactiveFormsModule, ButtonComponent, DialogShellComponent, FieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .sections {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sections .label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-700);
+    }
+    .sections .note {
+      font-size: 12px;
+      color: var(--ink-500);
+    }
+    .picker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: var(--radius-md);
+    }
+    .options .ui-check {
+      min-height: 30px;
+    }
+    .picker .empty {
+      color: var(--ink-500);
+    }
+    .picker svg {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      transition: transform var(--duration) var(--ease);
+    }
+    .picker[aria-expanded='true'] svg {
+      transform: rotate(180deg);
+    }
+  `,
+
   template: `
     <ui-dialog-shell
       [title]="(editing ? 'Modifier le ' : 'Nouveau ') + config.singular"
@@ -114,9 +167,59 @@ const SECTION = /^[A-Za-z0-9 ,.-]{1,30}$/;
               }
             </select>
           </ui-field>
-          <ui-field label="Section" [control]="form.controls.section" hint="Ex. : A ou A, B.">
-            <input class="ui-input" formControlName="section" autocomplete="off" />
-          </ui-field>
+          @if (sectionMode() === 'one') {
+            <ui-field
+              label="Section"
+              [control]="form.controls.section"
+              [hint]="
+                !form.controls.lot.value
+                  ? 'Choisissez d’abord le lot.'
+                  : lotSections().length
+                    ? 'Une seule section pour un moniteur.'
+                    : 'Aucune section dans ce lot : voir Paramètres › Références.'
+              "
+            >
+              <select class="ui-input" formControlName="section">
+                <option value="">Aucune</option>
+                @for (s of lotSections(); track s.id) {
+                  <option [value]="s.name">{{ s.name }}</option>
+                }
+              </select>
+            </ui-field>
+          } @else if (sectionMode() === 'many') {
+            <div class="sections">
+              <span class="label">Sections</span>
+              <button
+                type="button"
+                class="ui-input picker"
+                aria-haspopup="listbox"
+                [attr.aria-expanded]="open()"
+                [disabled]="!lotSections().length"
+                (click)="open.set(!open())"
+              >
+                <span [class.empty]="!picked().length">{{ pickedSummary() }}</span>
+                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" /></svg>
+              </button>
+              @if (!form.controls.lot.value) {
+                <span class="note">Choisissez d’abord le lot.</span>
+              } @else if (!lotSections().length) {
+                <span class="note">Aucune section dans ce lot : voir Paramètres › Références.</span>
+              } @else if (open()) {
+                <div class="options" role="listbox" aria-multiselectable="true">
+                  @for (s of lotSections(); track s.id) {
+                    <label class="ui-check">
+                      <input
+                        type="checkbox"
+                        [checked]="picked().includes(s.name)"
+                        (change)="togglePicked(s.name)"
+                      />
+                      {{ s.name }}
+                    </label>
+                  }
+                </div>
+              }
+            </div>
+          }
         }
         <label class="ui-check span-2">
           <input type="checkbox" formControlName="active" />
@@ -185,7 +288,7 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
       ],
     ],
     lot: [this.item?.lot === undefined ? '' : String(this.item.lot)],
-    section: [this.item?.section ?? '', Validators.pattern(SECTION)],
+    section: [this.item?.section && !this.item.section.includes(',') ? this.item.section : ''],
     active: [this.item?.active ?? true],
   });
 
@@ -195,6 +298,49 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
 
   protected readonly operatorId = toSignal(this.form.controls.operatorId.valueChanges, {
     initialValue: this.form.controls.operatorId.value,
+  });
+
+  protected readonly poste = toSignal(this.form.controls.poste.valueChanges, {
+    initialValue: this.form.controls.poste.value,
+  });
+
+  protected readonly lot = toSignal(this.form.controls.lot.valueChanges, {
+    initialValue: this.form.controls.lot.value,
+  });
+
+  /** Sections cochées d'un contrôleur (CO) ; un moniteur (MO) en choisit une seule, dans le formulaire. */
+  protected readonly picked = signal<readonly string[]>(
+    this.item?.section
+      ? this.item.section
+          .split(',')
+          .map((n) => n.trim())
+          .filter(Boolean)
+      : [],
+  );
+
+  protected readonly open = signal(false);
+
+  protected readonly pickedSummary = computed(() => {
+    const names = this.picked();
+    return names.length === 0
+      ? 'Choisir les sections…'
+      : names.length <= 2
+        ? names.join(', ')
+        : `${names.length} sections choisies`;
+  });
+
+  /** Section selon le poste : un moniteur en a une, un contrôleur plusieurs, les autres postes aucune. */
+  protected readonly sectionMode = computed<'none' | 'one' | 'many'>(() =>
+    this.poste() === 'MO' ? 'one' : this.poste() === 'CO' ? 'many' : 'none',
+  );
+
+  /** Sections du lot choisi, dans le secteur choisi ; celles déjà enregistrées restent proposées. */
+  protected readonly lotSections = computed(() => {
+    const number = Number(this.lot());
+    const lot = this.lot()
+      ? this.store.lots.items().find((l) => l.sectorId === this.sectorId() && l.number === number)
+      : undefined;
+    return lot ? this.store.sections.items().filter((s) => s.lotId === lot.id) : [];
   });
 
   /** Secteurs attribués à l'opérateur choisi ; le secteur déjà enregistré reste proposé. */
@@ -240,6 +386,21 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
     if (this.scope.isSectorHead()) {
       this.form.controls.sectorId.disable();
     }
+    // Les sections sont celles du lot et du poste : en changer retire ce qui ne convient plus.
+    const prune = () => {
+      const names = new Set(this.lotSections().map((s) => s.name));
+      this.picked.update((p) => p.filter((n) => names.has(n)));
+      if (!names.has(this.form.controls.section.value)) {
+        this.form.controls.section.setValue('');
+      }
+    };
+    this.form.controls.lot.valueChanges.subscribe(prune);
+    this.form.controls.sectorId.valueChanges.subscribe(prune);
+    this.form.controls.poste.valueChanges.subscribe(() => {
+      this.picked.set([]);
+      this.open.set(false);
+      this.form.controls.section.setValue('');
+    });
     // Un autre secteur peut ne pas avoir le lot choisi.
     this.form.controls.sectorId.valueChanges.subscribe(() => {
       const lot = this.form.controls.lot.value;
@@ -261,6 +422,10 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
         this.form.controls.sectorId.setValue('');
       }
     });
+  }
+
+  protected togglePicked(name: string): void {
+    this.picked.update((p) => (p.includes(name) ? p.filter((n) => n !== name) : [...p, name]));
   }
 
   private emailTaken(control: AbstractControl): ValidationErrors | null {
@@ -289,6 +454,12 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
 
   protected toInput(): UserInput {
     const v = this.form.getRawValue();
+    const sections =
+      this.sectionMode() === 'one'
+        ? v.section
+        : this.sectionMode() === 'many'
+          ? this.picked().join(', ')
+          : '';
     return {
       lastName: v.lastName.trim(),
       firstName: v.firstName.trim(),
@@ -301,7 +472,7 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
         ? { matricule: v.matricule.trim().toUpperCase() }
         : {}),
       ...(this.config.assignment && v.sectorId && v.lot ? { lot: Number(v.lot) } : {}),
-      ...(this.config.assignment && v.section.trim() ? { section: v.section.trim() } : {}),
+      ...(this.config.assignment && v.sectorId && v.lot && sections ? { section: sections } : {}),
       active: v.active,
     };
   }
