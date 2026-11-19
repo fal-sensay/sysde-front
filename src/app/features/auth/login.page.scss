@@ -7,7 +7,7 @@
 
 .login {
   display: grid;
-  grid-template-columns: minmax(380px, 5fr) 6fr;
+  grid-template-columns: minmax(380px, 7fr) 5fr;
   min-height: 100vh;
   background: var(--canvas);
 
@@ -55,17 +55,16 @@
   pointer-events: none;
 }
 
-.brand__top,
 .brand__body,
 .brand__foot {
   z-index: 1;
 }
 
+/* Logo et nom au-dessus du bloc de connexion. */
 .brand__top {
   display: flex;
   align-items: center;
   gap: 18px;
-  position: relative;
 }
 
 .logo {
@@ -78,14 +77,20 @@
 
 .brand__name {
   font-size: 34px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 0.35);
+  color: var(--ink-900);
+
+  span {
+    color: var(--green-700);
+  }
 }
 
 .brand__body {
   position: relative;
-  max-width: 460px;
+  max-width: 640px;
+  /* Sans logo en haut du panneau, le texte reste centré dans l'espace libre au-dessus du pied. */
+  margin-block: auto;
 
   .eyebrow {
     margin: 0 0 16px;
@@ -98,7 +103,9 @@
 
   h1 {
     margin: 0 0 32px;
-    font-size: 34px;
+    /* « Piloter l’hévéaculture, du bureau » (≈ 17,2 em en Montserrat 700) doit tenir sur une ligne :
+       la taille suit la largeur du panneau (7/12 de l'écran moins 112 px de marges) sans dépasser 34 px. */
+    font-size: clamp(26px, 2.6vw, 34px);
     line-height: 1.2;
     font-weight: 700;
   }
@@ -119,6 +126,11 @@
     line-height: 1.4;
     color: rgb(255 255 255 / 0.88);
   }
+}
+
+.h1-line {
+  display: block;
+  white-space: nowrap;
 }
 
 .tick {
@@ -185,15 +197,12 @@
   }
 }
 
-.logo--small {
-  display: none;
-  width: 72px;
-  height: 72px;
-  filter: none;
-
-  @include m.max-width(m.$bp-md) {
-    display: block;
-  }
+/* Marque posée au-dessus de la carte de connexion, centrée, à toutes les largeurs. */
+.stack {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  width: min(440px, 100%);
 }
 
 .alert {
