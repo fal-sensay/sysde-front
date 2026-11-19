@@ -32,7 +32,9 @@ import { IconComponent } from '../icon/icon.component';
       position: fixed;
       right: 20px;
       bottom: 20px;
-      z-index: 1000;
+      /* Au-dessus de tout : les fenêtres, panneaux latéraux et menus (CDK Overlay, z-index 1000, ajoutés après l'application)
+         et la carte (1000) ne doivent jamais cacher un message. */
+      z-index: 2000;
       display: flex;
       flex-direction: column;
       gap: 10px;
