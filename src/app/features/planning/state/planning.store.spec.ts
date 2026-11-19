@@ -276,7 +276,7 @@ describe('PlanningStore (secrétaire : saisie pour un collaborateur)', () => {
     const { mine, review } = await setup('secretaire@sysde.ci', 'SE');
     review.load();
     await wait();
-    const cf = review.members().find((m) => m.matricule === 'SAPH-00461')!;
+    const cf = review.members().find((m) => m.matricule === 'SAPH-CF-00461')!;
     const user = TestBed.inject(SettingsStore)
       .users.items()
       .find((u) => u.id === cf.userId)!;

@@ -24,7 +24,7 @@ describe('toOperator', () => {
 describe('toUsers', () => {
   const base: AccountDto = {
     id: 'c1',
-    matricule: 'SAPH-00007',
+    matricule: 'SAPH-MO-00007',
     profile: 'MO',
     operatorId: 'o1',
     lastName: 'Koné',
@@ -45,7 +45,7 @@ describe('toUsers', () => {
         phone: '',
         operatorId: 'o1',
         poste: 'MO',
-        matricule: 'SAPH-00007',
+        matricule: 'SAPH-MO-00007',
         active: true,
         sectorId: 's1',
         lot: 4,

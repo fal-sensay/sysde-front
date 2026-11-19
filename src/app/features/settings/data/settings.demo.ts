@@ -326,7 +326,9 @@ export const DEMO_USERS: readonly User[] = DEMO_USERS_BASE.map((u) => {
   const acronym = DEMO_OPERATORS.find((o) => o.id === u.operatorId)?.acronym;
   return {
     ...u,
-    ...(acronym ? { matricule: `${acronym}-${String(300 + n * 7).padStart(5, '0')}` } : {}),
+    ...(acronym
+      ? { matricule: `${acronym}-${u.poste}-${String(300 + n * 7).padStart(5, '0')}` }
+      : {}),
     ...COLLABORATOR_ASSIGNMENT[n],
   };
 });

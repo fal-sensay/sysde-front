@@ -30,7 +30,7 @@ export class LoginPage {
   protected readonly demo = inject(APP_CONFIG).useDemoData;
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    // Mode démonstration : adresse e-mail. Mode HTTP : matricule (ex. SAPH-00348), identifiant du back.
+    // Mode démonstration : adresse e-mail. Mode HTTP : matricule (ex. SAPH-CS-00001), identifiant du back.
     email: ['', this.demo ? [Validators.required, Validators.email] : [Validators.required]],
     password: ['', [Validators.required]],
     remember: [true],

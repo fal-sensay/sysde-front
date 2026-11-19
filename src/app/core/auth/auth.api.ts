@@ -24,7 +24,7 @@ export class HttpAuthApi extends AuthApi {
   private readonly http = inject(HttpClient);
 
   /**
-   * Le back identifie par **matricule** (ex. SAPH-00348), pas par e-mail : un e-mail peut être partagé par plusieurs comptes
+   * Le back identifie par **matricule** (ex. SAPH-CS-00001), pas par e-mail : un e-mail peut être partagé par plusieurs comptes
    * d'une même personne. Le champ `email` des identifiants porte donc le matricule en mode HTTP.
    */
   login({ email, password }: Credentials): Observable<Session> {

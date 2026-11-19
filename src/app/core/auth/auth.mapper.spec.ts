@@ -4,7 +4,7 @@ const BASE: LoginResponseDto = {
   token: 'jeton',
   user: {
     accountId: 'c1',
-    matricule: 'SAPH-00348',
+    matricule: 'SAPH-MO-00348',
     firstNames: 'Awa',
     lastName: 'Koné',
     email: 'awa.kone@saph.ci',

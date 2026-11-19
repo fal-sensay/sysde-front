@@ -105,7 +105,7 @@ export interface User {
   readonly poste: Poste;
   /** Secteur d'affectation (chefs secteur et collaborateurs) ; absent pour les autres postes. */
   readonly sectorId?: string;
-  /** Matricule du collaborateur (ex. SAPH-00348). */
+  /** Matricule du collaborateur (ex. SAPH-CS-00001). */
   readonly matricule?: string;
   /** Lot d'affectation, dans le secteur du collaborateur. */
   readonly lot?: number;

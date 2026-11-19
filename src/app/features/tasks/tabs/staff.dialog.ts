@@ -18,6 +18,7 @@ import type { Poste, User, UserInput } from '../../settings/data/settings.models
 import {
   findEmailConflict,
   findMatriculeConflict,
+  matriculeProblem,
   lotsOfOperatorInSector,
   sectorsOfOperator,
 } from '../../settings/data/settings.rules';
@@ -26,7 +27,6 @@ import { STAFF_CONFIG, type StaffKind } from './staff.config';
 import { createStaffScope } from './staff.scope';
 
 const PHONE = /^[0-9 +().-]{8,20}$/;
-const MATRICULE = /^[A-Za-z0-9]{2,10}-[0-9]{5,7}$/;
 const SECTION = /^[A-Za-z0-9 ,.-]{1,30}$/;
 
 /** Création et modification du personnel d'un opérateur technique, selon la catégorie ouverte. */
@@ -41,12 +41,7 @@ const SECTION = /^[A-Za-z0-9 ,.-]{1,30}$/;
     >
       <form id="staff-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         @if (config.matriculeField) {
-          <ui-field
-            class="span-2"
-            label="Matricule"
-            [control]="form.controls.matricule"
-            hint="Format ACRONYME-NUMÉRO, par exemple SAPH-00348."
-          >
+          <ui-field class="span-2" label="Matricule" [control]="form.controls.matricule">
             <input class="ui-input" formControlName="matricule" autocomplete="off" />
           </ui-field>
         }
@@ -183,7 +178,10 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
     ],
     matricule: [
       this.item?.matricule ?? '',
-      [Validators.pattern(MATRICULE), (c: AbstractControl) => this.matriculeTaken(c)],
+      [
+        (c: AbstractControl) => this.matriculeForm(c),
+        (c: AbstractControl) => this.matriculeTaken(c),
+      ],
     ],
     lot: [this.item?.lot === undefined ? '' : String(this.item.lot)],
     section: [this.item?.section ?? '', Validators.pattern(SECTION)],
@@ -248,6 +246,13 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
         this.form.controls.lot.setValue('');
       }
     });
+    // Le matricule porte l'acronyme de l'opérateur et le profil du poste : il se recontrôle quand ils changent.
+    this.form.controls.operatorId.valueChanges.subscribe(() =>
+      this.form.controls.matricule.updateValueAndValidity(),
+    );
+    this.form.controls.poste.valueChanges.subscribe(() =>
+      this.form.controls.matricule.updateValueAndValidity(),
+    );
     // Changer d'opérateur peut rendre le secteur choisi impossible.
     this.form.controls.operatorId.valueChanges.subscribe(() => {
       const sectorId = this.form.controls.sectorId.value;
@@ -262,6 +267,15 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
     return value && findEmailConflict(value, this.store.users.items(), this.item?.id)
       ? { taken: 'Cette adresse e-mail est déjà associée à un compte.' }
       : null;
+  }
+
+  /** Forme du matricule : ACRONYME-PROFIL-NUMÉRO, avec l'acronyme de l'opérateur et le profil du poste choisis. */
+  private matriculeForm(control: AbstractControl): ValidationErrors | null {
+    const operatorId = control.parent?.get('operatorId')?.value as string | undefined;
+    const acronym = this.store.operators.items().find((o) => o.id === operatorId)?.acronym;
+    const poste = control.parent?.get('poste')?.value as string | undefined;
+    const problem = matriculeProblem(String(control.value ?? ''), acronym, poste);
+    return problem ? { format: problem } : null;
   }
 
   private matriculeTaken(control: AbstractControl): ValidationErrors | null {

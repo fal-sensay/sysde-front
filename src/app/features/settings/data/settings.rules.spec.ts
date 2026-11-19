@@ -24,6 +24,7 @@ import {
   findLotConflict,
   findLotNumberConflict,
   findMatriculeConflict,
+  matriculeProblem,
   lotsOfOperatorInSector,
   monitorsOf,
   findSectorCodeConflict,
@@ -171,6 +172,24 @@ describe('matricule, lot et section des collaborateurs', () => {
       1, 2,
     ]);
     expect(lotsOfOperatorInSector('op-3', 'sec-4', DEMO_CONTRACTS, DEMO_ATTRIBUTIONS)).toEqual([]);
+  });
+
+  it('contrôle la forme du matricule : ACRONYME-PROFIL-NUMÉRO', () => {
+    expect(matriculeProblem('SAPH-CS-00001', 'SAPH', 'CS')).toBeNull();
+    expect(matriculeProblem('saph-cs-0000123', 'SAPH', 'CS')).toBeNull();
+    // vide : le serveur l'attribue
+    expect(matriculeProblem('  ', 'SAPH', 'CS')).toBeNull();
+    // pas encore d'opérateur ni de poste choisis : seule la forme est contrôlée
+    expect(matriculeProblem('SAPH-CS-00001', undefined, undefined)).toBeNull();
+    // ancien format, numéro trop court, profil absent
+    expect(matriculeProblem('SAPH-00348', 'SAPH', 'CS')).toContain('Format attendu');
+    expect(matriculeProblem('SAPH-CS-123', 'SAPH', 'CS')).toContain('Format attendu');
+    expect(matriculeProblem('SAPH-C-00001', 'SAPH', 'CS')).toContain('Format attendu');
+  });
+
+  it('exige l’acronyme de l’opérateur et le profil du poste', () => {
+    expect(matriculeProblem('SOGB-CS-00001', 'SAPH', 'CS')).toContain('opérateur (SAPH)');
+    expect(matriculeProblem('SAPH-CO-00001', 'SAPH', 'CS')).toContain('poste (CS)');
   });
 
   it('détecte un matricule déjà attribué, sans tenir compte de la casse', () => {

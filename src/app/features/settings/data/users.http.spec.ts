@@ -17,7 +17,7 @@ function setup() {
 
 const account = (over: Partial<AccountDto> = {}): AccountDto => ({
   id: 'a1',
-  matricule: 'SAPH-00348',
+  matricule: 'SAPH-MO-00348',
   number: '00348',
   profile: 'MO',
   operatorId: 'op1',
@@ -34,7 +34,7 @@ const INPUT: UserInput = {
   phone: '',
   operatorId: 'op1',
   poste: 'MO',
-  matricule: 'SAPH-00348',
+  matricule: 'SAPH-MO-00348',
   sectorId: 's1',
   lot: 4,
   section: 'Nord',
@@ -66,7 +66,7 @@ describe('HttpUsers', () => {
       .expectOne('/comptes/a1')
       .flush(account({ sectorId: 's1', lotNumber: 4, sections: 'Nord' }));
 
-    expect(created).toMatchObject({ id: 'a1', poste: 'MO', matricule: 'SAPH-00348', lot: 4 });
+    expect(created).toMatchObject({ id: 'a1', poste: 'MO', matricule: 'SAPH-MO-00348', lot: 4 });
     expect(created).not.toHaveProperty('temporaryPassword');
     expect(hold.take('a1')).toBe('Tmp-Passe-1');
     expect(hold.take('a1')).toBeNull(); // lu une fois, oublié

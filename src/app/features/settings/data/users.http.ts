@@ -57,7 +57,7 @@ function normalize(name: string): string {
   return name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 }
 
-/** « SAPH-00348 » → « 00348 » : le back numérote ; le matricule se compose de l'acronyme et de ce numéro. */
+/** « SAPH-CS-00348 » → « 00348 » : le back numérote ; le matricule se compose de l'acronyme, du profil et de ce numéro. */
 function numberOf(matricule: string | undefined): string | null {
   const match = /-(\d{5,7})$/.exec(matricule ?? '');
   return match?.[1] ?? null;
