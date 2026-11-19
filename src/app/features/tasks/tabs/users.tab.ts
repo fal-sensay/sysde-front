@@ -35,7 +35,6 @@ import { UserDialog } from './users.dialog';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-card
-      heading="Utilisateur"
       [subheading]="
         own() ? 'Comptes d’accès de ' + own()!.acronym + '.' : 'Comptes d’accès de votre organisme.'
       "

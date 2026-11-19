@@ -40,7 +40,7 @@ import { createStaffScope } from './staff.scope';
   imports: [ButtonComponent, CardComponent, DataTableComponent, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-card [heading]="config().heading" [subheading]="config().subheading">
+    <ui-card [subheading]="config().subheading">
       <ui-data-table
         [columns]="columns()"
         [rows]="listing.rows()"
