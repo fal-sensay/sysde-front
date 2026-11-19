@@ -189,6 +189,13 @@ export function findEmailConflict(
   return users.find((u) => u.id !== ignoreId && u.email.trim().toLowerCase() === wanted);
 }
 
+/** Message d'un e-mail déjà pris : le compte qui l'utilise est désigné par son matricule (jamais par l'adresse répétée). */
+export function emailTakenMessage(owner: User): string {
+  return owner.matricule
+    ? `Cette adresse est déjà utilisée par le compte ${owner.matricule}.`
+    : 'Cette adresse est déjà utilisée par un autre compte.';
+}
+
 export function findOperatorAcronymConflict(
   acronym: string,
   operators: readonly Operator[],

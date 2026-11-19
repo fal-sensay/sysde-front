@@ -42,7 +42,13 @@ export abstract class EntityDialog<T extends { readonly id: string }, I> {
     this.saving.set(true);
     this.state.save(this.item?.id ?? null, this.toInput()).subscribe({
       next: (saved) => {
-        this.toast.show(this.successMessage, 'success');
+        // Un compte créé est annoncé avec son matricule (celui que le serveur vient d'attribuer).
+        const matricule =
+          !this.editing && 'matricule' in saved ? String(saved.matricule ?? '') : '';
+        this.toast.show(
+          matricule ? `${this.successMessage} Matricule : ${matricule}.` : this.successMessage,
+          'success',
+        );
         this.ref.close();
         // Un compte créé : le mot de passe temporaire n'est montré qu'une fois, on l'affiche à celui qui l'a créé.
         const password = this.passwords.take(saved.id);

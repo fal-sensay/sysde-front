@@ -23,6 +23,7 @@ import {
   findGroupNameConflict,
   findLotConflict,
   findLotNumberConflict,
+  emailTakenMessage,
   findMatriculeConflict,
   matriculeProblem,
   lotsOfOperatorInSector,
@@ -190,6 +191,16 @@ describe('matricule, lot et section des collaborateurs', () => {
   it('exige l’acronyme de l’opérateur et le profil du poste', () => {
     expect(matriculeProblem('SOGB-CS-00001', 'SAPH', 'CS')).toContain('opérateur (SAPH)');
     expect(matriculeProblem('SAPH-CO-00001', 'SAPH', 'CS')).toContain('poste (CS)');
+  });
+
+  it('désigne par son matricule le compte qui utilise déjà un e-mail', () => {
+    const owner = DEMO_USERS.find((u) => u.matricule)!;
+    expect(emailTakenMessage(owner)).toBe(
+      `Cette adresse est déjà utilisée par le compte ${owner.matricule}.`,
+    );
+    expect(emailTakenMessage({ ...owner, matricule: undefined })).toBe(
+      'Cette adresse est déjà utilisée par un autre compte.',
+    );
   });
 
   it('détecte un matricule déjà attribué, sans tenir compte de la casse', () => {

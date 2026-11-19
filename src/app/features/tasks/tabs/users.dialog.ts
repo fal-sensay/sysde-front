@@ -14,7 +14,11 @@ import { FieldComponent } from '@shared/ui/field/field.component';
 
 import { POSTE_LABEL } from '../../settings/data/settings.constants';
 import type { Poste, User, UserInput } from '../../settings/data/settings.models';
-import { allowedPostes, findEmailConflict } from '../../settings/data/settings.rules';
+import {
+  allowedPostes,
+  emailTakenMessage,
+  findEmailConflict,
+} from '../../settings/data/settings.rules';
 import { EntityDialog } from '../../settings/shell/entity-dialog';
 
 const PHONE = /^[0-9 +().-]{8,20}$/;
@@ -115,9 +119,10 @@ export class UserDialog extends EntityDialog<User, UserInput> {
 
   private emailTaken(control: AbstractControl): ValidationErrors | null {
     const value = String(control.value ?? '').trim();
-    return value && findEmailConflict(value, this.store.users.items(), this.item?.id)
-      ? { taken: 'Cette adresse e-mail est déjà associée à un compte.' }
-      : null;
+    const owner = value
+      ? findEmailConflict(value, this.store.users.items(), this.item?.id)
+      : undefined;
+    return owner ? { taken: emailTakenMessage(owner) } : null;
   }
 
   protected toInput(): UserInput {
