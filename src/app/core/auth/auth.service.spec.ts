@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { vi } from 'vitest';
 
 import { DEMO_ACCOUNTS } from '../../features/auth/data/demo-accounts';
 import { DemoAuthApi } from '../../features/auth/data/demo-auth.api';
@@ -33,8 +34,11 @@ describe('AuthService (démo)', () => {
 
   it('explique une déconnexion pour inactivité, puis efface le message à la connexion suivante', async () => {
     await firstValueFrom(auth.login({ email: 'jean.kouame@exemple.ci', password: 'abcd' }, false));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     auth.expire();
     expect(auth.isAuthenticated()).toBe(false);
+    // règle rules/session-expiree.md : la session expirée ramène à la page de connexion
+    expect(navigate).toHaveBeenCalledWith(['/connexion']);
     expect(auth.notice()).toContain('15 minutes d’inactivité');
     await firstValueFrom(auth.login({ email: 'jean.kouame@exemple.ci', password: 'abcd' }, false));
     expect(auth.notice()).toBe('');

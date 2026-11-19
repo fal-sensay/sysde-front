@@ -1,7 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -89,19 +89,24 @@ describe('authInterceptor', () => {
       logout: () => of(undefined),
     });
     auth.login({ email: 'a', password: 'b' }, false).subscribe();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     let failed = false;
     http.get('/a').subscribe({ error: () => (failed = true) });
     ctl.expectOne('/a').flush({}, { status: 401, statusText: 'Unauthorized' });
     expect(failed).toBe(true);
     expect(auth.isAuthenticated()).toBe(false);
+    // règle rules/session-expiree.md : la session expirée ramène à la page de connexion
+    expect(navigate).toHaveBeenCalledWith(['/connexion']);
   });
 
   it('ferme la session sur un 401 quand il n’y a pas de jeton de rafraîchissement', () => {
     const { auth, http, ctl } = setup({ login: () => of(session('seul')) });
     auth.login({ email: 'a', password: 'b' }, false).subscribe();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     http.get('/a').subscribe({ error: () => undefined });
     ctl.expectOne('/a').flush({}, { status: 401, statusText: 'Unauthorized' });
     expect(auth.isAuthenticated()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/connexion']);
   });
 
   it('révoque la session côté serveur à la déconnexion', () => {

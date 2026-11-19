@@ -6,7 +6,7 @@ Une session web est **fermée automatiquement après 15 minutes sans action de l
 
 > Vous avez été déconnecté pour cause de 15 minutes d'inactivité. Reconnectez-vous pour continuer.
 
-Le message disparaît à la connexion suivante. Une déconnexion voulue (bouton « Se déconnecter ») n'affiche aucun message.
+Le message disparaît à la connexion suivante. Le retour à la connexion est l'application de la règle générale [session-expiree.md](session-expiree.md). Une déconnexion voulue (bouton « Se déconnecter ») n'affiche aucun message.
 
 ## Ce qui compte comme une action
 
