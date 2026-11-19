@@ -18,7 +18,7 @@ describe('tasksTabsFor', () => {
     expect(paths(false, false, true)).toEqual(['collaborateurs']);
   });
 
-  it('laisse tous les onglets aux autres comptes', () => {
-    expect(paths(false, false)).toHaveLength(4);
+  it('ne donne aucun onglet aux autres comptes (rien ne s’ouvre par défaut)', () => {
+    expect(paths(false, false)).toEqual([]);
   });
 });

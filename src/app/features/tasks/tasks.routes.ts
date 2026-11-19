@@ -16,9 +16,12 @@ const tabGuard: CanActivateFn = (route) => {
     sectorHead: user.isSectorHead(),
   });
   const path = route.routeConfig?.path;
-  return tabs.some((tab) => tab.path === path)
-    ? true
-    : inject(Router).createUrlTree(['/taches', tabs[0].path]);
+  if (tabs.some((tab) => tab.path === path)) {
+    return true;
+  }
+  const first = tabs[0];
+  // Aucun onglet autorisé (compte sans accès aux Tâches) : retour à l'accueil.
+  return inject(Router).createUrlTree(first ? ['/taches', first.path] : ['/']);
 };
 
 const staffRoute = (path: string, title: string, kind: StaffKind): Route => ({

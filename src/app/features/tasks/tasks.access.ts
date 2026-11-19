@@ -22,7 +22,7 @@ export interface TasksProfile {
  * - administrateur : Utilisateur et Chef département ;
  * - chef de département : Chef secteur uniquement ;
  * - chef secteur : Collaborateur uniquement ;
- * - autres comptes : tous les onglets.
+ * - tout autre compte : aucun onglet (le menu Tâches ne lui est pas ouvert).
  */
 export function tasksTabsFor(profile: TasksProfile): readonly TasksTabDef[] {
   const allowed = profile.administrator
@@ -31,6 +31,6 @@ export function tasksTabsFor(profile: TasksProfile): readonly TasksTabDef[] {
       ? ['chefs-secteur']
       : profile.sectorHead
         ? ['collaborateurs']
-        : TASKS_TAB_DEFS.map((tab) => tab.path);
+        : [];
   return TASKS_TAB_DEFS.filter((tab) => allowed.includes(tab.path));
 }

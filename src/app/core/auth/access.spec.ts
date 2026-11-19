@@ -29,6 +29,11 @@ describe('canTask', () => {
   it("ouvre les Tâches à l'administrateur", () => {
     expect(canTask({ administrator: true })).toBe(true);
   });
+
+  it('refuse les Tâches à un poste inconnu ou absent (accès par liste, jamais par défaut)', () => {
+    expect(canTask({ administrator: false, poste: 'XX' })).toBe(false);
+    expect(canTask({ administrator: false })).toBe(false);
+  });
 });
 
 describe('dashboardKind', () => {

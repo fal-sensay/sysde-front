@@ -17,12 +17,15 @@ export function dashboardKind(user: { administrator: boolean; poste?: string }):
   return user.poste === 'SE' ? 'secretary' : 'standard';
 }
 
-/** Postes sans le menu Tâches (gestion des comptes) : tous sauf CD et CS. */
-export const NO_TASKS_POSTES: readonly string[] = ['SU', 'CF', 'CO', 'FS', 'MO', 'ES', 'SE'];
+/** Postes qui ont le menu Tâches (gestion des comptes), avec les administrateurs : chef de département et chef secteur. */
+export const TASKS_POSTES: readonly string[] = ['CD', 'CS'];
 
-/** Le menu Tâches est ouvert à tous, sauf aux postes de `NO_TASKS_POSTES`. */
+/**
+ * Le menu Tâches est réservé aux administrateurs et aux postes de `TASKS_POSTES`. Liste d'accès, pas liste d'exclusion : un
+ * poste inconnu ou absent n'y a jamais accès (rien ne s'ouvre par défaut).
+ */
 export function canTask(user: { administrator: boolean; poste?: string }): boolean {
-  return user.administrator || user.poste === undefined || !NO_TASKS_POSTES.includes(user.poste);
+  return user.administrator || (user.poste !== undefined && TASKS_POSTES.includes(user.poste));
 }
 
 /** Le menu Planning est réservé à certains postes ; les administrateurs n'en font pas partie. */
