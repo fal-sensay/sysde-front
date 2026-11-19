@@ -21,12 +21,15 @@ import { APP_CONFIG } from './core/config/app-config';
 import { apiUrlInterceptor } from './core/http/api-url.interceptor';
 import { httpErrorInterceptor } from './core/http/http-error.interceptor';
 import { AppTitleStrategy } from './core/routing/app-title.strategy';
+import { provideDirectAccessGuard } from './core/routing/direct-access';
 
 registerLocaleData(localeFr);
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // Avant le routeur : une adresse tapée ou actualisée ne mène jamais directement à une page interne.
+    provideDirectAccessGuard(),
     provideRouter(
       routes,
       withComponentInputBinding(),
