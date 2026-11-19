@@ -144,7 +144,7 @@ export function lotsOfOperatorInSector(
 }
 
 /**
- * Contrôle de la forme d'un matricule saisi : `ACRONYME-PROFIL-NUMÉRO` (ex. SAPH-CS-00001), où l'acronyme est celui de
+ * Contrôle de la forme d'un matricule saisi : `ACRONYME-PROFIL-NUMÉRO` (ex. FIRCA-CS-00001), où l'acronyme est celui de
  * l'opérateur, le profil celui du poste, et le numéro compte 5 à 7 chiffres (le back compose et vérifie le même format).
  * Rend le message à afficher, ou `null` si le matricule convient (ou s'il est vide : il est alors attribué par le serveur).
  * `acronym` et `poste` peuvent manquer tant que le formulaire ne les a pas : ils ne sont alors pas comparés.
@@ -160,7 +160,7 @@ export function matriculeProblem(
   }
   const match = /^([A-Z0-9]+)-([A-Z]{2})-(\d{5,7})$/.exec(value);
   if (!match) {
-    return 'Format attendu : ACRONYME-PROFIL-NUMÉRO (ex. SAPH-CS-00001).';
+    return 'Format attendu : ACRONYME-PROFIL-NUMÉRO (ex. FIRCA-CS-00001).';
   }
   if (acronym && match[1] !== acronym.toUpperCase()) {
     return `L’acronyme du matricule doit être celui de l’opérateur (${acronym.toUpperCase()}).`;

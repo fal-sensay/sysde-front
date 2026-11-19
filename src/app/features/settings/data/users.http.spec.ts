@@ -54,9 +54,11 @@ describe('HttpUsers', () => {
     expect(post.request.body).toMatchObject({
       profile: 'MO',
       operatorId: 'op1',
-      number: '00348',
+      matricule: 'SAPH-MO-00348',
       email: 'awa@saph.ci',
     });
+    // tout le matricule part au back, qui contrôle toute la nomenclature (pas seulement le numéro)
+    expect(post.request.body).not.toHaveProperty('number');
     expect(post.request.body).not.toHaveProperty('phone');
     post.flush({ account: account(), temporaryPassword: 'Tmp-Passe-1' });
     const place = http.expectOne('/comptes/a1/affectations');
@@ -116,6 +118,18 @@ describe('HttpUsers', () => {
     http.expectOne('/comptes/a1/desactivation').flush({});
     http.expectOne((r) => r.method === 'GET' && r.url === '/comptes/a1').flush(current);
     http.verify();
+  });
+
+  it('corrige le matricule en entier quand son numéro change', () => {
+    const { users, http } = setup();
+    users.update('a1', { ...INPUT, matricule: 'saph-mo-00999', lot: undefined }).subscribe();
+    http
+      .expectOne((r) => r.method === 'GET' && r.url === '/comptes/a1')
+      .flush(account({ sectorId: 's1', lotNumber: 4, sections: 'Nord' }));
+    http.expectOne((r) => r.method === 'PUT' && r.url === '/comptes/a1').flush({});
+    const correction = http.expectOne('/comptes/a1/matricule');
+    expect(correction.request.body).toMatchObject({ matricule: 'SAPH-MO-00999' });
+    expect(correction.request.body).not.toHaveProperty('number');
   });
 
   it('réinitialise le mot de passe d’un compte et rend le mot de passe temporaire', () => {

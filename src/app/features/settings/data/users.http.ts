@@ -57,7 +57,10 @@ function normalize(name: string): string {
   return name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 }
 
-/** « SAPH-CS-00348 » → « 00348 » : le back numérote ; le matricule se compose de l'acronyme, du profil et de ce numéro. */
+/**
+ * Numéro d'un matricule (« SAPH-CS-00348 » → « 00348 »), pour savoir si le numéro d'un compte change. Le matricule, lui, part
+ * en entier au back, qui contrôle toute la nomenclature (acronyme de l'opérateur, profil, numéro).
+ */
 function numberOf(matricule: string | undefined): string | null {
   const match = /-(\d{5,7})$/.exec(matricule ?? '');
   return match?.[1] ?? null;
@@ -152,7 +155,7 @@ export class HttpUsers implements UsersResource {
             ...(input.phone ? { phone: input.phone } : {}),
             operatorId: input.operatorId,
             profile: input.poste,
-            ...(numberOf(input.matricule) ? { number: numberOf(input.matricule) } : {}),
+            ...(input.matricule?.trim() ? { matricule: input.matricule.trim().toUpperCase() } : {}),
           })
           .pipe(
             tap((created) => this.hold.put(created.account.id, created.temporaryPassword)),
@@ -200,7 +203,10 @@ export class HttpUsers implements UsersResource {
             switchMap(() => {
               const wanted = numberOf(input.matricule);
               return wanted && wanted !== current.number
-                ? this.http.put(`/comptes/${id}/matricule`, { number: wanted, reason: REASON })
+                ? this.http.put(`/comptes/${id}/matricule`, {
+                    matricule: (input.matricule ?? '').trim().toUpperCase(),
+                    reason: REASON,
+                  })
                 : of(null);
             }),
             switchMap(() => this.moveTo(id, current, input)),
