@@ -33,7 +33,7 @@ export const STAFF_CONFIG: Readonly<Record<StaffKind, StaffConfig>> = {
     sector: 'none',
     assignment: false,
     showMatricule: true,
-    matriculeField: false,
+    matriculeField: true,
     created: 'Chef de département créé.',
     updated: 'Chef de département modifié.',
   },
