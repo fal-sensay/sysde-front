@@ -12,8 +12,8 @@ export interface TemporaryPasswordData {
 }
 
 /**
- * Mot de passe temporaire d'un compte qui vient d'être créé. Le serveur ne le montre **qu'une fois** : à remettre à la personne,
- * qui devra le changer à sa première connexion.
+ * Mot de passe remis avec un compte : le mot de passe par défaut d'un compte créé (« sysde »), ou le mot de passe aléatoire
+ * d'une réinitialisation. À remettre à la personne, qui est invitée à le changer sans y être obligée.
  */
 @Component({
   selector: 'sysde-temporary-password-dialog',
@@ -27,11 +27,11 @@ export interface TemporaryPasswordData {
       <dl class="creds">
         <dt>Matricule</dt>
         <dd>{{ data.matricule }}</dd>
-        <dt>Mot de passe temporaire</dt>
+        <dt>{{ data.reset ? 'Mot de passe temporaire' : 'Mot de passe par défaut' }}</dt>
         <dd class="secret">{{ data.password }}</dd>
       </dl>
       <p class="note">
-        À sa prochaine connexion, la personne devra choisir un mot de passe personnel.
+        Un avertissement lui rappellera de choisir un mot de passe personnel, sans l’y obliger.
       </p>
       <div dialogActions>
         <button ui-button variant="secondary" type="button" (click)="copy()">

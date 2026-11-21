@@ -11,10 +11,8 @@ export const authGuard: CanActivateFn = (_route, state) => {
   if (!auth.isAuthenticated()) {
     return router.createUrlTree(['/connexion'], { queryParams: { retour: state.url } });
   }
-  // Mot de passe temporaire : seule la page « Mon compte » reste ouverte, le temps de le changer.
-  return auth.mustChangePassword() && !state.url.startsWith('/compte')
-    ? router.createUrlTree(['/compte'])
-    : true;
+  // Un mot de passe par défaut n'enferme plus l'utilisateur : il en est averti (barre d'outils), il choisit de le changer.
+  return true;
 };
 
 /** Évite d'afficher la connexion à quelqu'un qui est déjà connecté. */

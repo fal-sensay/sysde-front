@@ -11,7 +11,7 @@ export interface Session {
   readonly user: SessionUser;
   /** Jeton de rafraîchissement (back réel) : échangé contre un nouveau jeton d'accès quand celui-ci expire. */
   readonly refreshToken?: string;
-  /** Mot de passe temporaire à remplacer avant tout usage de l'application. */
+  /** Mot de passe par défaut, à changer : l'utilisateur en est averti mais n'y est pas obligé. */
   readonly mustChangePassword?: boolean;
 }
 

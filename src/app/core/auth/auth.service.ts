@@ -58,7 +58,7 @@ export class AuthService {
   readonly session = this._session.asReadonly();
   readonly notice = this._notice.asReadonly();
   readonly isAuthenticated = computed(() => this._session() !== null);
-  /** Mot de passe temporaire : l'application reste fermée tant qu'il n'est pas changé. */
+  /** Mot de passe par défaut : un avertissement reste affiché tant qu'il n'est pas changé, sans rien bloquer. */
   readonly mustChangePassword = computed(() => this._session()?.mustChangePassword === true);
 
   /**

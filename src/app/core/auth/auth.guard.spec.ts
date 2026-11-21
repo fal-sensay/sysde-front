@@ -21,8 +21,8 @@ const temporary: Session = {
   },
 };
 
-describe('authGuard avec mot de passe temporaire', () => {
-  it('ne laisse que « Mon compte » ouvert, puis tout après le changement', () => {
+describe('authGuard avec mot de passe par défaut', () => {
+  it('ne bloque rien : l’utilisateur est averti, pas enfermé sur « Mon compte »', () => {
     localStorage.clear();
     sessionStorage.clear();
     TestBed.configureTestingModule({
@@ -39,13 +39,26 @@ describe('authGuard avec mot de passe temporaire', () => {
     const run = (url: string) =>
       TestBed.runInInjectionContext(() => authGuard({} as never, { url } as RouterStateSnapshot));
 
-    const blocked = run('/planning');
-    expect(blocked).toBeInstanceOf(UrlTree);
-    expect(TestBed.inject(Router).serializeUrl(blocked as UrlTree)).toBe('/compte');
+    // Le drapeau reste levé (l'avertissement s'affiche) mais toutes les routes restent ouvertes.
+    expect(auth.mustChangePassword()).toBe(true);
+    expect(run('/planning')).toBe(true);
     expect(run('/compte')).toBe(true);
 
-    auth.changePassword('temp', 'Nouveau2026!').subscribe();
+    auth.changePassword('sysde', 'Nouveau2026!').subscribe();
     expect(auth.mustChangePassword()).toBe(false);
     expect(run('/planning')).toBe(true);
+  });
+
+  it('renvoie toujours vers la connexion quand personne n’est connecté', () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AuthApi, useValue: {} }],
+    });
+    const blocked = TestBed.runInInjectionContext(() =>
+      authGuard({} as never, { url: '/planning' } as RouterStateSnapshot),
+    );
+    expect(blocked).toBeInstanceOf(UrlTree);
+    expect(TestBed.inject(Router).serializeUrl(blocked as UrlTree)).toContain('/connexion');
   });
 });

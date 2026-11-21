@@ -5,6 +5,7 @@ import { IconComponent } from '@shared/ui/icon/icon.component';
 import { ThemeToggleComponent } from '@shared/ui/theme-toggle/theme-toggle.component';
 
 import { NotificationBellComponent } from '../notification-bell/notification-bell.component';
+import { PasswordNoticeComponent } from '../password-notice/password-notice.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { UserMenuComponent } from '../user-menu/user-menu.component';
 
@@ -26,6 +27,7 @@ function readCollapsed(): boolean {
     SidebarComponent,
     IconComponent,
     NotificationBellComponent,
+    PasswordNoticeComponent,
     ThemeToggleComponent,
     UserMenuComponent,
   ],
