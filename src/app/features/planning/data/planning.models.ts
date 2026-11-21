@@ -19,6 +19,20 @@ export interface PlanLine {
   readonly sectionId?: string;
   /** Nom de la plantation visitée ; renseigné pour les activités de catégorie Visite. */
   readonly plantation?: string;
+  /**
+   * Participants invités, choisis à la planification (toute activité). Le mobile les propose d'emblée dans la
+   * liste de présence ; l'agent peut en ajouter d'autres sur place. Absent = personne d'invité.
+   */
+  readonly invitees?: readonly Invitee[];
+}
+
+/** Un participant invité à une activité planifiée (personne de l'opérateur : saigneur, planteur…). */
+export interface Invitee {
+  readonly id: string;
+  readonly lastName: string;
+  readonly firstName: string;
+  readonly phone?: string;
+  readonly village?: string;
 }
 export type PlanLineInput = Omit<PlanLine, 'id' | 'lotId' | 'sectionId'>;
 

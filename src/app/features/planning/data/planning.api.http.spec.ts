@@ -92,6 +92,33 @@ describe('HttpPlanningApi', () => {
     expect(saved).toMatchObject({ userId: 'c1', status: 'BROUILLON' });
   });
 
+  it('envoie les identifiants des invités, et rien pour une ligne sans invité', () => {
+    const { api, http } = setup();
+    api
+      .saveLines(2026, [
+        {
+          date: '2026-03-02',
+          endDate: '2026-03-02',
+          activityId: 'a1:MO',
+          place: 'Lot 3',
+          invitees: [
+            { id: 'p1', lastName: 'KOUAME', firstName: 'Jean' },
+            { id: 'p2', lastName: 'TRAORE', firstName: 'Issa' },
+          ],
+        },
+        { date: '2026-03-09', endDate: '2026-03-09', activityId: 'a1:MO', place: 'Lot 3' },
+      ])
+      .subscribe();
+    http.expectOne('/secteurs').flush([{ id: 'sec1', code: 'S1' }]);
+    http.expectOne('/lots').flush([{ id: 'lot3', sectorId: 'sec1', number: 3 }]);
+    http.expectOne('/sections').flush([]);
+    const put = http.expectOne('/plannings/mon-planning/lignes?annee=2026');
+    const body = put.request.body as readonly Record<string, unknown>[];
+    expect(body[0]?.['inviteeIds']).toEqual(['p1', 'p2']);
+    expect(body[1]).not.toHaveProperty('inviteeIds');
+    put.flush(PLAN);
+  });
+
   it('refuse un lieu inconnu avant tout envoi, avec le numéro de ligne', () => {
     const { api, http } = setup();
     let message = '';

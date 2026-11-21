@@ -399,8 +399,8 @@ export interface ImportResult {
   readonly errors: readonly ImportError[];
 }
 
-/** Colonnes du fichier d'import (la plantation n'y figure pas). */
-type ImportKey = Exclude<keyof PlanLineInput, 'plantation'>;
+/** Colonnes du fichier d'import (ni la plantation ni les invités n'y figurent). */
+type ImportKey = Exclude<keyof PlanLineInput, 'plantation' | 'invitees'>;
 
 const HEADER_ALIASES: Readonly<Record<ImportKey, readonly string[]>> = {
   date: ['date debut', 'date', 'debut', 'jour'],

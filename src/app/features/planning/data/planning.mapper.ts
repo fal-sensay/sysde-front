@@ -1,6 +1,12 @@
 import type { Poste } from '../../settings/data/settings.models';
 import type { FrequencyCheck } from './planning.rules';
-import type { ActivityStatus, AnnualPlan, PlanLine, PlanRejection } from './planning.models';
+import type {
+  ActivityStatus,
+  AnnualPlan,
+  Invitee,
+  PlanLine,
+  PlanRejection,
+} from './planning.models';
 
 /** Formats du back (`PlanningDtos`). Les champs `null` sont absents du JSON. */
 export interface PersonRefDto {
@@ -21,6 +27,16 @@ export interface PlanLineDto {
   readonly sectionId?: string;
   readonly sectionName?: string;
   readonly plantationRef?: string;
+  readonly invitees?: readonly InviteeDto[];
+}
+
+/** Invité d'une ligne (`PlanningDtos.Invitee`) ; les champs vides sont absents. */
+export interface InviteeDto {
+  readonly id: string;
+  readonly lastName: string;
+  readonly firstName: string;
+  readonly phone?: string;
+  readonly village?: string;
 }
 
 export interface PlanLineInputDto {
@@ -30,6 +46,8 @@ export interface PlanLineInputDto {
   readonly lotId?: string;
   readonly sectionId?: string;
   readonly plantationRef?: string;
+  /** Identifiants des participants invités (de l'opérateur du titulaire). */
+  readonly inviteeIds?: readonly string[];
 }
 
 export interface RejectionDto {
@@ -74,6 +92,16 @@ export function placeLabel(lotNumber: number | undefined, sectionName: string | 
   return [lot, sectionName ?? ''].filter((part) => part !== '').join(' · ');
 }
 
+export function toInvitee(dto: InviteeDto): Invitee {
+  return {
+    id: dto.id,
+    lastName: dto.lastName,
+    firstName: dto.firstName,
+    ...(dto.phone ? { phone: dto.phone } : {}),
+    ...(dto.village ? { village: dto.village } : {}),
+  };
+}
+
 function toRejection(dto: RejectionDto | undefined): PlanRejection | undefined {
   return dto ? { reason: dto.reason, date: dto.date } : undefined;
 }
@@ -89,6 +117,7 @@ export function toPlan(dto: AnnualPlanDto): AnnualPlan {
     ...(l.lotId ? { lotId: l.lotId } : {}),
     ...(l.sectionId ? { sectionId: l.sectionId } : {}),
     ...(l.plantationRef ? { plantation: l.plantationRef } : {}),
+    ...(l.invitees && l.invitees.length > 0 ? { invitees: l.invitees.map(toInvitee) } : {}),
   }));
   const rejection = toRejection(dto.rejection);
   return {

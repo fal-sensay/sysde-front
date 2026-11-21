@@ -133,6 +133,9 @@ interface MonthView {
                     @if (line.endDate !== line.date) {
                       · {{ formatPeriod(line) }}
                     }
+                    @if (line.invitees?.length; as count) {
+                      · {{ count }} invité{{ count > 1 ? 's' : '' }}
+                    }
                   </span>
                 </span>
                 @if (editable()) {

@@ -46,6 +46,14 @@ interface StoredCheck {
   readonly signature: string;
 }
 
+/** Identifiants des invités d'une ligne, triés : sert à savoir si la liste a changé. */
+function inviteeKey(line: PlanLine): string {
+  return (line.invitees ?? [])
+    .map((i) => i.id)
+    .sort()
+    .join(',');
+}
+
 /** Planning annuel de l'utilisateur connecté : brouillon local, enregistrement, soumission. */
 @Injectable()
 export class PlanningStore {
@@ -216,7 +224,8 @@ export class PlanningStore {
           line.endDate !== other.endDate ||
           line.activityId !== other.activityId ||
           line.place !== other.place ||
-          (line.plantation ?? '') !== (other.plantation ?? '')
+          (line.plantation ?? '') !== (other.plantation ?? '') ||
+          inviteeKey(line) !== inviteeKey(other)
         );
       })
     );

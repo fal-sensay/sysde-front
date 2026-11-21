@@ -64,6 +64,25 @@ describe('PlanningStore (collaborateur)', () => {
     expect(mine.dirty()).toBe(false);
   });
 
+  it('suit les invités d’une ligne comme une modification à enregistrer', async () => {
+    const { mine } = await setup('collaborateur@sysde.ci', 'CF');
+    mine.load();
+    await wait();
+    expect(mine.upsertLine(null, input(5))).toBeNull();
+    const added = mine.draft().find((l) => l.date.endsWith('-06-05'))!;
+    mine.discard();
+    expect(mine.dirty()).toBe(false);
+
+    expect(mine.upsertLine(null, input(5))).toBeNull();
+    const line = mine.draft().find((l) => l.date.endsWith('-06-05'))!;
+    expect(line.id).not.toBe(added.id);
+    const invitee = { id: 'dp-01', lastName: 'KOUAME', firstName: 'Jean' };
+    expect(mine.upsertLine(line.id, { ...input(5), invitees: [invitee] })).toBeNull();
+    expect(mine.draft().find((l) => l.id === line.id)?.invitees).toEqual([invitee]);
+    mine.discard();
+    expect(mine.dirty()).toBe(false);
+  });
+
   it("suit l'objectif annuel et propose la durée de chaque activité", async () => {
     const { mine } = await setup('collaborateur@sysde.ci', 'CF');
     mine.load();

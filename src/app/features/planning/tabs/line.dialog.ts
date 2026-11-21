@@ -10,9 +10,10 @@ import { FieldComponent } from '@shared/ui/field/field.component';
 
 import { ACTIVITY_CATEGORIES } from '../../settings/data/settings.constants';
 import { SettingsStore } from '../../settings/state/settings.store';
-import type { PlanLine } from '../data/planning.models';
+import type { Invitee, PlanLine } from '../data/planning.models';
 import { MAX_PLACE_LENGTH, endFor, spanDays } from '../data/planning.rules';
 import { PlanningStore } from '../state/planning.store';
+import { InviteesPickerComponent } from '../ui/invitees-picker.component';
 
 export interface LineDialogData {
   /** Ligne à modifier ; `null` pour une nouvelle ligne. */
@@ -27,7 +28,13 @@ export interface LineDialogData {
 
 @Component({
   selector: 'sysde-plan-line-dialog',
-  imports: [ReactiveFormsModule, ButtonComponent, DialogShellComponent, FieldComponent],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    DialogShellComponent,
+    FieldComponent,
+    InviteesPickerComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-dialog-shell
@@ -104,6 +111,7 @@ export interface LineDialogData {
             />
           </ui-field>
         }
+        <sysde-invitees-picker class="span-2" [(invitees)]="invitees" [locked]="itemLocked" />
         @if (error()) {
           <p class="ui-form__error span-2" role="alert">{{ error() }}</p>
         }
@@ -153,6 +161,11 @@ export class PlanLineDialog {
   );
   protected readonly maxPlace = MAX_PLACE_LENGTH;
   protected readonly error = signal('');
+
+  /** Participants invités à cette activité (repris de la ligne modifiée). */
+  protected readonly invitees = signal<readonly Invitee[]>(this.item?.invitees ?? []);
+  /** Activité soumise ou validée : ses invités ne bougent plus. */
+  protected readonly itemLocked = this.item !== null && this.store.isLocked(this.item.activityId);
 
   /** Lots du secteur de l'utilisateur, proposés comme suggestions. */
   protected readonly places = computed(() => {
@@ -262,6 +275,7 @@ export class PlanLineDialog {
       activityId: v.activityId,
       place: v.place,
       plantation: this.isVisit() ? v.plantation : undefined,
+      ...(this.invitees().length > 0 ? { invitees: this.invitees() } : {}),
     });
     if (message) {
       this.error.set(message);

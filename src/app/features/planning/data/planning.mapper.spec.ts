@@ -39,6 +39,33 @@ describe('toPlan', () => {
     expect(plan.rejection?.reason).toBe('Dates');
   });
 
+  it('reprend les invités de chaque ligne, sans les champs vides', () => {
+    const plan = toPlan({
+      ...dto,
+      lines: [
+        {
+          ...dto.lines[0]!,
+          invitees: [
+            {
+              id: 'p1',
+              lastName: 'KOUAME',
+              firstName: 'Jean',
+              phone: '07-48-12-35',
+              village: 'Siporex',
+            },
+            { id: 'p2', lastName: 'TRAORE', firstName: 'Issa' },
+          ],
+        },
+        { ...dto.lines[0]!, id: 'l2', invitees: [] },
+      ],
+    });
+    expect(plan.lines[0]?.invitees).toEqual([
+      { id: 'p1', lastName: 'KOUAME', firstName: 'Jean', phone: '07-48-12-35', village: 'Siporex' },
+      { id: 'p2', lastName: 'TRAORE', firstName: 'Issa' },
+    ]);
+    expect(plan.lines[1]?.invitees).toBeUndefined();
+  });
+
   it('accepte un planning jamais enregistré (sans identifiant)', () => {
     expect(toPlan({ ...dto, id: undefined, lines: [] }).id).toBe('');
   });
