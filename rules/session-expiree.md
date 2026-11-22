@@ -28,6 +28,7 @@ Quand la session d'un utilisateur prend fin **sans qu'il l'ait demandé**, il es
 | ----------------------------------------------------------------------------- | -------------------------------------------------- |
 | Fermeture de session et navigation vers `/connexion` (`logout()`, `expire()`) | `src/app/core/auth/auth.service.ts`                |
 | 401 → renouvellement unique → rejeu, sinon fermeture                          | `src/app/core/auth/auth.interceptor.ts`            |
+| **Ordre des intercepteurs** (`apiUrl`, `httpError`, puis `auth`) : `auth` doit venir **après** `httpError` pour voir l'erreur 401 brute avant sa conversion en `ApiError`. Inverser l'ordre désactive silencieusement tout ce qui précède. | `src/app/core/http/api-interceptors.ts` (testé par `api-interceptors.spec.ts`) |
 | Protection des routes (`authGuard`, `?retour=`)                               | `src/app/core/auth/auth.guard.ts`                  |
 | Inactivité (15 minutes)                                                       | `src/app/core/auth/inactivity.service.ts`          |
 | Tests du retour à la connexion                                                | `auth.interceptor.spec.ts`, `auth.service.spec.ts` |

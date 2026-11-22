@@ -15,11 +15,9 @@ import { environment } from '@env/environment';
 
 import { routes } from './app.routes';
 import { AuthApi, HttpAuthApi } from './core/auth/auth.api';
-import { authInterceptor } from './core/auth/auth.interceptor';
 import { DemoAuthApi } from './features/auth/data/demo-auth.api';
 import { APP_CONFIG } from './core/config/app-config';
-import { apiUrlInterceptor } from './core/http/api-url.interceptor';
-import { httpErrorInterceptor } from './core/http/http-error.interceptor';
+import { API_INTERCEPTORS } from './core/http/api-interceptors';
 import { AppTitleStrategy } from './core/routing/app-title.strategy';
 import { provideDirectAccessGuard } from './core/routing/direct-access';
 
@@ -38,7 +36,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideHttpClient(
       withFetch(),
-      withInterceptors([apiUrlInterceptor, authInterceptor, httpErrorInterceptor]),
+      withInterceptors(API_INTERCEPTORS),
     ),
     { provide: APP_CONFIG, useValue: environment },
     DemoAuthApi,
