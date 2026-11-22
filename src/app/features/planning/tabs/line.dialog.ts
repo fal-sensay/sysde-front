@@ -11,6 +11,8 @@ import { FieldComponent } from '@shared/ui/field/field.component';
 import { ACTIVITY_CATEGORIES } from '../../settings/data/settings.constants';
 import { SettingsStore } from '../../settings/state/settings.store';
 import type { Invitee, PlanLine } from '../data/planning.models';
+import { placeLabel } from '../data/planning.mapper';
+import { placeModeOf, splitPlace } from '../data/planning.places';
 import { MAX_PLACE_LENGTH, endFor, spanDays } from '../data/planning.rules';
 import { PlanningStore } from '../state/planning.store';
 import { InviteesPickerComponent } from '../ui/invitees-picker.component';
@@ -77,25 +79,89 @@ export interface LineDialogData {
             }
           </select>
         </ui-field>
-        <ui-field
-          class="span-2"
-          label="Lot / section"
-          [control]="form.controls.place"
-          hint="Choisissez un lot de votre secteur ou saisissez une section."
-        >
-          <input
-            class="ui-input"
-            formControlName="place"
-            list="plan-places"
-            autocomplete="off"
-            [maxlength]="maxPlace"
-          />
-          <datalist id="plan-places">
-            @for (place of places(); track place) {
-              <option [value]="place"></option>
-            }
-          </datalist>
-        </ui-field>
+        @switch (mode()) {
+          @case ('lot') {
+            <ui-field
+              class="span-2"
+              label="Lot"
+              [control]="form.controls.lot"
+              [hint]="lotOptions().length > 0 ? 'Lots de votre secteur.' : 'Aucun lot dans votre secteur.'"
+            >
+              <select class="ui-input" formControlName="lot">
+                <option value="">Choisir…</option>
+                @for (lot of lotOptions(); track lot.id) {
+                  <option [value]="lot.id">Lot {{ lot.number }}</option>
+                }
+              </select>
+            </ui-field>
+          }
+          @case ('section') {
+            <ui-field
+              class="span-2"
+              label="Section"
+              [control]="form.controls.section"
+              [hint]="
+                sectionOptions().length > 0
+                  ? 'Les sections que vous gérez.'
+                  : 'Aucune section ne vous est affectée : contactez votre chef secteur.'
+              "
+            >
+              <select class="ui-input" formControlName="section">
+                <option value="">Choisir…</option>
+                @for (s of sectionOptions(); track s.id) {
+                  <option [value]="s.id">{{ s.label }}</option>
+                }
+              </select>
+            </ui-field>
+          }
+          @case ('lot-section') {
+            <ui-field
+              label="Lot"
+              [control]="form.controls.lot"
+              [hint]="lotOptions().length > 0 ? 'Lots de votre secteur.' : 'Aucun lot dans votre secteur.'"
+            >
+              <select class="ui-input" formControlName="lot">
+                <option value="">Choisir…</option>
+                @for (lot of lotOptions(); track lot.id) {
+                  <option [value]="lot.id">Lot {{ lot.number }}</option>
+                }
+              </select>
+            </ui-field>
+            <ui-field
+              label="Section"
+              [control]="form.controls.section"
+              hint="Facultatif : sans section, la visite concerne tout le lot."
+            >
+              <select class="ui-input" formControlName="section">
+                <option value="">Aucune</option>
+                @for (s of sectionOptions(); track s.id) {
+                  <option [value]="s.id">{{ s.label }}</option>
+                }
+              </select>
+            </ui-field>
+          }
+          @default {
+            <ui-field
+              class="span-2"
+              label="Lot / section"
+              [control]="form.controls.place"
+              hint="Choisissez un lot de votre secteur ou saisissez une section."
+            >
+              <input
+                class="ui-input"
+                formControlName="place"
+                list="plan-places"
+                autocomplete="off"
+                [maxlength]="maxPlace"
+              />
+              <datalist id="plan-places">
+                @for (place of places(); track place) {
+                  <option [value]="place"></option>
+                }
+              </datalist>
+            </ui-field>
+          }
+        }
         @if (isVisit()) {
           <ui-field
             class="span-2"
@@ -167,14 +233,36 @@ export class PlanLineDialog {
   /** Activité soumise ou validée : ses invités ne bougent plus. */
   protected readonly itemLocked = this.item !== null && this.store.isLocked(this.item.activityId);
 
-  /** Lots du secteur de l'utilisateur, proposés comme suggestions. */
-  protected readonly places = computed(() => {
+  /** Lots du secteur de l'utilisateur, par numéro. */
+  protected readonly lotOptions = computed(() => {
     const code = this.currentUser.user().sector?.code;
     const sector = this.settings.sectors().find((s) => s.code === code);
     return this.settings.lots
       .items()
       .filter((lot) => lot.sectorId === sector?.id)
-      .map((lot) => `Lot ${lot.number}`);
+      .sort((a, b) => a.number - b.number);
+  });
+
+  /** Lots du secteur, proposés comme suggestions pour le lieu en texte libre. */
+  protected readonly places = computed(() => this.lotOptions().map((lot) => `Lot ${lot.number}`));
+
+  /**
+   * Sections proposées : celles que le serveur donne à ce compte (un contrôleur ordinaire ne reçoit que les siennes, un
+   * moniteur que la sienne), dans les lots du secteur. Moniteur : seulement celles du lot choisi.
+   */
+  protected readonly sectionOptions = computed(() => {
+    const lots = new Map(this.lotOptions().map((lot) => [lot.id, lot]));
+    const chosen = this.lotId();
+    const byLot = this.mode() === 'lot-section';
+    return this.settings.sections
+      .items()
+      .filter((s) => lots.has(s.lotId) && (!byLot || s.lotId === chosen))
+      .map((s) => ({
+        id: s.id,
+        lotNumber: lots.get(s.lotId)!.number,
+        label: byLot ? s.name : `Lot ${lots.get(s.lotId)!.number} · ${s.name}`,
+      }))
+      .sort((a, b) => a.lotNumber - b.lotNumber || a.label.localeCompare(b.label, 'fr'));
   });
 
   protected readonly form = this.fb.group({
@@ -186,6 +274,9 @@ export class PlanLineDialog {
     ],
     plantation: [this.item?.plantation ?? '', Validators.maxLength(MAX_PLACE_LENGTH)],
     place: [this.item?.place ?? '', [Validators.required, Validators.maxLength(MAX_PLACE_LENGTH)]],
+    // Lot et section choisis dans une liste (visites) ; relus depuis le lieu de la ligne modifiée.
+    lot: [this.initialLot()],
+    section: [this.initialSection()],
   });
 
   private readonly activityId = signal(this.form.controls.activityId.value);
@@ -193,6 +284,10 @@ export class PlanLineDialog {
   protected readonly isVisit = computed(
     () => this.settings.activityOf(this.activityId())?.category === 'VISITE',
   );
+
+  /** Champs de lieu : listes pour une visite (chef secteur, contrôleur ordinaire, moniteur), texte libre sinon. */
+  protected readonly mode = computed(() => placeModeOf(this.store.ownerPoste(), this.isVisit()));
+  private readonly lotId = signal(this.form.controls.lot.value);
 
   /** Durée de la période choisie, affichée sous l'activité. */
   protected readonly span = signal('');
@@ -213,9 +308,18 @@ export class PlanLineDialog {
         this.form.controls.endDate.setValue(endFor(date, this.store.durationOf(activityId)));
       }
     };
+    this.form.controls.lot.valueChanges.subscribe((id) => {
+      this.lotId.set(id);
+      // Moniteur : la section doit être celle du lot choisi.
+      const section = this.form.controls.section.value;
+      if (section && !this.sectionOptions().some((s) => s.id === section)) {
+        this.form.controls.section.setValue('');
+      }
+    });
     this.form.controls.activityId.valueChanges.subscribe((id) => {
       this.activityId.set(id);
       this.syncPlantation();
+      this.syncPlace();
       if (!this.endTouched) {
         propose();
       }
@@ -235,6 +339,65 @@ export class PlanLineDialog {
     this.form.valueChanges.subscribe(refresh);
     refresh();
     this.syncPlantation();
+    this.syncPlace();
+  }
+
+  /** Les champs de lieu obligatoires dépendent du mode : texte libre, lot, ou section. */
+  private syncPlace(): void {
+    const { place, lot, section } = this.form.controls;
+    const mode = this.mode();
+    place.setValidators(
+      mode === 'free' ? [Validators.required, Validators.maxLength(MAX_PLACE_LENGTH)] : [],
+    );
+    lot.setValidators(mode === 'lot' || mode === 'lot-section' ? [Validators.required] : []);
+    section.setValidators(mode === 'section' ? [Validators.required] : []);
+    for (const control of [place, lot, section]) {
+      control.updateValueAndValidity({ emitEvent: false });
+    }
+  }
+
+  /** Lot de la ligne modifiée : son identifiant (back réel) ou son numéro lu dans le lieu (démonstration). */
+  private initialLot(): string {
+    const item = this.item;
+    if (!item) {
+      return '';
+    }
+    const lots = this.lotOptions();
+    const fromId = lots.find((l) => l.id === item.lotId);
+    if (fromId) {
+      return fromId.id;
+    }
+    const number = splitPlace(item.place).lotNumber;
+    return lots.find((l) => l.number === number)?.id ?? this.sectionLot(this.initialSection());
+  }
+
+  private initialSection(): string {
+    const item = this.item;
+    if (!item) {
+      return '';
+    }
+    const sections = this.settings.sections.items();
+    const fromId = sections.find((s) => s.id === item.sectionId);
+    if (fromId) {
+      return fromId.id;
+    }
+    const { lotNumber, sectionName } = splitPlace(item.place);
+    if (sectionName === '') {
+      return '';
+    }
+    const lots = this.lotOptions();
+    const wanted = sectionName.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    return (
+      sections.find(
+        (s) =>
+          s.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() === wanted &&
+          (lotNumber === undefined || lots.find((l) => l.id === s.lotId)?.number === lotNumber),
+      )?.id ?? ''
+    );
+  }
+
+  private sectionLot(sectionId: string): string {
+    return this.settings.sections.items().find((s) => s.id === sectionId)?.lotId ?? '';
   }
 
   private syncPlantation(): void {
@@ -273,7 +436,7 @@ export class PlanLineDialog {
       date: v.date,
       endDate: v.endDate,
       activityId: v.activityId,
-      place: v.place,
+      place: this.placeText(v),
       plantation: this.isVisit() ? v.plantation : undefined,
       ...(this.invitees().length > 0 ? { invitees: this.invitees() } : {}),
     });
@@ -282,6 +445,18 @@ export class PlanLineDialog {
       return;
     }
     this.ref.close();
+  }
+
+  /** Lieu de la ligne en texte du front (« Lot 3 », « Lot 3 · B ») : celui des listes, ou le texte libre. */
+  private placeText(v: { place: string; lot: string; section: string }): string {
+    const mode = this.mode();
+    if (mode === 'free') {
+      return v.place;
+    }
+    const section = this.settings.sections.items().find((s) => s.id === v.section);
+    const lotId = mode === 'section' ? section?.lotId : v.lot;
+    const lot = this.lotOptions().find((l) => l.id === lotId);
+    return placeLabel(lot?.number, mode === 'lot' ? undefined : section?.name);
   }
 
   protected remove(): void {
