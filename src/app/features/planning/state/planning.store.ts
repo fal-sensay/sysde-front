@@ -319,6 +319,31 @@ export class PlanningStore {
     });
   }
 
+  /** Un planning validé peut toujours être rouvert pour être modifié. */
+  readonly canReopen = computed(() => this.plan()?.status === 'VALIDE');
+
+  /** Rouvre le planning validé : il repasse en brouillon, à soumettre de nouveau. */
+  reopen(onDone?: () => void): void {
+    if (this.saving() || !this.canReopen()) {
+      return;
+    }
+    this.saving.set(true);
+    this.api.reopen(this.year(), this.target()?.id).subscribe({
+      next: (plan) => {
+        this.apply(plan);
+        this.saving.set(false);
+        this.toast.show(
+          this.ownerIsSectorHead()
+            ? 'Le planning est rouvert : modifiez-le puis validez-le de nouveau.'
+            : 'Le planning est rouvert : modifiez-le puis soumettez-le de nouveau.',
+          'success',
+        );
+        onDone?.();
+      },
+      error: (error: unknown) => this.fail(error),
+    });
+  }
+
   /** Enregistre le brouillon puis le soumet. */
   submit(): void {
     if (this.saving() || !this.editable()) {

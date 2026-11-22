@@ -55,6 +55,11 @@ export abstract class PlanningApi {
   ): Observable<AnnualPlan>;
   abstract submit(year: number, userId?: string): Observable<AnnualPlan>;
   /**
+   * Rouvre un planning validé pour le modifier : il repasse en brouillon (à soumettre de nouveau, sauf pour le chef secteur,
+   * validé d'office). Ses lignes sont conservées. Refusé si le planning n'est pas validé.
+   */
+  abstract reopen(year: number, userId?: string): Observable<AnnualPlan>;
+  /**
    * Soumet une seule activité au chef secteur : ses dates sont verrouillées jusqu'à sa décision.
    * Refusée si l'activité n'a aucune date ou si ses dates ne sont pas cohérentes avec sa fréquence.
    */
@@ -117,6 +122,12 @@ export class HttpPlanningApi extends PlanningApi {
   submit(year: number, userId?: string): Observable<AnnualPlan> {
     return this.http
       .post<AnnualPlanDto>(`${this.base(userId)}/soumission`, {}, { params: { annee: year } })
+      .pipe(map(toPlan));
+  }
+
+  reopen(year: number, userId?: string): Observable<AnnualPlan> {
+    return this.http
+      .post<AnnualPlanDto>(`${this.base(userId)}/reouverture`, {}, { params: { annee: year } })
       .pipe(map(toPlan));
   }
 
@@ -365,6 +376,29 @@ export class DemoPlanningApi extends PlanningApi {
     const submitted: AnnualPlan = { ...current, status, submissions: kept };
     delete (submitted as { rejection?: unknown }).rejection;
     return of(this.store(submitted)).pipe(delay(LATENCY_MS));
+  }
+
+  reopen(year: number, userId?: string): Observable<AnnualPlan> {
+    const me = this.owner(userId);
+    if (!me) {
+      return throwError(() => new ApiError(403, "Vous n'avez pas accès à cette ressource."));
+    }
+    const current = this.plan(me.id, year);
+    if (current.status !== 'VALIDE') {
+      return throwError(
+        () =>
+          new ApiError(
+            409,
+            current.status === 'SOUMIS'
+              ? 'Le planning est soumis : il attend la décision du chef secteur.'
+              : 'Le planning est déjà modifiable.',
+          ),
+      );
+    }
+    // Brouillon : les lignes restent, les soumissions par activité sont levées.
+    const reopened: AnnualPlan = { ...current, status: 'BROUILLON', submissions: [] };
+    delete (reopened as { rejection?: unknown }).rejection;
+    return of(this.store(reopened)).pipe(delay(LATENCY_MS));
   }
 
   submitActivity(year: number, activityId: string): Observable<AnnualPlan> {

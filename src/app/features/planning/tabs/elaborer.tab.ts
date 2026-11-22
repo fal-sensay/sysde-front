@@ -67,9 +67,18 @@ const DRAWER = {
     } @else {
       <ui-card [heading]="'Planning ' + store.year()" [subheading]="subheading()">
         <div cardActions class="bar">
-          @if (!ownPlanOfSectorHead()) {
-            @let view = statusView();
-            <ui-status-pill [tone]="view.tone">{{ view.label }}</ui-status-pill>
+          @let view = statusView();
+          <ui-status-pill [tone]="view.tone">{{ view.label }}</ui-status-pill>
+          @if (store.canReopen()) {
+            <button
+              ui-button
+              variant="secondary"
+              type="button"
+              [disabled]="store.saving()"
+              (click)="reopening.set(true)"
+            >
+              Modifier le planning
+            </button>
           }
           @if (store.editable()) {
             @if (store.dirty()) {
@@ -92,28 +101,55 @@ const DRAWER = {
                 Enregistrer
               </button>
             }
-            @if (!ownPlanOfSectorHead()) {
+            <button
+              ui-button
+              variant="primary"
+              type="button"
+              [disabled]="store.summary().count === 0 || store.saving()"
+              (click)="confirming.set(true)"
+            >
+              {{ submitLabel() }}
+            </button>
+          }
+        </div>
+
+        @if (reopening()) {
+          <div class="notice" data-tone="amber" role="alert">
+            <p>
+              <strong>Modifier le planning ?</strong> Il repasse en brouillon
+              @if (isSectorHead()) {
+                et sera validé d'office dès que vous l'aurez soumis de nouveau.
+              } @else {
+                : {{ store.proxy() ? 'son' : 'votre' }} chef secteur devra le valider de nouveau.
+              }
+              Les dates déjà réalisées sur le terrain ne peuvent pas être supprimées ni déplacées.
+            </p>
+            <div class="bar">
+              <button ui-button variant="secondary" type="button" (click)="reopening.set(false)">
+                Retour
+              </button>
               <button
                 ui-button
                 variant="primary"
                 type="button"
-                [disabled]="store.summary().count === 0 || store.saving()"
-                (click)="confirming.set(true)"
+                [loading]="store.saving()"
+                (click)="reopen()"
               >
-                {{ submitLabel() }}
+                Rouvrir le planning
               </button>
-            }
-          }
-        </div>
+            </div>
+          </div>
+        }
 
         @if (confirming()) {
           <div class="notice" data-tone="amber" role="alert">
             <p>
-              <strong>{{ submitLabel() }} ?</strong> Le planning ne sera plus modifiable
+              <strong>{{ submitLabel() }} ?</strong>
               @if (isSectorHead()) {
-                une fois validé.
+                Le planning sera validé d'office. Vous pourrez le rouvrir pour le modifier.
               } @else {
-                tant que votre chef secteur ne l'a pas rejeté.
+                Le planning ne sera plus modifiable tant que {{ store.proxy() ? 'son' : 'votre' }}
+                chef secteur ne l'a pas décidé ; une fois validé, vous pourrez le rouvrir.
               }
             </p>
             <div class="bar">
@@ -166,6 +202,7 @@ const DRAWER = {
                 } @else {
                   Planning validé par {{ store.proxy() ? 'le' : 'votre' }} chef secteur.
                 }
+                Vous pouvez le modifier à tout moment avec « Modifier le planning ».
               </p>
             </div>
           } @else {
@@ -361,14 +398,10 @@ export class ElaborerTab {
   private readonly currentUser = inject(CurrentUser);
   /** Le titulaire du planning affiché est chef secteur (soi-même ou, pour la secrétaire, lui). */
   protected readonly isSectorHead = this.store.ownerIsSectorHead;
-  /** Le chef secteur devant son propre planning : validé d'office, rien à soumettre. */
-  protected readonly ownPlanOfSectorHead = computed(
-    () => !this.store.proxy() && this.currentUser.isSectorHead(),
-  );
-
   protected readonly formatDate = formatDate;
   protected readonly display = signal<'activities' | 'calendar'>('activities');
   protected readonly confirming = signal(false);
+  protected readonly reopening = signal(false);
   protected readonly downloading = signal(false);
 
   protected readonly statusView = computed(() => {
@@ -421,6 +454,10 @@ export class ElaborerTab {
   protected submit(): void {
     this.confirming.set(false);
     this.store.submit();
+  }
+
+  protected reopen(): void {
+    this.store.reopen(() => this.reopening.set(false));
   }
 
   protected async downloadTemplate(): Promise<void> {

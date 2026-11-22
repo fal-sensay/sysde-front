@@ -54,6 +54,18 @@ describe('HttpPlanningApi', () => {
     ).toBe('POST');
   });
 
+  it('rouvre un planning validé par un appel POST sur le planning du titulaire ou du collaborateur', () => {
+    const { api, http } = setup();
+    api.reopen(2026).subscribe();
+    api.reopen(2026, 'u7').subscribe();
+    expect(http.expectOne('/plannings/mon-planning/reouverture?annee=2026').request.method).toBe(
+      'POST',
+    );
+    expect(
+      http.expectOne('/plannings/collaborateurs/u7/reouverture?annee=2026').request.method,
+    ).toBe('POST');
+  });
+
   it('enregistre les lignes avec lot, section et référence de plantation résolus', () => {
     const { api, http } = setup();
     let saved: unknown;

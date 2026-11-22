@@ -186,6 +186,42 @@ describe("soumission d'une seule activité", () => {
     expect(mine.canSubmitActivities()).toBe(false);
   });
 
+  it('un planning validé se rouvre toujours pour être modifié, puis se resoumet', async () => {
+    const { mine, review } = await setup('collaborateur@sysde.ci', 'CF');
+    mine.load();
+    await wait();
+    mine.upsertLine(null, input(4));
+    mine.submit();
+    await wait();
+    await wait();
+    // soumis : il attend le chef secteur, pas de réouverture
+    expect(mine.plan()?.status).toBe('SOUMIS');
+    expect(mine.canReopen()).toBe(false);
+
+    review.decide(mine.plan()!, { approve: true }, () => undefined);
+    await wait();
+    mine.load();
+    await wait();
+    expect(mine.plan()?.status).toBe('VALIDE');
+    expect(mine.editable()).toBe(false);
+    expect(mine.canReopen()).toBe(true);
+
+    const lines = mine.plan()!.lines.length;
+    mine.reopen();
+    await wait();
+    // brouillon : les lignes sont conservées et de nouveau modifiables
+    expect(mine.plan()?.status).toBe('BROUILLON');
+    expect(mine.plan()?.lines).toHaveLength(lines);
+    expect(mine.editable()).toBe(true);
+    expect(mine.canReopen()).toBe(false);
+    expect(mine.upsertLine(null, input(18))).toBeNull();
+    mine.submit();
+    await wait();
+    await wait();
+    expect(mine.plan()?.status).toBe('SOUMIS');
+    expect(mine.plan()?.lines).toHaveLength(lines + 1);
+  });
+
   it('est validée ou rejetée par le chef secteur, un rejet rend les dates modifiables', async () => {
     const { mine, review } = await setup('collaborateur@sysde.ci', 'CF');
     mine.load();
