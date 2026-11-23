@@ -13,10 +13,6 @@
   </div>
   <dl class="facts">
     <div>
-      <dt>Adresse e-mail</dt>
-      <dd>{{ currentUser.user().email }}</dd>
-    </div>
-    <div>
       <dt>Opérateur</dt>
       <dd>
         {{ currentUser.user().operator.name }}
@@ -35,6 +31,12 @@
       <div>
         <dt>Secteur</dt>
         <dd>{{ sector }}</dd>
+      </div>
+    }
+    @if (currentUser.user().section; as section) {
+      <div>
+        <dt>Section</dt>
+        <dd>{{ section.name }}</dd>
       </div>
     }
   </dl>

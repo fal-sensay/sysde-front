@@ -16,6 +16,8 @@ export interface SessionUser {
   readonly operator: { readonly acronym: string; readonly name: string };
   /** Secteur de rattachement, s'il en a un (absent pour les administrateurs). */
   readonly sector?: { readonly code: string; readonly name: string };
+  /** Section de rattachement (poste MO), si l'utilisateur en a une. */
+  readonly section?: { readonly name: string };
 }
 
 const ANONYMOUS: SessionUser = {

@@ -21,6 +21,7 @@ export interface LoginResponseDto {
     readonly administrator: boolean;
     readonly operator: { readonly id: string; readonly acronym: string; readonly name: string };
     readonly sector?: { readonly code: string; readonly name: string } | null;
+    readonly section?: { readonly name: string } | null;
     readonly permissions?: readonly string[];
   };
 }
@@ -41,6 +42,7 @@ export function toSession(dto: LoginResponseDto): Session {
       ...(user.administrator ? {} : { poste: user.profile }),
       operator: { acronym: user.operator.acronym, name: user.operator.name },
       ...(user.sector ? { sector: { code: user.sector.code, name: user.sector.name } } : {}),
+      ...(user.section?.name ? { section: { name: user.section.name } } : {}),
     },
   };
 }

@@ -98,6 +98,11 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+
+  // Le dernier bloc (Session) prend la hauteur restante : son bas s'aligne sur celui du bloc Mot de passe.
+  > ui-card:last-child {
+    flex: 1;
+  }
 }
 
 form {
