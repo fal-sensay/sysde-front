@@ -85,7 +85,11 @@ export interface LineDialogData {
               class="span-2"
               label="Lot"
               [control]="form.controls.lot"
-              [hint]="lotOptions().length > 0 ? 'Lots de votre secteur.' : 'Aucun lot dans votre secteur.'"
+              [hint]="
+                lotOptions().length > 0
+                  ? 'Lots attribués à votre opérateur.'
+                  : 'Aucun lot attribué à votre opérateur.'
+              "
             >
               <select class="ui-input" formControlName="lot">
                 <option value="">Choisir…</option>
@@ -118,7 +122,11 @@ export interface LineDialogData {
             <ui-field
               label="Lot"
               [control]="form.controls.lot"
-              [hint]="lotOptions().length > 0 ? 'Lots de votre secteur.' : 'Aucun lot dans votre secteur.'"
+              [hint]="
+                lotOptions().length > 0
+                  ? 'Lots attribués à votre opérateur.'
+                  : 'Aucun lot attribué à votre opérateur.'
+              "
             >
               <select class="ui-input" formControlName="lot">
                 <option value="">Choisir…</option>
@@ -233,14 +241,20 @@ export class PlanLineDialog {
   /** Activité soumise ou validée : ses invités ne bougent plus. */
   protected readonly itemLocked = this.item !== null && this.store.isLocked(this.item.activityId);
 
-  /** Lots du secteur de l'utilisateur, par numéro. */
+  /**
+   * Lots du secteur de l'utilisateur confiés à son opérateur (attributions), par numéro : un secteur partagé entre
+   * deux opérateurs ne propose à chacun que ses propres lots.
+   */
   protected readonly lotOptions = computed(() => {
-    const code = this.currentUser.user().sector?.code;
-    const sector = this.settings.sectors().find((s) => s.code === code);
-    return this.settings.lots
-      .items()
-      .filter((lot) => lot.sectorId === sector?.id)
-      .sort((a, b) => a.number - b.number);
+    const user = this.currentUser.user();
+    const sector = this.settings.sectors().find((s) => s.code === user.sector?.code);
+    if (!sector) {
+      return [];
+    }
+    const operator = this.settings.operatorByAcronym(user.operator.acronym);
+    return [...this.settings.lotsOfOperator(sector.id, operator?.id)].sort(
+      (a, b) => a.number - b.number,
+    );
   });
 
   /** Lots du secteur, proposés comme suggestions pour le lieu en texte libre. */
