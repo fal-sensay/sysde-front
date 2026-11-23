@@ -225,10 +225,6 @@ const DRAWER = {
           }
         }
 
-        @if (store.overview().length > 0 && display() !== 'activities') {
-          <sysde-plan-objectives [objectives]="store.overview()" />
-        }
-
         <div class="toolbar">
           <div class="seg" role="group" aria-label="Affichage du planning">
             <button
@@ -278,6 +274,10 @@ const DRAWER = {
             </button>
           </div>
         </div>
+
+        @if (store.overview().length > 0 && display() !== 'activities') {
+          <sysde-plan-objectives [objectives]="store.overview()" />
+        }
 
         @if (display() === 'activities') {
           <sysde-activity-plan />
@@ -350,6 +350,9 @@ const DRAWER = {
     }
     sysde-plan-objectives {
       margin-top: 16px;
+    }
+    sysde-plan-objectives {
+      margin-bottom: 12px;
     }
     .toolbar {
       display: flex;
