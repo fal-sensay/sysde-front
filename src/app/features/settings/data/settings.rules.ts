@@ -281,6 +281,23 @@ export function monitorsOf(
     );
 }
 
+/**
+ * Moniteur affecté à une section : même lot et nom de section présent dans son affectation (texte libre,
+ * ex. « A » ou « A, B »). Un seul moniteur par section ; `undefined` si personne n'y est affecté.
+ */
+export function monitorOfSection(
+  monitors: readonly User[],
+  lotNumber: number,
+  sectionName: string,
+): User | undefined {
+  const wanted = normalizeLabel(sectionName);
+  return monitors.find(
+    (m) =>
+      m.lot === lotNumber &&
+      (m.section ?? '').split(',').some((part) => normalizeLabel(part) === wanted),
+  );
+}
+
 function normalizeLabel(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }

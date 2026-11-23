@@ -21,7 +21,7 @@ import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.compo
 import { FieldComponent } from '@shared/ui/field/field.component';
 
 import type { Group, GroupInput } from '../data/settings.models';
-import { findGroupNameConflict, monitorsOf } from '../data/settings.rules';
+import { findGroupNameConflict, monitorOfSection, monitorsOf } from '../data/settings.rules';
 import { EntityDialog } from '../shell/entity-dialog';
 import { ownLots } from './sections.section';
 
@@ -46,7 +46,6 @@ const MAX_NAME_LENGTH = 50;
           </select>
         </ui-field>
         <ui-field
-          class="span-2"
           label="Section"
           [control]="form.controls.sectionId"
           [hint]="
@@ -62,17 +61,7 @@ const MAX_NAME_LENGTH = 50;
             }
           </select>
         </ui-field>
-        <ui-field class="span-2" label="Nom du groupe" [control]="form.controls.name">
-          <input class="ui-input" formControlName="name" autocomplete="off" [maxlength]="maxName" />
-        </ui-field>
-        <ui-field label="Village (facultatif)" [control]="form.controls.village">
-          <input class="ui-input" formControlName="village" autocomplete="off" />
-        </ui-field>
-        <ui-field label="Délégué du groupe (facultatif)" [control]="form.controls.delegate">
-          <input class="ui-input" formControlName="delegate" autocomplete="off" />
-        </ui-field>
         <ui-field
-          class="span-2"
           label="Moniteur"
           [control]="form.controls.monitorId"
           [hint]="monitors().length === 0 ? 'Aucun moniteur actif dans votre secteur.' : undefined"
@@ -83,6 +72,15 @@ const MAX_NAME_LENGTH = 50;
               <option [value]="m.id">{{ m.lastName }} {{ m.firstName }}</option>
             }
           </select>
+        </ui-field>
+        <ui-field class="span-2" label="Nom du groupe" [control]="form.controls.name">
+          <input class="ui-input" formControlName="name" autocomplete="off" [maxlength]="maxName" />
+        </ui-field>
+        <ui-field label="Village (facultatif)" [control]="form.controls.village">
+          <input class="ui-input" formControlName="village" autocomplete="off" />
+        </ui-field>
+        <ui-field label="Délégué du groupe (facultatif)" [control]="form.controls.delegate">
+          <input class="ui-input" formControlName="delegate" autocomplete="off" />
         </ui-field>
         @if (formError(); as message) {
           <p class="ui-form__error span-2" role="alert">{{ message }}</p>
@@ -154,6 +152,18 @@ export class GroupDialog extends EntityDialog<Group, GroupInput> {
         this.lotId.set(value);
         this.form.controls.sectionId.setValue('');
       });
+    // Le moniteur affecté à la section choisie est proposé d'office (il reste modifiable).
+    this.form.controls.sectionId.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((sectionId) => this.fillMonitor(sectionId));
+  }
+
+  private fillMonitor(sectionId: string): void {
+    const section = this.sections().find((s) => s.id === sectionId);
+    const lot = this.lots().find((l) => l.id === this.lotId());
+    const monitor =
+      section && lot ? monitorOfSection(this.monitors(), lot.number, section.name) : undefined;
+    this.form.controls.monitorId.setValue(monitor?.id ?? '');
   }
 
   private unique(group: AbstractControl): ValidationErrors | null {
