@@ -153,9 +153,18 @@
 
 .panel {
   position: relative;
-  display: grid;
-  place-items: center;
-  padding: 72px 24px 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  // Marges haut et bas identiques (la place du sélecteur de thème est gardée des deux côtés) :
+  // le logo et la carte sont centrés dans le panneau, à l'horizontale comme à la verticale.
+  padding: 72px 24px;
+  // Légère teinte verte sur le fond (suit le thème clair ou sombre via les jetons).
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--green-500) 16%, var(--canvas)),
+    color-mix(in srgb, var(--green-500) 6%, var(--canvas))
+  );
 }
 
 .panel__tools {
@@ -203,6 +212,7 @@
   justify-items: center;
   gap: 24px;
   width: min(440px, 100%);
+  margin-inline: auto;
 }
 
 .notice {
