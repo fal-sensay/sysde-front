@@ -1,15 +1,20 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { forkJoin } from 'rxjs';
+import { forkJoin, type Observable } from 'rxjs';
 
 import { CurrentUser } from '@core/auth/current-user';
 import { toApiError } from '@core/http/api-error';
 import { ToastService } from '@core/notifications/toast.service';
 
 import { SettingsApi } from '../../settings/data/settings.api';
-import { PlantationsApi, type SectionAssignment } from '../data/plantations.api';
-import type { Plantation } from '../data/plantations.models';
+import { PlantationsApi } from '../data/plantations.api';
+import type {
+  ImportReport,
+  Plantation,
+  PlantationDetail,
+  PlantationInput,
+} from '../data/plantations.models';
 import {
   sectionsFor,
   type LotRef,
@@ -40,6 +45,13 @@ export class PlantationsStore {
   readonly saving = this._saving.asReadonly();
   /** Seul le chef secteur affecte les plantations aux sections. */
   readonly canAssign = computed(() => this.currentUser.isSectorHead());
+  /**
+   * Créer, modifier, supprimer et importer des plantations : administrateurs et chefs secteur (dans leurs lots) ;
+   * le serveur applique le droit réel et le périmètre.
+   */
+  readonly canManage = computed(
+    () => this.currentUser.isAdministrator() || this.currentUser.isSectorHead(),
+  );
   readonly sections = this._sections.asReadonly();
   readonly lots = this._lots.asReadonly();
   readonly sectorRefs = this._sectors.asReadonly();
@@ -107,32 +119,75 @@ export class PlantationsStore {
       });
   }
 
-  /** Affecte (ou retire) une plantation d'une section ; `done` est appelé en cas de succès. */
-  assign(plantation: Plantation, sectionId: string | null, done: () => void): void {
-    this.save(
-      [{ plantationId: plantation.id, sectionId }],
-      sectionId ? 'Plantation affectée.' : 'Affectation retirée.',
-      done,
+  /** Détail d'une plantation : contact et pièce (masquée) du planteur pour qui gère son lot. */
+  detail(id: string): Observable<PlantationDetail> {
+    return this.api.detail(id);
+  }
+
+  /** Crée une plantation ; `done` est appelé en cas de succès, `fail` avec le message du serveur sinon. */
+  create(input: PlantationInput, done: () => void, fail: (message: string) => void): void {
+    this.write(this.api.create(input), 'Plantation créée.', done, fail, (saved) =>
+      this._rows.update((rows) => [saved.plantation, ...rows]),
     );
   }
 
-  /** Affecte plusieurs plantations (import Excel). */
-  assignMany(items: readonly SectionAssignment[], done: () => void): void {
-    const n = items.length;
-    this.save(items, `${n} plantation${n > 1 ? 's' : ''} affectée${n > 1 ? 's' : ''}.`, done);
+  update(
+    id: string,
+    input: PlantationInput,
+    done: () => void,
+    fail: (message: string) => void,
+  ): void {
+    this.write(this.api.update(id, input), 'Plantation modifiée.', done, fail, (saved) =>
+      this._rows.update((rows) => rows.map((p) => (p.id === id ? saved.plantation : p))),
+    );
   }
 
-  private save(items: readonly SectionAssignment[], message: string, done: () => void): void {
+  /** Suppression logique ; le serveur la refuse tant qu'un planning ou une réalisation cite la plantation. */
+  remove(plantation: Plantation, done: () => void, fail: (message: string) => void): void {
     this._saving.set(true);
     this.api
-      .assignMany(items)
+      .remove(plantation.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this._rows.update((rows) => rows.filter((p) => p.id !== plantation.id));
+          this._saving.set(false);
+          this.toast.show('Plantation supprimée.', 'success');
+          done();
+        },
+        error: (error: unknown) => {
+          this._saving.set(false);
+          fail(toApiError(error).message);
+        },
+      });
+  }
+
+  /** Import : simulation d'abord (rien n'est enregistré), puis vrai import ; la liste est rechargée après un vrai import. */
+  importFile(file: File, simulation: boolean): Observable<ImportReport> {
+    return this.api.importFile(file, simulation);
+  }
+
+  /** À appeler après un vrai import. */
+  imported(report: ImportReport): void {
+    const n = report.created + report.updated;
+    this.toast.show(
+      `${n} plantation${n > 1 ? 's' : ''} importée${n > 1 ? 's' : ''}.`,
+      report.rejected > 0 ? 'warning' : 'success',
+    );
+    this.load();
+  }
+
+  /** Affecte (ou retire) une plantation d'une section ; `done` est appelé en cas de succès. */
+  assign(plantation: Plantation, sectionId: string | null, done: () => void): void {
+    this._saving.set(true);
+    this.api
+      .assign(plantation.id, sectionId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (changed) => {
-          const byId = new Map(changed.map((p) => [p.id, p]));
-          this._rows.update((rows) => rows.map((p) => byId.get(p.id) ?? p));
+          this._rows.update((rows) => rows.map((p) => (p.id === changed.id ? changed : p)));
           this._saving.set(false);
-          this.toast.show(message, 'success');
+          this.toast.show(sectionId ? 'Plantation affectée.' : 'Affectation retirée.', 'success');
           done();
         },
         error: (error: unknown) => {
@@ -140,5 +195,27 @@ export class PlantationsStore {
           this.toast.show(toApiError(error).message, 'error');
         },
       });
+  }
+
+  private write(
+    request: Observable<PlantationDetail>,
+    message: string,
+    done: () => void,
+    fail: (message: string) => void,
+    apply: (saved: PlantationDetail) => void,
+  ): void {
+    this._saving.set(true);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (saved) => {
+        apply(saved);
+        this._saving.set(false);
+        this.toast.show(message, 'success');
+        done();
+      },
+      error: (error: unknown) => {
+        this._saving.set(false);
+        fail(toApiError(error).message);
+      },
+    });
   }
 }

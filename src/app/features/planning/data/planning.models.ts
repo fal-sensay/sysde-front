@@ -19,6 +19,8 @@ export interface PlanLine {
   readonly sectionId?: string;
   /** Nom de la plantation visitée ; renseigné pour les activités de catégorie Visite. */
   readonly plantation?: string;
+  /** Identifiant de la plantation visitée (back réel : la visite cite une plantation de SysDE) ; absent en démonstration. */
+  readonly plantationId?: string;
   /**
    * Participants invités, choisis à la planification (toute activité). Le mobile les propose d'emblée dans la
    * liste de présence ; l'agent peut en ajouter d'autres sur place. Absent = personne d'invité.

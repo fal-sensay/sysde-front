@@ -64,6 +64,7 @@ export const ICON_PATHS = {
   chevronsLeft: ['m11 6-6 6 6 6M18 6l-6 6 6 6'],
   chevronsRight: ['m13 6 6 6-6 6M6 6l6 6-6 6'],
   clock: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'],
+  trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICON_PATHS;

@@ -19,6 +19,7 @@ describe('toPlan', () => {
         sectionId: 's1',
         sectionName: 'B',
         plantationRef: 'PL-9',
+        plantationName: 'Plantation 9',
       },
     ],
     rejection: { reason: 'Dates', date: '2026-02-01T10:00:00Z' },
@@ -33,7 +34,8 @@ describe('toPlan', () => {
       endDate: '2026-03-02',
       place: 'Lot 3 · B',
       lotId: 'lot1',
-      plantation: 'PL-9',
+      plantationId: 'PL-9',
+      plantation: 'Plantation 9',
     });
     expect(plan.submissions?.[0]?.activityId).toBe('a1:MO');
     expect(plan.rejection?.reason).toBe('Dates');

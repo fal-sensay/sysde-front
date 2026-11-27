@@ -2,8 +2,8 @@ import { buildDemoPlantations } from './plantations.demo';
 import {
   ALL,
   applyFilter,
-  assignmentTemplateRows,
-  parseAssignmentRows,
+  checkYears,
+  geometryFromGeoJson,
   sectionsFor,
   totalsOf,
 } from './plantations.rules';
@@ -28,10 +28,9 @@ describe('plantations.rules', () => {
     expect(totalsOf([]).geolocatedRate).toBe(0);
   });
 
-  describe('affectation aux sections', () => {
-    const p1 = { ...rows[0]!, code: 'PL-1', lot: 1, sectorCode: 'S01', sectionId: undefined };
-    const p2 = { ...rows[1]!, code: 'PL-2', lot: 2, sectorCode: 'S01', sectionId: 'sc2' };
-    const plantations = [p1, p2];
+  describe('sections d’une plantation', () => {
+    const p1 = { ...rows[0]!, lot: 1, sectorCode: 'S01' };
+    const p2 = { ...rows[1]!, lot: 2, sectorCode: 'S01' };
     const sectors = [{ id: 'sec1', code: 'S01' }];
     const lots = [
       { id: 'l1', sectorId: 'sec1', number: 1 },
@@ -43,69 +42,69 @@ describe('plantations.rules', () => {
       { id: 'sc2', lotId: 'l2', name: 'Bloc 3' },
       { id: 'scx', lotId: 'lx', name: 'Ailleurs' },
     ];
-    const parse = (body: unknown[][]) =>
-      parseAssignmentRows(
-        [['Plantation', 'Section'], ...body],
-        plantations,
-        sections,
-        lots,
-        sectors,
-      );
 
     it('ne propose que les sections du lot de la plantation', () => {
       expect(sectionsFor(p1, sections, lots, sectors).map((s) => s.id)).toEqual(['sc1']);
       expect(sectionsFor(p2, sections, lots, sectors).map((s) => s.id)).toEqual(['sc2']);
     });
+  });
 
-    it('prépare les affectations valides, sans tenir compte des accents ni de la casse', () => {
-      const r = parse([[' pl-1 ', 'NORD']]);
-      expect(r.errors).toEqual([]);
-      expect(r.ready.map((i) => i.section.id)).toEqual(['sc1']);
+  describe('checkYears', () => {
+    it('accepte des années cohérentes et des champs vides', () => {
+      expect(checkYears(2012, 2019, null, 2026)).toBeNull();
+      expect(checkYears(null, null, null, 2026)).toBeNull();
+      expect(checkYears(2012, null, 2027, 2026)).toBeNull();
     });
 
-    it('signale plantation inconnue, section inconnue, section d’un autre lot et doublon', () => {
-      const r = parse([
-        ['PL-9', 'Nord'],
-        ['PL-1', 'Inventée'],
-        ['PL-2', 'Nord'],
-        ['PL-2', 'Bloc 3'],
-      ]);
-      expect(r.errors.map((e) => e.row)).toEqual([2, 3, 4, 5]);
-      expect(r.errors[0]?.message).toContain('introuvable dans votre secteur');
-      expect(r.errors[1]?.message).toContain('créez-la d’abord dans Paramètres');
-      expect(r.errors[2]?.message).toContain('pas dans le lot 2');
-      expect(r.errors[3]?.message).toContain('figure déjà');
+    it('refuse une année hors limites', () => {
+      expect(checkYears(1850, null, null, 2026)).toContain('entre 1900 et 2027');
+      expect(checkYears(2012, null, 2040, 2026)).toContain('entre 1900 et 2027');
     });
 
-    it('compte comme inchangées les lignes sans section ou déjà conformes', () => {
-      const r = parse([
-        ['PL-1', ''],
-        ['PL-2', 'Bloc 3'],
-      ]);
-      expect(r.ready).toEqual([]);
-      expect(r.unchanged).toBe(2);
+    it('refuse une saignée ou une destruction avant ce qui les précède', () => {
+      expect(checkYears(2015, 2010, null, 2026)).toContain('saignée');
+      expect(checkYears(2015, null, 2010, 2026)).toContain('destruction');
+      expect(checkYears(2010, 2019, 2015, 2026)).toContain('saignée');
     });
+  });
 
-    it('rejette un fichier sans les bonnes colonnes ou vide', () => {
+  describe('geometryFromGeoJson', () => {
+    const polygon = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-4, 5],
+          [-3.9, 5],
+          [-3.9, 5.1],
+          [-4, 5],
+        ],
+      ],
+    };
+
+    it('lit un polygone, une entité et une collection', () => {
+      expect(geometryFromGeoJson(JSON.stringify(polygon)).type).toBe('Polygon');
       expect(
-        parseAssignmentRows(
-          [
-            ['A', 'B'],
-            ['x', 'y'],
-          ],
-          plantations,
-          sections,
-          lots,
-          sectors,
-        ).fileError,
-      ).toContain('introuvables');
-      expect(parse([]).fileError).toContain('aucune ligne');
+        geometryFromGeoJson(JSON.stringify({ type: 'Feature', properties: {}, geometry: polygon }))
+          .type,
+      ).toBe('Polygon');
+      const collection = {
+        type: 'FeatureCollection',
+        features: [
+          { type: 'Feature', geometry: null },
+          {
+            type: 'Feature',
+            geometry: { ...polygon, type: 'MultiPolygon', coordinates: [polygon.coordinates] },
+          },
+        ],
+      };
+      expect(geometryFromGeoJson(JSON.stringify(collection)).type).toBe('MultiPolygon');
     });
 
-    it('génère le modèle trié par lot', () => {
-      const rowsOut = assignmentTemplateRows([p2, p1]);
-      expect(rowsOut[0]).toEqual(['Plantation', 'Planteur', 'Lot', 'Section']);
-      expect(rowsOut[1]?.[0]).toBe('PL-1');
+    it('refuse un fichier illisible ou sans polygone', () => {
+      expect(() => geometryFromGeoJson('{pas du json')).toThrow('GeoJSON lisible');
+      expect(() =>
+        geometryFromGeoJson(JSON.stringify({ type: 'Point', coordinates: [-4, 5] })),
+      ).toThrow('Aucun polygone');
     });
   });
 });

@@ -224,7 +224,8 @@ export class PlanningStore {
           line.endDate !== other.endDate ||
           line.activityId !== other.activityId ||
           line.place !== other.place ||
-          (line.plantation ?? '') !== (other.plantation ?? '') ||
+          (line.plantationId ?? line.plantation ?? '') !==
+            (other.plantationId ?? other.plantation ?? '') ||
           inviteeKey(line) !== inviteeKey(other)
         );
       })

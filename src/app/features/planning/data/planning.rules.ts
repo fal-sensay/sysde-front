@@ -400,7 +400,7 @@ export interface ImportResult {
 }
 
 /** Colonnes du fichier d'import (ni la plantation ni les invités n'y figurent). */
-type ImportKey = Exclude<keyof PlanLineInput, 'plantation' | 'invitees'>;
+type ImportKey = Exclude<keyof PlanLineInput, 'plantation' | 'plantationId' | 'invitees'>;
 
 const HEADER_ALIASES: Readonly<Record<ImportKey, readonly string[]>> = {
   date: ['date debut', 'date', 'debut', 'jour'],

@@ -34,43 +34,36 @@
     caption="Liste des plantations"
     [rowLabel]="rowLabel"
     [loading]="store.loading()"
-    [editLabel]="store.canAssign() ? 'Affecter' : 'Consulter'"
-    [editIcon]="store.canAssign() ? 'edit' : 'eye'"
+    [rowActions]="rowActions"
+    actionsHeader="Actions"
     searchPlaceholder="Rechercher un planteur, un code, un village…"
     emptyTitle="Aucune plantation"
     [emptyDescription]="
       store.failed()
-        ? 'La base des plantations est injoignable pour le moment.'
+        ? 'Les plantations n’ont pas pu être chargées pour le moment.'
         : 'Aucune plantation ne correspond à ce périmètre.'
     "
-    (rowEdit)="open($event)"
   >
-    @if (store.canAssign()) {
+    @if (store.canManage()) {
       <div tableActions class="table-actions">
         <button
           ui-button
           variant="secondary"
           type="button"
-          [loading]="downloading()"
-          (click)="downloadTemplate()"
-        >
-          <ui-icon name="download" /> Modèle Excel
-        </button>
-        <button
-          ui-button
-          variant="primary"
-          type="button"
           [disabled]="store.saving() || store.loading()"
           (click)="file.click()"
         >
-          <ui-icon name="upload" /> Importer des affectations
+          <ui-icon name="upload" /> Importer des plantations
+        </button>
+        <button ui-button variant="primary" type="button" (click)="create()">
+          <ui-icon name="plus" /> Nouvelle plantation
         </button>
         <input
           #file
           type="file"
           class="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          aria-label="Choisir un fichier Excel d'affectations"
+          accept=".csv,.geojson,.json,text/csv,application/geo+json,application/json"
+          aria-label="Choisir un fichier CSV ou GeoJSON de plantations"
           tabindex="-1"
           (change)="onFile($event)"
         />
@@ -78,3 +71,11 @@
     }
   </ui-data-table>
 </ui-card>
+
+<ng-template #rowActions let-p>
+  <ui-options-menu
+    [items]="menu()"
+    [ariaLabel]="'Options de ' + p.code"
+    (chosen)="choose(p, $event)"
+  />
+</ng-template>

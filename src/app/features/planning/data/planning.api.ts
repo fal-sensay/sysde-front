@@ -214,7 +214,7 @@ export class HttpPlanningApi extends PlanningApi {
             activityId: backActivityId(line.activityId),
             lotId: result.place.lotId,
             ...(result.place.sectionId ? { sectionId: result.place.sectionId } : {}),
-            ...(line.plantation ? { plantationRef: line.plantation } : {}),
+            ...(line.plantationId ? { plantationRef: line.plantationId } : {}),
             // Toujours envoyés : le back remplace les lignes en bloc, des invités absents seraient perdus.
             ...(line.invitees && line.invitees.length > 0
               ? { inviteeIds: line.invitees.map((i) => i.id) }
@@ -333,7 +333,7 @@ export class DemoPlanningApi extends PlanningApi {
     const signature = (items: readonly PlanLineInput[], activityId: string) =>
       items
         .filter((l) => l.activityId === activityId)
-        .map((l) => `${l.date}~${l.endDate}~${l.place}~${l.plantation ?? ''}`)
+        .map((l) => `${l.date}~${l.endDate}~${l.place}~${l.plantationId ?? l.plantation ?? ''}`)
         .sort()
         .join('|');
     const lockedChanged = (current.submissions ?? [])

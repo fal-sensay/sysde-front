@@ -1,8 +1,12 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
+import { of, switchMap } from 'rxjs';
+
 import { CurrentUser } from '@core/auth/current-user';
+import { APP_CONFIG } from '@core/config/app-config';
 import { isValidIso, todayIso } from '@shared/util/dates';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.component';
@@ -13,6 +17,7 @@ import { SettingsStore } from '../../settings/state/settings.store';
 import type { Invitee, PlanLine } from '../data/planning.models';
 import { placeLabel } from '../data/planning.mapper';
 import { placeModeOf, splitPlace } from '../data/planning.places';
+import { PlantationChoices } from '../data/planning.plantations';
 import { MAX_PLACE_LENGTH, endFor, spanDays } from '../data/planning.rules';
 import { PlanningStore } from '../state/planning.store';
 import { InviteesPickerComponent } from '../ui/invitees-picker.component';
@@ -171,19 +176,45 @@ export interface LineDialogData {
           }
         }
         @if (isVisit()) {
-          <ui-field
-            class="span-2"
-            label="Plantation"
-            [control]="form.controls.plantation"
-            hint="Nom de la plantation visitée."
-          >
-            <input
-              class="ui-input"
-              formControlName="plantation"
-              autocomplete="off"
-              [maxlength]="maxPlace"
-            />
-          </ui-field>
+          @if (demo) {
+            <ui-field
+              class="span-2"
+              label="Plantation"
+              [control]="form.controls.plantation"
+              hint="Nom de la plantation visitée."
+            >
+              <input
+                class="ui-input"
+                formControlName="plantation"
+                autocomplete="off"
+                [maxlength]="maxPlace"
+              />
+            </ui-field>
+          } @else {
+            <ui-field
+              class="span-2"
+              label="Plantation"
+              [control]="form.controls.plantation"
+              [hint]="
+                !plantationLot()
+                  ? 'Choisissez d’abord le lot ou la section.'
+                  : plantationOptions().length > 0
+                    ? 'Plantations du lot ' +
+                      plantationLot() +
+                      ' (les plantations détruites ne sont pas proposées).'
+                    : 'Aucune plantation dans le lot ' +
+                      plantationLot() +
+                      ' : ajoutez-la dans le menu Plantations.'
+              "
+            >
+              <select class="ui-input" formControlName="plantation">
+                <option value="">Choisir…</option>
+                @for (o of plantationOptions(); track o.id) {
+                  <option [value]="o.id">{{ o.label }}</option>
+                }
+              </select>
+            </ui-field>
+          }
         }
         <sysde-invitees-picker class="span-2" [(invitees)]="invitees" [locked]="itemLocked" />
         @if (error()) {
@@ -216,6 +247,9 @@ export class PlanLineDialog {
   private readonly data = inject<LineDialogData>(DIALOG_DATA);
   private readonly item = this.data.item;
   private readonly fb = inject(NonNullableFormBuilder);
+  /** Démonstration : la plantation se saisit en texte libre ; back réel : elle se choisit dans la liste des plantations du lot. */
+  protected readonly demo = inject(APP_CONFIG).useDemoData;
+  private readonly choices = inject(PlantationChoices);
 
   protected readonly editing = this.item !== null;
   /** Activité figée : on ajoute une date depuis le détail d'une activité. */
@@ -286,7 +320,12 @@ export class PlanLineDialog {
       { value: this.item?.activityId ?? this.data.activityId ?? '', disabled: this.locked },
       Validators.required,
     ],
-    plantation: [this.item?.plantation ?? '', Validators.maxLength(MAX_PLACE_LENGTH)],
+    // Back réel : l'identifiant de la plantation choisie dans la liste ; démonstration : son nom, en texte libre.
+    plantation: [
+      (this.demo ? this.item?.plantation : (this.item?.plantationId ?? this.item?.plantation)) ??
+        '',
+      Validators.maxLength(MAX_PLACE_LENGTH),
+    ],
     place: [this.item?.place ?? '', [Validators.required, Validators.maxLength(MAX_PLACE_LENGTH)]],
     // Lot et section choisis dans une liste (visites) ; relus depuis le lieu de la ligne modifiée.
     lot: [this.initialLot()],
@@ -302,6 +341,39 @@ export class PlanLineDialog {
   /** Champs de lieu : listes pour une visite (chef secteur, contrôleur ordinaire, moniteur), texte libre sinon. */
   protected readonly mode = computed(() => placeModeOf(this.store.ownerPoste(), this.isVisit()));
   private readonly lotId = signal(this.form.controls.lot.value);
+  private readonly sectionId = signal(this.form.controls.section.value);
+
+  /** Numéro du lot où se fait la visite : celui du lot choisi, ou le lot de la section choisie. */
+  protected readonly plantationLot = computed(() => {
+    const lots = this.lotOptions();
+    const lot =
+      this.mode() === 'section'
+        ? this.settings.sections.items().find((s) => s.id === this.sectionId())?.lotId
+        : this.lotId();
+    return lots.find((l) => l.id === lot)?.number ?? null;
+  });
+
+  /** Plantations du lot (back réel) ; la plantation déjà citée reste proposée même si le lot a changé de liste. */
+  private readonly loaded = toSignal(
+    toObservable(this.plantationLot).pipe(
+      switchMap((n) => (n === null || this.demo ? of([]) : this.choices.forLot(n))),
+    ),
+    { initialValue: [] },
+  );
+  protected readonly plantationOptions = computed(() => {
+    const options = this.loaded();
+    const current = this.item;
+    return current?.plantationId && !options.some((o) => o.id === current.plantationId)
+      ? [
+          ...options,
+          {
+            id: current.plantationId,
+            name: current.plantation ?? '',
+            label: current.plantation ?? '',
+          },
+        ]
+      : options;
+  });
 
   /** Durée de la période choisie, affichée sous l'activité. */
   protected readonly span = signal('');
@@ -322,6 +394,7 @@ export class PlanLineDialog {
         this.form.controls.endDate.setValue(endFor(date, this.store.durationOf(activityId)));
       }
     };
+    this.form.controls.section.valueChanges.subscribe((id) => this.sectionId.set(id));
     this.form.controls.lot.valueChanges.subscribe((id) => {
       this.lotId.set(id);
       // Moniteur : la section doit être celle du lot choisi.
@@ -451,7 +524,7 @@ export class PlanLineDialog {
       endDate: v.endDate,
       activityId: v.activityId,
       place: this.placeText(v),
-      plantation: this.isVisit() ? v.plantation : undefined,
+      ...(this.isVisit() ? this.plantationInput(v.plantation) : {}),
       ...(this.invitees().length > 0 ? { invitees: this.invitees() } : {}),
     });
     if (message) {
@@ -459,6 +532,15 @@ export class PlanLineDialog {
       return;
     }
     this.ref.close();
+  }
+
+  /** La plantation de la visite : son nom en démonstration, son identifiant (et son nom) avec le back réel. */
+  private plantationInput(value: string): { plantation: string; plantationId?: string } {
+    if (this.demo) {
+      return { plantation: value };
+    }
+    const option = this.plantationOptions().find((o) => o.id === value);
+    return { plantation: option?.name ?? '', plantationId: value };
   }
 
   /** Lieu de la ligne en texte du front (« Lot 3 », « Lot 3 · B ») : celui des listes, ou le texte libre. */

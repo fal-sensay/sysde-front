@@ -26,7 +26,9 @@ export interface PlanLineDto {
   readonly lotNumber?: number;
   readonly sectionId?: string;
   readonly sectionName?: string;
+  /** Identifiant (uuid) de la plantation visitée et son nom. */
   readonly plantationRef?: string;
+  readonly plantationName?: string;
   readonly invitees?: readonly InviteeDto[];
 }
 
@@ -116,7 +118,9 @@ export function toPlan(dto: AnnualPlanDto): AnnualPlan {
     place: placeLabel(l.lotNumber, l.sectionName),
     ...(l.lotId ? { lotId: l.lotId } : {}),
     ...(l.sectionId ? { sectionId: l.sectionId } : {}),
-    ...(l.plantationRef ? { plantation: l.plantationRef } : {}),
+    ...(l.plantationRef
+      ? { plantationId: l.plantationRef, plantation: l.plantationName ?? l.plantationRef }
+      : {}),
     ...(l.invitees && l.invitees.length > 0 ? { invitees: l.invitees.map(toInvitee) } : {}),
   }));
   const rejection = toRejection(dto.rejection);

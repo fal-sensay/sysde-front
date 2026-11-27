@@ -76,7 +76,8 @@ describe('HttpPlanningApi', () => {
           endDate: '2026-03-02',
           activityId: 'a1:MO',
           place: 'Lot 3 · B',
-          plantation: 'PL-9',
+          plantation: 'Plantation 9',
+          plantationId: 'PL-9',
         },
       ])
       .subscribe((plan) => (saved = plan));

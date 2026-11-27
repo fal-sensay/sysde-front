@@ -4,6 +4,7 @@ import type { Routes } from '@angular/router';
 import { APP_CONFIG } from '@core/config/app-config';
 
 import { DemoPlantationsApi, HttpPlantationsApi, PlantationsApi } from './data/plantations.api';
+import { SettingsStore } from '../settings/state/settings.store';
 import { PlantationsStore } from './state/plantations.store';
 
 export const PLANTATIONS_ROUTES: Routes = [
@@ -12,6 +13,7 @@ export const PLANTATIONS_ROUTES: Routes = [
     title: 'Plantations',
     providers: [
       PlantationsStore,
+      SettingsStore,
       DemoPlantationsApi,
       HttpPlantationsApi,
       {

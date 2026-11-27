@@ -15,27 +15,25 @@ import { IconComponent } from '@shared/ui/icon/icon.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { DataTableComponent, type TableColumn } from '@shared/ui/data-table/data-table.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
+import {
+  OptionsMenuComponent,
+  type OptionItem,
+} from '@shared/ui/options-menu/options-menu.component';
 import { PeriodSelectComponent } from '@shared/ui/period-select/period-select.component';
 import { formatInteger, formatPercentRounded } from '@shared/util/format';
 
-import { readPlanFile } from '../planning/data/planning.excel';
-import { downloadAssignmentTemplate } from './data/plantations.excel';
-import { AssignmentImportDialog, type AssignmentImportData } from './assignment-import.dialog';
 import { STAGE_LABEL, type Plantation } from './data/plantations.models';
-import {
-  ALL,
-  applyFilter,
-  parseAssignmentRows,
-  totalsOf,
-  type AssignmentItem,
-} from './data/plantations.rules';
+import { ALL, applyFilter, totalsOf } from './data/plantations.rules';
+import { PlantationDeleteDialog } from './plantation-delete.dialog';
 import { PlantationDialog } from './plantation.dialog';
+import { PlantationFormDialog, type PlantationFormData } from './plantation-form.dialog';
+import { PlantationImportDialog } from './plantation-import.dialog';
 import { PlantationsStore } from './state/plantations.store';
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_IMPORT_BYTES = 25 * 1024 * 1024;
 const UNASSIGNED = 'Non affectée';
 
-/** Plantations encadrées (lecture seule), dans le périmètre de l'utilisateur. */
+/** Plantations encadrées, dans le périmètre de l'utilisateur : consultation, et gestion pour les administrateurs et chefs secteur. */
 @Component({
   selector: 'sysde-plantations-page',
   imports: [
@@ -43,6 +41,7 @@ const UNASSIGNED = 'Non affectée';
     CardComponent,
     DataTableComponent,
     IconComponent,
+    OptionsMenuComponent,
     PageHeaderComponent,
     PeriodSelectComponent,
   ],
@@ -56,7 +55,6 @@ export class PlantationsPage {
   private readonly dialog = inject(Dialog);
   private readonly injector = inject(Injector);
   private readonly toast = inject(ToastService);
-  protected readonly downloading = signal(false);
 
   protected readonly operator = signal(ALL);
   protected readonly sector = signal(ALL);
@@ -119,7 +117,7 @@ export class PlantationsPage {
       id: 'planter',
       header: 'Planteur',
       text: (p) => p.planter.name,
-      sub: (p) => p.planter.phone,
+      sub: (p) => p.planter.nationalNumber,
       filter: 'text',
     },
     {
@@ -152,7 +150,7 @@ export class PlantationsPage {
       text: (p) => STAGE_LABEL[p.stage],
       pill: (p) => ({
         label: STAGE_LABEL[p.stage],
-        tone: p.stage === 'SAIGNEE' ? 'green' : 'amber',
+        tone: p.stage === 'SAIGNEE' ? 'green' : p.stage === 'DETRUITE' ? 'neutral' : 'amber',
       }),
       filter: Object.values(STAGE_LABEL),
     },
@@ -180,63 +178,81 @@ export class PlantationsPage {
     this.sector.set(ALL);
   }
 
-  protected async downloadTemplate(): Promise<void> {
-    this.downloading.set(true);
-    try {
-      await downloadAssignmentTemplate(this.rows(), this.store.sectionNames());
-    } catch {
-      this.toast.show("Le modèle n'a pas pu être généré. Réessayez.", 'error');
-    } finally {
-      this.downloading.set(false);
+  /** Entrées du menu Options d'une ligne : consulter pour tous, modifier et supprimer pour qui gère les plantations. */
+  protected menu(): readonly OptionItem[] {
+    return [
+      { id: 'view', label: 'Consulter', icon: 'eye' },
+      ...(this.store.canManage()
+        ? ([
+            { id: 'edit', label: 'Modifier', icon: 'edit' },
+            { id: 'delete', label: 'Supprimer', icon: 'trash' },
+          ] as const)
+        : []),
+    ];
+  }
+
+  protected choose(plantation: Plantation, id: string): void {
+    if (id === 'view') {
+      this.open(plantation);
+    } else if (id === 'edit') {
+      this.edit(plantation);
+    } else if (id === 'delete') {
+      this.remove(plantation);
     }
   }
 
-  protected async onFile(event: Event): Promise<void> {
+  protected create(): void {
+    this.dialog.open(PlantationFormDialog, this.drawer<PlantationFormData>({ item: null }));
+  }
+
+  private edit(plantation: Plantation): void {
+    this.dialog.open(PlantationFormDialog, this.drawer<PlantationFormData>({ item: plantation }));
+  }
+
+  private remove(plantation: Plantation): void {
+    this.dialog.open(PlantationDeleteDialog, this.panel<Plantation>(plantation));
+  }
+
+  /** Choix du fichier d'import : la fenêtre simule d'abord, puis demande confirmation. */
+  protected onFile(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file) {
       return;
     }
-    if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      this.toast.show('Choisissez un fichier Excel au format .xlsx.', 'error');
+    if (!/\.(csv|geojson|json)$/i.test(file.name)) {
+      this.toast.show('Choisissez un fichier CSV ou GeoJSON.', 'error');
       return;
     }
-    if (file.size > MAX_FILE_BYTES) {
-      this.toast.show('Le fichier dépasse 5 Mo.', 'error');
+    if (file.size > MAX_IMPORT_BYTES) {
+      this.toast.show('Le fichier dépasse 25 Mo.', 'error');
       return;
     }
-    try {
-      const result = parseAssignmentRows(
-        await readPlanFile(file),
-        this.store.rows(),
-        this.store.sections(),
-        this.store.lots(),
-        this.store.sectorRefs(),
-      );
-      const data: AssignmentImportData = { fileName: file.name, result };
-      this.dialog
-        .open<readonly AssignmentItem[]>(AssignmentImportDialog, {
-          data,
-          injector: this.injector,
-          panelClass: 'ui-dialog-panel',
-          width: 'min(640px, calc(100vw - 32px))',
-          backdropClass: 'ui-dialog-backdrop',
-        })
-        .closed.subscribe((items) => {
-          if (items && items.length > 0) {
-            this.store.assignMany(
-              items.map((i) => ({ plantationId: i.plantation.id, sectionId: i.section.id })),
-              () => undefined,
-            );
-          }
-        });
-    } catch {
-      this.toast.show(
-        "Ce fichier n'a pas pu être lu. Utilisez le modèle Excel au format .xlsx.",
-        'error',
-      );
-    }
+    this.dialog.open(PlantationImportDialog, this.panel<{ file: File }>({ file }));
+  }
+
+  /** Barre latérale à droite (comme la fiche et les écrans de Paramètres) : le formulaire est long. */
+  private drawer<D>(data: D) {
+    return {
+      data,
+      injector: this.injector,
+      panelClass: 'ui-drawer-panel',
+      width: 'min(560px, 100vw)',
+      height: '100%',
+      maxHeight: '100vh',
+      backdropClass: 'ui-dialog-backdrop',
+    };
+  }
+
+  private panel<D>(data: D) {
+    return {
+      data,
+      injector: this.injector,
+      panelClass: 'ui-dialog-panel',
+      width: 'min(640px, calc(100vw - 32px))',
+      backdropClass: 'ui-dialog-backdrop',
+    };
   }
 
   protected open(plantation: Plantation): void {

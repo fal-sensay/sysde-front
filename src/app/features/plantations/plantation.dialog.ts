@@ -1,16 +1,28 @@
-import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.component';
 import { StatusPillComponent } from '@shared/ui/status-pill/status-pill.component';
 import { formatInteger } from '@shared/util/format';
 
-import { STAGE_LABEL, type Plantation } from './data/plantations.models';
+import {
+  ID_CARD_LABEL,
+  STAGE_LABEL,
+  type Plantation,
+  type PlantationDetail,
+} from './data/plantations.models';
 import { PlantationsStore } from './state/plantations.store';
 
-/** Fiche d'une plantation, en lecture seule. */
+/** Fiche d'une plantation : lecture, et affectation à une section pour le chef secteur. */
 @Component({
   selector: 'sysde-plantation-dialog',
   imports: [ButtonComponent, DialogShellComponent, StatusPillComponent],
@@ -21,22 +33,40 @@ import { PlantationsStore } from './state/plantations.store';
       [subtitle]="p.operator + ' · ' + p.sectorCode + ' ' + p.sectorName"
     >
       <div class="pills">
-        <ui-status-pill [tone]="p.stage === 'SAIGNEE' ? 'green' : 'amber'">{{
-          stageLabel
-        }}</ui-status-pill>
+        <ui-status-pill [tone]="stageTone">{{ stageLabel }}</ui-status-pill>
         <ui-status-pill [tone]="p.geolocated ? 'green' : 'neutral'">{{
           p.geolocated ? 'Géolocalisée' : 'Non géolocalisée'
         }}</ui-status-pill>
       </div>
       <dl>
         <div>
-          <dt>Planteur</dt>
-          <dd>{{ p.planter.name }}</dd>
+          <dt>Nom</dt>
+          <dd>{{ p.name }}</dd>
         </div>
         <div>
-          <dt>Téléphone</dt>
-          <dd>{{ p.planter.phone }}</dd>
+          <dt>N° national</dt>
+          <dd>{{ p.nationalNumber ?? '—' }}</dd>
         </div>
+        <div>
+          <dt>Planteur</dt>
+          <dd>{{ p.planter.name || '—' }}</dd>
+        </div>
+        <div>
+          <dt>N° national du planteur</dt>
+          <dd>{{ p.planter.nationalNumber }}</dd>
+        </div>
+        @if (detail(); as d) {
+          @if (d.contact || d.idCardNumberMasked) {
+            <div>
+              <dt>Contact</dt>
+              <dd>{{ d.contact ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt>Pièce</dt>
+              <dd>{{ cardLabel(d) }}</dd>
+            </div>
+          }
+        }
         <div>
           <dt>Village</dt>
           <dd>{{ p.village }}</dd>
@@ -58,9 +88,25 @@ import { PlantationsStore } from './state/plantations.store';
           <dd>{{ p.plantedYear || '—' }}</dd>
         </div>
         <div>
+          <dt>Année de saignée</dt>
+          <dd>{{ p.tappingYear ?? '—' }}</dd>
+        </div>
+        @if (p.destroyedYear) {
+          <div>
+            <dt>Année de destruction</dt>
+            <dd>{{ p.destroyedYear }}</dd>
+          </div>
+        }
+        <div>
           <dt>Clone</dt>
           <dd>{{ p.clone }}</dd>
         </div>
+        @if (p.geoCode) {
+          <div>
+            <dt>Code de géoréférencement</dt>
+            <dd>{{ p.geoCode }}</dd>
+          </div>
+        }
       </dl>
       @if (store.canAssign()) {
         <section class="assign" aria-label="Affectation à une section">
@@ -91,9 +137,6 @@ import { PlantationsStore } from './state/plantations.store';
           </button>
         </section>
       }
-      <p class="source">
-        Données fournies par la base des plantations ; elles ne sont pas modifiables dans SysDE.
-      </p>
     </ui-dialog-shell>
   `,
   styles: `
@@ -137,11 +180,6 @@ import { PlantationsStore } from './state/plantations.store';
     .assign button {
       justify-self: start;
     }
-    .source {
-      margin-top: 24px;
-      font-size: 12px;
-      color: var(--ink-500);
-    }
   `,
 })
 export class PlantationDialog {
@@ -150,8 +188,27 @@ export class PlantationDialog {
   private readonly ref = inject(DialogRef);
   protected readonly sections = computed(() => this.store.sectionsOf(this.p));
   protected readonly choice = signal(this.p.sectionId ?? '');
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly stageLabel = STAGE_LABEL[this.p.stage];
+  protected readonly stageTone =
+    this.p.stage === 'SAIGNEE' ? 'green' : this.p.stage === 'DETRUITE' ? 'neutral' : 'amber';
   protected readonly hectares = formatInteger(this.p.hectares);
+  /** Contact et pièce du planteur : le serveur ne les donne qu'à qui gère le lot de la plantation. */
+  protected readonly detail = signal<PlantationDetail | null>(null);
+
+  constructor() {
+    if (this.store.canManage()) {
+      this.store
+        .detail(this.p.id)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ next: (d) => this.detail.set(d), error: () => undefined });
+    }
+  }
+
+  protected cardLabel(d: PlantationDetail): string {
+    const type = d.idCardType ? ID_CARD_LABEL[d.idCardType] : '';
+    return [type, d.idCardNumberMasked].filter(Boolean).join(' · ') || '—';
+  }
 
   protected save(): void {
     this.store.assign(this.p, this.choice() || null, () => this.ref.close());
