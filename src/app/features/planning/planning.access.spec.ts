@@ -7,13 +7,18 @@ describe('planningTabsFor', () => {
     expect(planningTabsFor({ sectorHead: true }).map((t) => t.path)).toEqual([
       'elaboration',
       'validation',
+      'realisation',
     ]);
-    expect(planningTabsFor({ sectorHead: false }).map((t) => t.path)).toEqual(['elaboration']);
+    expect(planningTabsFor({ sectorHead: false }).map((t) => t.path)).toEqual([
+      'elaboration',
+      'realisation',
+    ]);
   });
 
-  it("ne donne que l'onglet Équipe à la secrétaire", () => {
+  it('donne à la secrétaire Équipe, où elle arrive, puis Réalisation', () => {
     expect(planningTabsFor({ sectorHead: false, secretary: true }).map((t) => t.path)).toEqual([
       'equipe',
+      'realisation',
     ]);
   });
 });

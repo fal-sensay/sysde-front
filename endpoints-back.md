@@ -97,6 +97,15 @@ Le contrôle de cohérence d'une activité (`checkFrequency` dans `planning.rule
 | 🟢 | `POST /participants` | `{lastName, firstName, phone?, village?}` (sans `id` : le back en tire un) | `Participant` (201) | Droit `PERM_REALISER_ACTIVITE` ; crée dans l'opérateur de l'appelant. |
 Port : `features/planning/data/participants.api.ts` (`ParticipantsApi`, démo `DemoParticipantsApi` sur `participants.demo.ts`, HTTP `HttpParticipantsApi`).
 
+### 3.7 Suivi des réalisations (onglet Réalisation) — ajouté le 27/11/2026
+| État | Méthode et chemin | Corps / paramètres | Réponse | Règles côté serveur |
+| --- | --- | --- | --- | --- |
+| 🟢 | `GET /realisations/suivi?annee=&accountId=` | `accountId` absent : les siennes | `{account, year, activities[]}` (voir `data/realisation.models.ts`) | `CONSULTER_ACTIVITE` ; CS : son équipe de terrain ; secrétaire : CS compris ; sinon 404. |
+| 🟢 | `GET /realisations/suivi/equipe?annee=` | | un technicien par ligne : compteurs `planned, done, late, toCheck, spontaneous`, `self` | CS et secrétaire (403 sinon). |
+| 🟢 | `GET /realisations/{id}` · `…/{id}/photos` · `…/{id}/photos/{photoId}` | | fiche (dont `people[]`), liste des photos, fichier | Appelées par le tiroir ; même périmètre que la réalisation. |
+| 🟢 | `GET /plannings/criteres-evaluation` | | `[{code, label, order}]` | Libellés des évaluations. |
+Port : `features/planning/data/realisation.api.ts` (`RealisationApi`, démo ou HTTP).
+
 ## 4. Notifications (`core/notifications/notification.service.ts`)
 Aujourd'hui, en démo, les notifications sont gardées dans le navigateur. Avec le back réel :
 | État | Méthode et chemin | Corps / paramètres | Réponse | À savoir |
@@ -195,3 +204,4 @@ Points ouverts : l'anomalie est-elle calculée par le mobile ou par le back ? se
 | 27/10/2026 | Reporting du département : suppression des données de synchronisation (`/reporting/departement/secteurs` ne renvoie plus `appareils_*`, `jours_sans_synchro`, `derniere_synchro`). La synchronisation des appareils n'est suivie que par le chef secteur. |
 | 21/11/2026 | **Invités d'une ligne de planning** : `PlanLine.invitees` (lecture) et `PlanLineInput.inviteeIds` (écriture) au §3, nouvelle sous-section 3.6 (`GET`/`POST /participants`) pour choisir et créer les invités. Droits (V7) : CS, CF, CO, FS, MO et ES ont `CONSULTER_ACTIVITE` et `REALISER_ACTIVITE` (recherche et création) ; la secrétaire SE n'a que la consultation : elle choisit des invités existants mais ne peut pas en créer (le back répond 403, le front affiche le message). |
 | 25/11/2026 | **Plantations dans SysDE** (V24 du back) : le menu Plantations crée, modifie, supprime et importe (voir §6) ; `PlantationStage` gagne `DETRUITE` ; l'import Excel d'affectations et son modèle disparaissent ; la visite du planning choisit une plantation dans une liste (`plantationRef` = identifiant, `plantationName` = nom). |
+| 27/11/2026 | **Onglet Réalisation** du Planning : `GET /realisations/suivi` et `/realisations/suivi/equipe` (§3.7), livrées par le back. |

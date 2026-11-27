@@ -7,20 +7,20 @@ export interface PlanningTabDef {
 export const PLANNING_TAB_DEFS: readonly PlanningTabDef[] = [
   { path: 'elaboration', label: 'Élaboration' },
   { path: 'validation', label: 'Validation' },
+  { path: 'realisation', label: 'Réalisation' },
   { path: 'equipe', label: 'Équipe' },
 ];
 
 /**
- * Élaboration pour les postes qui planifient ; Validation en plus pour le chef secteur ;
- * la secrétaire n'a que Équipe (consultation des plannings du secteur).
+ * Élaboration et Réalisation pour les postes qui planifient, avec Validation entre les deux pour le
+ * chef secteur ; la secrétaire a Équipe (où elle arrive) puis Réalisation.
  */
 export function planningTabsFor(profile: {
   readonly sectorHead: boolean;
   readonly secretary?: boolean;
 }): readonly PlanningTabDef[] {
-  return PLANNING_TAB_DEFS.filter((tab) =>
-    profile.secretary
-      ? tab.path === 'equipe'
-      : tab.path === 'elaboration' || (profile.sectorHead && tab.path === 'validation'),
-  );
+  const paths = profile.secretary
+    ? ['equipe', 'realisation']
+    : ['elaboration', ...(profile.sectorHead ? ['validation'] : []), 'realisation'];
+  return paths.map((path) => PLANNING_TAB_DEFS.find((tab) => tab.path === path)!);
 }

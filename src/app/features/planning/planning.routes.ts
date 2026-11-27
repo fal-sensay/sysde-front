@@ -8,6 +8,7 @@ import { DemoSettingsApi, HttpSettingsApi, SettingsApi } from '../settings/data/
 import { SettingsStore } from '../settings/state/settings.store';
 import { planningTabsFor } from './planning.access';
 import { PlanningStore } from './state/planning.store';
+import { RealisationStore } from './state/realisation.store';
 import { ReviewStore } from './state/review.store';
 
 /** Onglets autorisés pour le profil connecté ; renvoie vers Élaboration si la route est interdite. */
@@ -41,6 +42,7 @@ export const PLANNING_ROUTES: Routes = [
       },
       PlanningStore,
       ReviewStore,
+      RealisationStore,
     ],
     loadComponent: () => import('./shell/planning.page').then((m) => m.PlanningPage),
     children: [
@@ -56,6 +58,24 @@ export const PLANNING_ROUTES: Routes = [
         title: 'Validation',
         canActivate: [tabGuard],
         loadComponent: () => import('./tabs/valider.tab').then((m) => m.ValiderTab),
+      },
+      {
+        path: 'realisation',
+        canActivate: [tabGuard],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            title: 'Réalisation',
+            loadComponent: () => import('./tabs/realisation.tab').then((m) => m.RealisationTab),
+          },
+          {
+            path: ':userId',
+            title: 'Réalisations d’un collaborateur',
+            loadComponent: () =>
+              import('./tabs/realisation-person.page').then((m) => m.RealisationPersonPage),
+          },
+        ],
       },
       {
         path: 'equipe',
