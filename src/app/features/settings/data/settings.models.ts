@@ -9,8 +9,10 @@ export interface Operator {
   readonly email: string;
   readonly phone: string;
   readonly active: boolean;
+  /** Change avec le fichier du logo ; absent sans logo. */
+  readonly logoVersion?: string;
 }
-export type OperatorInput = Omit<Operator, 'id'>;
+export type OperatorInput = Omit<Operator, 'id' | 'logoVersion'>;
 
 /** Donnée de référence : zone géographique d'encadrement, divisée en lots. */
 export interface Sector {

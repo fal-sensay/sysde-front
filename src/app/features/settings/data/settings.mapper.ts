@@ -24,6 +24,7 @@ export interface OperatorDto {
   readonly email?: string | null;
   readonly phone?: string | null;
   readonly active: boolean;
+  readonly logoVersion?: string | null;
 }
 
 export function toOperator(dto: OperatorDto): Operator {
@@ -35,6 +36,7 @@ export function toOperator(dto: OperatorDto): Operator {
     email: dto.email ?? '',
     phone: dto.phone ?? '',
     active: dto.active,
+    ...(dto.logoVersion ? { logoVersion: dto.logoVersion } : {}),
   };
 }
 

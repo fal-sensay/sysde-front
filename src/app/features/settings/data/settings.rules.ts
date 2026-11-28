@@ -326,3 +326,13 @@ export function frequencyLabel(activity: Pick<Activity, 'frequency'>): string {
   const unit = f.unit ? FREQUENCY_UNITS.find((u) => u.code === f.unit)?.label.toLowerCase() : null;
   return `${f.count} par ${periodInfo(f.period).word}${unit ? ` et par ${unit}` : ''}`;
 }
+
+/** Mêmes limites que le serveur, qui contrôle en plus le contenu et les dimensions de l'image. */
+export const LOGO_MAX_BYTES = 1024 * 1024;
+
+export function logoError(file: { readonly type: string; readonly size: number }): string {
+  if (file.type !== 'image/png' && file.type !== 'image/jpeg') {
+    return 'Choisissez une image PNG ou JPEG.';
+  }
+  return file.size > LOGO_MAX_BYTES ? 'Le logo dépasse 1 Mo.' : '';
+}

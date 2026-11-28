@@ -1,6 +1,7 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { inject, signal } from '@angular/core';
 import type { FormGroup } from '@angular/forms';
+import { of, switchMap, type Observable } from 'rxjs';
 
 import { ToastService } from '@core/notifications/toast.service';
 import { toApiError } from '@core/http/api-error';
@@ -33,6 +34,11 @@ export abstract class EntityDialog<T extends { readonly id: string }, I> {
   protected abstract readonly successMessage: string;
   protected abstract toInput(): I;
 
+  /** Étape qui suit l'enregistrement (un fichier à envoyer, par exemple) ; elle ne doit pas échouer. */
+  protected afterSave(saved: T): Observable<T> {
+    return of(saved);
+  }
+
   protected submit(): void {
     this.submitted.set(true);
     this.form.markAllAsTouched();
@@ -40,7 +46,10 @@ export abstract class EntityDialog<T extends { readonly id: string }, I> {
       return;
     }
     this.saving.set(true);
-    this.state.save(this.item?.id ?? null, this.toInput()).subscribe({
+    const request = this.state
+      .save(this.item?.id ?? null, this.toInput())
+      .pipe(switchMap((saved) => this.afterSave(saved)));
+    request.subscribe({
       next: (saved) => {
         // Un compte créé est annoncé avec son matricule (celui que le serveur vient d'attribuer).
         const matricule =

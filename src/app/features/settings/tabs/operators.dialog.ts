@@ -6,21 +6,32 @@ import {
   type AbstractControl,
   type ValidationErrors,
 } from '@angular/forms';
+import { catchError, of, tap, type Observable } from 'rxjs';
+
+import { toApiError } from '@core/http/api-error';
 
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.component';
 import { FieldComponent } from '@shared/ui/field/field.component';
 
+import { OperatorLogoApi } from '../data/operator-logo.api';
 import { OPERATOR_TYPE_LABEL } from '../data/settings.constants';
 import type { Operator, OperatorInput, OperatorType } from '../data/settings.models';
 import { findOperatorAcronymConflict } from '../data/settings.rules';
 import { EntityDialog } from '../shell/entity-dialog';
+import { OperatorLogoField, type LogoChange } from './operator-logo.field';
 
 const PHONE = /^[0-9 +().-]{8,20}$/;
 
 @Component({
   selector: 'sysde-operator-dialog',
-  imports: [ReactiveFormsModule, ButtonComponent, DialogShellComponent, FieldComponent],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    DialogShellComponent,
+    FieldComponent,
+    OperatorLogoField,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-dialog-shell
@@ -51,6 +62,7 @@ const PHONE = /^[0-9 +().-]{8,20}$/;
           <input type="checkbox" formControlName="active" />
           Opérateur actif
         </label>
+        <sysde-operator-logo-field class="span-2" [operator]="item" (changed)="logo = $event" />
       </form>
       <div dialogActions>
         <button ui-button variant="secondary" type="button" (click)="cancel()">Annuler</button>
@@ -63,6 +75,8 @@ const PHONE = /^[0-9 +().-]{8,20}$/;
 })
 export class OperatorDialog extends EntityDialog<Operator, OperatorInput> {
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly logos = inject(OperatorLogoApi);
+  protected logo: LogoChange = null;
 
   protected readonly state = this.store.operators;
   protected readonly successMessage = this.editing ? 'Opérateur modifié.' : 'Opérateur créé.';
@@ -88,6 +102,26 @@ export class OperatorDialog extends EntityDialog<Operator, OperatorInput> {
     return value && findOperatorAcronymConflict(value, this.store.operators.items(), this.item?.id)
       ? { taken: 'Cet acronyme est déjà utilisé par un autre opérateur.' }
       : null;
+  }
+
+  /** Le logo part après la fiche : à la création, l'opérateur n'a pas d'identifiant avant. */
+  protected override afterSave(saved: Operator): Observable<Operator> {
+    if (!this.logo) {
+      return of(saved);
+    }
+    const request =
+      this.logo === 'remove' ? this.logos.remove(saved) : this.logos.upload(saved, this.logo);
+    return request.pipe(
+      tap((operator) => this.store.operators.merge([operator])),
+      // La fiche est déjà enregistrée : on le dit, sans laisser croire qu'il faut la recréer.
+      catchError((error: unknown) => {
+        this.toast.show(
+          `Opérateur enregistré, mais pas son logo : ${toApiError(error).message}`,
+          'error',
+        );
+        return of(saved);
+      }),
+    );
   }
 
   protected toInput(): OperatorInput {

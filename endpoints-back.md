@@ -32,6 +32,7 @@ Huit ressources identiques : **liste, création, modification** (pas de suppress
 | État | Ressource | Routes |
 | --- | --- | --- |
 | 🔴 | Opérateurs | `GET /operateurs` · `POST /operateurs` · `PUT /operateurs/{id}` |
+| 🟢 | Logos (28/11/2026, V25) | `PUT /operateurs/{id}/logo` (corps = le fichier PNG ou JPEG ; `GERER_REFERENTIEL` ; 1 Mio, `logo.taille_max_octets` ; 4000 px de côté au plus ; 413 `LOGO_TROP_VOLUMINEUX`) · `DELETE …/logo` · `GET …/logo` (**tout compte connecté**, 404 sans logo). `Operator` gagne `logoVersion?` (empreinte du fichier) ; `/mobile/amorcage` gagne `logos[{operatorId, acronym, type, version}]` : l'opérateur du compte et les organismes. |
 | 🔴 | Contrats | `GET /contrats` · `POST /contrats` · `PUT /contrats/{id}` |
 | 🔴 | Attributions | `GET /attributions` · `POST /attributions` · `PUT /attributions/{id}` |
 | 🔴 | Exercices | `GET /exercices` · `POST /exercices` · `PUT /exercices/{id}` |
@@ -205,3 +206,4 @@ Points ouverts : l'anomalie est-elle calculée par le mobile ou par le back ? se
 | 21/11/2026 | **Invités d'une ligne de planning** : `PlanLine.invitees` (lecture) et `PlanLineInput.inviteeIds` (écriture) au §3, nouvelle sous-section 3.6 (`GET`/`POST /participants`) pour choisir et créer les invités. Droits (V7) : CS, CF, CO, FS, MO et ES ont `CONSULTER_ACTIVITE` et `REALISER_ACTIVITE` (recherche et création) ; la secrétaire SE n'a que la consultation : elle choisit des invités existants mais ne peut pas en créer (le back répond 403, le front affiche le message). |
 | 25/11/2026 | **Plantations dans SysDE** (V24 du back) : le menu Plantations crée, modifie, supprime et importe (voir §6) ; `PlantationStage` gagne `DETRUITE` ; l'import Excel d'affectations et son modèle disparaissent ; la visite du planning choisit une plantation dans une liste (`plantationRef` = identifiant, `plantationName` = nom). |
 | 27/11/2026 | **Onglet Réalisation** du Planning : `GET /realisations/suivi` et `/realisations/suivi/equipe` (§3.7), livrées par le back. |
+| 28/11/2026 | **Logo des opérateurs** : zone de chargement dans Paramètres > Opérateurs (`data/operator-logo.api.ts`, `tabs/operator-logo.field.ts`). |
