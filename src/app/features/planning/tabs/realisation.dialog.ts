@@ -20,9 +20,16 @@ import {
   durationText,
   formatDateTime,
   participantViews,
+  planterText,
   positionText,
+  visaText,
 } from '../data/realisation.detail';
-import type { Criterion, RealisationDetail, TrackedActivity } from '../data/realisation.models';
+import type {
+  Criterion,
+  RealisationDetail,
+  TrackedActivity,
+  VisitReport,
+} from '../data/realisation.models';
 import {
   ANOMALY_EXPLANATION,
   STATE_VIEW,
@@ -30,6 +37,7 @@ import {
   dateText,
   placeText,
 } from '../data/realisation.rules';
+import { formatDate } from '@shared/util/format';
 
 export interface RealisationDialogData {
   readonly activity: TrackedActivity;
@@ -85,6 +93,54 @@ interface PhotoView {
           <dt>Reçue le</dt>
           <dd>{{ dateTime(d.receivedAt) }}</dd>
         </dl>
+
+        @if (data.activity.reportStatus; as status) {
+          <h3>Rapport de visite</h3>
+          @if (status === 'AUCUN') {
+            <p class="muted">Aucun rapport reçu pour cette visite.</p>
+          } @else if (reportError()) {
+            <p class="muted" role="alert">{{ reportError() }}</p>
+          } @else if (report(); as r) {
+            <dl class="report">
+              <dt>Numéro</dt>
+              <dd>{{ r.number }}{{ r.version > 1 ? ' · version ' + r.version : '' }}</dd>
+              <dt>Établi le</dt>
+              <dd>{{ dateTime(r.establishedAt) }}</dd>
+              <dt>Planteur</dt>
+              <dd>{{ planter(r) }}</dd>
+              <dt>Visa du contrôleur</dt>
+              <dd>
+                @if (r.controllerSigned) {
+                  {{ visa(r) }}
+                } @else {
+                  <ui-status-pill tone="amber">{{ visa(r) }}</ui-status-pill>
+                }
+              </dd>
+              @if (r.content.nextVisitOn; as next) {
+                <dt>Prochaine visite</dt>
+                <dd>{{ date(next) }}</dd>
+              }
+            </dl>
+            @if (!r.hasPdf) {
+              <p class="muted">Le PDF n’est pas encore arrivé de la tablette.</p>
+            } @else if (pdfError()) {
+              <p class="muted" role="alert">{{ pdfError() }}</p>
+            } @else if (pdfUrl()) {
+              <div class="actions">
+                <a ui-button variant="primary" [href]="pdfUrl()" target="_blank" rel="noopener">
+                  Voir le rapport
+                </a>
+                <a ui-button [href]="pdfUrl()" [download]="r.number + '-v' + r.version + '.pdf'">
+                  Télécharger
+                </a>
+              </div>
+            } @else {
+              <p class="muted" aria-busy="true">Chargement du PDF…</p>
+            }
+          } @else {
+            <p class="muted" aria-busy="true">Chargement du rapport…</p>
+          }
+        }
 
         <h3>Observations</h3>
         <p class="text">{{ d.observations || 'Aucune observation.' }}</p>
@@ -205,6 +261,15 @@ interface PhotoView {
       font-size: 14px;
       font-weight: 600;
     }
+    .report {
+      margin-top: 0;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
     .text {
       font-size: 13px;
       white-space: pre-line;
@@ -280,6 +345,9 @@ export class RealisationDialog {
   protected readonly explanations = ANOMALY_EXPLANATION;
   protected readonly place = placeText(this.data.activity);
   protected readonly dateTime = formatDateTime;
+  protected readonly date = formatDate;
+  protected readonly planter = planterText;
+  protected readonly visa = visaText;
 
   protected readonly detail = signal<RealisationDetail | null>(null);
   private readonly criteria = signal<readonly Criterion[]>([]);
@@ -288,6 +356,10 @@ export class RealisationDialog {
   protected readonly photosLoaded = signal(false);
   protected readonly photosError = signal('');
   protected readonly enlarged = signal('');
+  protected readonly report = signal<VisitReport | null>(null);
+  protected readonly reportError = signal('');
+  protected readonly pdfUrl = signal('');
+  protected readonly pdfError = signal('');
 
   protected readonly participants = computed(() => {
     const detail = this.detail();
@@ -325,6 +397,7 @@ export class RealisationDialog {
           this.criteria.set(criteria);
           this.detail.set(detail);
           this.loadPhotos(id);
+          this.loadReport(id);
         },
         error: (e: unknown) => this.error.set(toApiError(e).message),
       });
@@ -336,6 +409,43 @@ export class RealisationDialog {
 
   protected toggle(photoId: string): void {
     this.enlarged.update((current) => (current === photoId ? '' : photoId));
+  }
+
+  private loadReport(id: string): void {
+    const status = this.data.activity.reportStatus;
+    if (!status || status === 'AUCUN') {
+      return;
+    }
+    this.reportError.set('');
+    this.api
+      .report(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (report) => {
+          this.report.set(report);
+          if (report.hasPdf) {
+            this.loadPdf(id, report.version);
+          }
+        },
+        error: (e: unknown) => this.reportError.set(toApiError(e).message),
+      });
+  }
+
+  /** Chargé d'avance (2 Mio au plus) : les deux liens agissent alors au premier clic. */
+  private loadPdf(id: string, version: number): void {
+    this.pdfError.set('');
+    this.api
+      .reportPdf(id, version)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          // Type imposé : quoi que contienne le fichier, il n'est jamais lu comme une page.
+          const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+          this.urls.push(url);
+          this.pdfUrl.set(url);
+        },
+        error: (e: unknown) => this.pdfError.set(toApiError(e).message),
+      });
   }
 
   private loadPhotos(id: string): void {

@@ -28,4 +28,16 @@ describe('HttpRealisationApi', () => {
       '/realisations/suivi/equipe?annee=2026',
     ]);
   });
+
+  it('demande le dernier rapport puis le fichier de sa version', () => {
+    const { api, http } = setup();
+    api.report('r1').subscribe();
+    api.reportPdf('r1', 2).subscribe();
+    const requests = http.match(() => true);
+    expect(requests.map((r) => r.request.url)).toEqual([
+      '/realisations/r1/rapport',
+      '/realisations/r1/rapport/2/pdf',
+    ]);
+    expect(requests[1].request.responseType).toBe('blob');
+  });
 });

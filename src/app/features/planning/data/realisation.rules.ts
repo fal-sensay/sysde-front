@@ -127,3 +127,19 @@ export function defaultMonth(year: number, today: string): string {
 export function inMonthOf(activity: TrackedActivity, month: string): boolean {
   return month === ALL_MONTHS || (activity.plannedOn ?? activity.doneOn)?.slice(5, 7) === month;
 }
+
+/** Où en est le rapport de visite ; « — » pour une activité qui n'en a pas (ou pas encore). */
+export function reportView(activity: TrackedActivity): { label: string; tone: Tone } {
+  switch (activity.reportStatus) {
+    case 'DISPONIBLE':
+      return activity.reportWithoutVisa
+        ? { label: 'Reçu sans visa', tone: 'amber' }
+        : { label: 'Reçu', tone: 'green' };
+    case 'PDF_ATTENDU':
+      return { label: 'PDF attendu', tone: 'amber' };
+    case 'AUCUN':
+      return { label: 'Pas de rapport', tone: 'neutral' };
+    default:
+      return { label: '—', tone: 'neutral' };
+  }
+}

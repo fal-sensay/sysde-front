@@ -30,6 +30,7 @@ import {
   inMonthOf,
   placeText,
   proofText,
+  reportView,
   summarizeTracking,
 } from '../data/realisation.rules';
 import { PlanningStore } from '../state/planning.store';
@@ -200,6 +201,18 @@ export class RealisationActivities {
         filter: distinct(rows.map((r) => anomalyView(r).label)),
       },
       { id: 'proof', header: 'Preuves', text: proofText },
+      // La colonne n'apparaît que si l'une des activités affichées a un rapport.
+      ...(rows.some((r) => r.reportStatus)
+        ? [
+            {
+              id: 'report',
+              header: 'Rapport',
+              text: (r: Row) => reportView(r).label,
+              pill: reportView,
+              filter: distinct(rows.map((r) => reportView(r).label)),
+            },
+          ]
+        : []),
     ];
   });
 

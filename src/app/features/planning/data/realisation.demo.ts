@@ -7,6 +7,7 @@ import type {
   RealisationDetail,
   Technician,
   TrackedActivity,
+  VisitReport,
 } from './realisation.models';
 import { summarizeTracking, type TrackingSummary } from './realisation.rules';
 
@@ -63,9 +64,22 @@ export function demoActivities(
       ...rest,
     };
   };
+  // Seule la visite de plantation a un rapport.
+  const visit = activity === 'Visite de plantation';
   return [
-    make(1, -20, { state: 'REALISEE', photoCount: 3, presentCount: 8 }),
-    make(2, -12, { state: 'REALISEE', hasPosition: false, anomaly: 'SANS_GEO', photoCount: 1 }),
+    make(1, -20, {
+      state: 'REALISEE',
+      photoCount: 3,
+      presentCount: 8,
+      ...(visit ? { reportStatus: 'DISPONIBLE' as const, reportWithoutVisa: true } : {}),
+    }),
+    make(2, -12, {
+      state: 'REALISEE',
+      hasPosition: false,
+      anomaly: 'SANS_GEO',
+      photoCount: 1,
+      ...(visit ? { reportStatus: 'AUCUN' as const } : {}),
+    }),
     make(3, -5, { state: 'EN_RETARD' }),
     make(4, 9, { state: 'A_VENIR' }),
   ].filter((a) => a.plannedOn?.startsWith(String(year)));
@@ -106,4 +120,40 @@ export function demoPhotos(realisationId: string): readonly Photo[] {
 export function demoPhoto(photoId: string): Blob {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect width="320" height="240" fill="#dff3e6"/><text x="160" y="125" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#0f6b47">Photo de démonstration ${photoId.slice(-1)}</text></svg>`;
   return new Blob([svg], { type: 'image/svg+xml' });
+}
+
+export function demoReport(_realisationId: string): VisitReport {
+  const day = addDays(todayIso(new Date()), -20);
+  return {
+    number: 'DEMO-CO-00001-000000-0810',
+    version: 1,
+    establishedAt: `${day}T09:25:00Z`,
+    receivedAt: `${day}T17:40:00Z`,
+    hasPdf: true,
+    controllerSigned: false,
+    content: { planter: { present: true }, controller: {}, nextVisitOn: addDays(day, 90) },
+  };
+}
+
+/** Page vide étiquetée « démonstration » : assez pour essayer les boutons. */
+export function demoReportPdf(): Blob {
+  const text = 'BT /F1 18 Tf 60 770 Td (Rapport de demonstration) Tj ET';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((body, i) => {
+    const at = pdf.length;
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  pdf += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return new Blob([pdf], { type: 'application/pdf' });
 }

@@ -11,6 +11,7 @@ import {
   placeText,
   proofText,
   summarizeTracking,
+  reportView,
 } from './realisation.rules';
 
 const activity = (rest: Partial<TrackedActivity> = {}): TrackedActivity => ({
@@ -87,5 +88,18 @@ describe('filtre par mois', () => {
     expect(inMonthOf(activity(), '10')).toBe(false);
     expect(inMonthOf(activity({ plannedOn: undefined, doneOn: '2026-10-02' }), '10')).toBe(true);
     expect(inMonthOf(activity(), ALL_MONTHS)).toBe(true);
+  });
+});
+
+describe('reportView', () => {
+  const view = (rest: Partial<TrackedActivity>) =>
+    reportView({ state: 'REALISEE', ...rest } as TrackedActivity).label;
+
+  it('dit où en est le rapport, et rien pour une activité qui n’en a pas', () => {
+    expect(view({})).toBe('—');
+    expect(view({ reportStatus: 'AUCUN' })).toBe('Pas de rapport');
+    expect(view({ reportStatus: 'PDF_ATTENDU', reportWithoutVisa: true })).toBe('PDF attendu');
+    expect(view({ reportStatus: 'DISPONIBLE', reportWithoutVisa: true })).toBe('Reçu sans visa');
+    expect(view({ reportStatus: 'DISPONIBLE', reportWithoutVisa: false })).toBe('Reçu');
   });
 });

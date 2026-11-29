@@ -1,6 +1,6 @@
 import { formatDate } from '@shared/util/format';
 
-import type { Criterion, Person, RealisationDetail } from './realisation.models';
+import type { Criterion, Person, RealisationDetail, VisitReport } from './realisation.models';
 
 const LEVEL = { BON: 'Bon', MOYEN: 'Moyen', MAUVAIS: 'Mauvais' } as const;
 const VERDICT = { CONFORME: 'Conforme', NON_CONFORME: 'Non conforme' } as const;
@@ -90,4 +90,20 @@ export function participantViews(
         })),
     };
   });
+}
+
+/** « Présent », « Représenté par … » ou « Absent ». */
+export function planterText({ content }: VisitReport): string {
+  if (content.planter.present) {
+    return 'Présent';
+  }
+  const name = content.planter.representativeName;
+  return name ? `Représenté par ${name}` : 'Absent';
+}
+
+export function visaText(report: VisitReport): string {
+  if (!report.controllerSigned) {
+    return 'Sans visa';
+  }
+  return `Signé par ${report.content.controller.name ?? 'le contrôleur'}`;
 }

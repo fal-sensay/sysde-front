@@ -4,6 +4,9 @@ export type ActivityState = 'A_VENIR' | 'EN_RETARD' | 'EN_COURS' | 'REALISEE';
 
 export type ActivityAnomaly = 'SANS_GEO' | 'HORS_SECTEUR' | 'DOUBLON' | 'COURTE';
 
+/** Rapport d'une visite de plantation réalisée : aucun, données reçues sans le PDF, ou complet. */
+export type ReportStatus = 'AUCUN' | 'PDF_ATTENDU' | 'DISPONIBLE';
+
 export interface Technician {
   readonly accountId: string;
   readonly matricule?: string;
@@ -34,6 +37,10 @@ export interface TrackedActivity {
   readonly hasPosition: boolean;
   readonly photoCount: number;
   readonly presentCount: number;
+  /** Présent seulement pour une activité qui a un rapport (visite de plantation réalisée). */
+  readonly reportStatus?: ReportStatus;
+  /** Un rapport est arrivé sans le visa du contrôleur. */
+  readonly reportWithoutVisa?: boolean;
 }
 
 export interface AccountTracking {
@@ -96,6 +103,22 @@ export interface RealisationDetail {
   readonly evaluations: readonly EvaluationRecord[];
   readonly appreciations: readonly AppreciationRecord[];
   readonly people: readonly Person[];
+}
+
+/** Dernière version du rapport (`GET /realisations/{id}/rapport`) : ce que la fiche en montre. */
+export interface VisitReport {
+  readonly number: string;
+  readonly version: number;
+  /** Clôture sur la tablette. */
+  readonly establishedAt: string;
+  readonly receivedAt: string;
+  readonly hasPdf: boolean;
+  readonly controllerSigned: boolean;
+  readonly content: {
+    readonly planter: { readonly present: boolean; readonly representativeName?: string };
+    readonly controller: { readonly name?: string };
+    readonly nextVisitOn?: string;
+  };
 }
 
 export interface Photo {

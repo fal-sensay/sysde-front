@@ -14,6 +14,8 @@ import {
   demoDetail,
   demoPhoto,
   demoPhotos,
+  demoReport,
+  demoReportPdf,
   demoSummary,
   demoTechnician,
 } from './realisation.demo';
@@ -23,6 +25,7 @@ import type {
   Photo,
   RealisationDetail,
   TechnicianTracking,
+  VisitReport,
 } from './realisation.models';
 
 /** Suivi des réalisations remontées du mobile (consultation seule). */
@@ -41,6 +44,9 @@ export abstract class RealisationApi {
   /** Le fichier d'une photo : il passe par `HttpClient`, qui seul ajoute le jeton. */
   abstract photo(realisationId: string, photoId: string): Observable<Blob>;
   abstract criteria(): Observable<readonly Criterion[]>;
+  /** La dernière version du rapport de visite. */
+  abstract report(realisationId: string): Observable<VisitReport>;
+  abstract reportPdf(realisationId: string, version: number): Observable<Blob>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -75,6 +81,16 @@ export class HttpRealisationApi extends RealisationApi {
 
   criteria(): Observable<readonly Criterion[]> {
     return this.http.get<readonly Criterion[]>('/plannings/criteres-evaluation');
+  }
+
+  report(realisationId: string): Observable<VisitReport> {
+    return this.http.get<VisitReport>(`/realisations/${realisationId}/rapport`);
+  }
+
+  reportPdf(realisationId: string, version: number): Observable<Blob> {
+    return this.http.get(`/realisations/${realisationId}/rapport/${version}/pdf`, {
+      responseType: 'blob',
+    });
   }
 }
 
@@ -150,5 +166,13 @@ export class DemoRealisationApi extends RealisationApi {
 
   criteria(): Observable<readonly Criterion[]> {
     return of(DEMO_CRITERIA);
+  }
+
+  report(realisationId: string): Observable<VisitReport> {
+    return of(demoReport(realisationId)).pipe(delay(LATENCY_MS));
+  }
+
+  reportPdf(_realisationId: string, _version: number): Observable<Blob> {
+    return of(demoReportPdf()).pipe(delay(LATENCY_MS));
   }
 }
