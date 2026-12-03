@@ -72,8 +72,7 @@ export const PLANNING_ROUTES: Routes = [
           {
             path: ':userId',
             title: 'Réalisations d’un collaborateur',
-            loadComponent: () =>
-              import('./tabs/realisation-person.page').then((m) => m.RealisationPersonPage),
+            loadComponent: () => import('./tabs/realisation.tab').then((m) => m.RealisationTab),
           },
         ],
       },

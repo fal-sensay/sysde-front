@@ -77,11 +77,17 @@ describe('RealisationTab', () => {
     expect(text).toContain('Voir');
   });
 
-  it('montre au chef secteur une ligne par technicien', async () => {
+  it('ouvre le chef secteur sur le tableau de bord d’un technicien', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-03-20T12:00:00Z'));
     const text = await render(true);
-    expect(text).toContain('Réalisation par technicien 2026');
+    vi.useRealTimers();
     expect(text).toContain('Kra Estelle');
     expect(text).toContain('Contrôleur de saignée');
+    expect(text).toContain('Avancement du planning 2026');
+    expect(text).toContain('100 %');
+    expect(text).toContain('Tâches du jour');
+    expect(text).toContain('Réalisées, avec leurs rapports');
     expect(text).not.toContain('Mes réalisations');
   });
 });
