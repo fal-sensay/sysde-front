@@ -11,6 +11,13 @@ const PERCENT_ROUNDED = new Intl.NumberFormat('fr-FR', {
   maximumFractionDigits: 0,
 });
 
+const DECIMAL = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
+/** 19.14 → « 19,1 » */
+export function formatDecimal(value: number): string {
+  return DECIMAL.format(value);
+}
+
 /** 18742 → « 18 742 » */
 export function formatInteger(value: number): string {
   return INTEGER.format(value);

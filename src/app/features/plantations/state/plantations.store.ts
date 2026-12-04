@@ -38,6 +38,7 @@ export class PlantationsStore {
   private readonly _sections = signal<readonly SectionRef[]>([]);
   private readonly _lots = signal<readonly LotRef[]>([]);
   private readonly _sectors = signal<readonly SectorRef[]>([]);
+  private readonly _operatorRefs = signal<readonly string[]>([]);
 
   readonly rows = this._rows.asReadonly();
   readonly loading = this._loading.asReadonly();
@@ -59,7 +60,15 @@ export class PlantationsStore {
     [...new Set(this._sections().map((s) => s.name))].sort((a, b) => a.localeCompare(b, 'fr')),
   );
 
-  readonly operators = computed(() => [...new Set(this._rows().map((p) => p.operator))].sort());
+  /**
+   * Opérateurs proposés au filtre : pour qui voit tout, ceux du référentiel (même sans plantation) ;
+   * sinon ceux des plantations reçues.
+   */
+  readonly operators = computed(() =>
+    [...new Set([...this._operatorRefs(), ...this._rows().map((p) => p.operator)])].sort((a, b) =>
+      a.localeCompare(b, 'fr'),
+    ),
+  );
   readonly sectors = computed(() => {
     const seen = new Map<string, { operator: string; code: string; name: string }>();
     for (const p of this._rows()) {
@@ -90,6 +99,24 @@ export class PlantationsStore {
           this._failed.set(true);
           this._loading.set(false);
         },
+      });
+  }
+
+  /** Charge les opérateurs techniques du référentiel (administrateur et profils nationaux). */
+  loadOperators(): void {
+    if (!this.currentUser.hasGlobalView()) {
+      return;
+    }
+    this.settings.operators
+      .list()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (operators) =>
+          this._operatorRefs.set(
+            operators.filter((o) => o.type === 'TECHNIQUE' && o.active).map((o) => o.acronym),
+          ),
+        // Sans la liste du référentiel, le filtre garde les opérateurs des plantations reçues.
+        error: () => this._operatorRefs.set([]),
       });
   }
 

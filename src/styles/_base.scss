@@ -131,6 +131,24 @@ svg {
   }
 }
 
+.ui-menu__label {
+  flex-grow: 1;
+  text-align: left;
+}
+
+.ui-menu__hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-menu__divider {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--line);
+}
+
 // ---- Formulaires et fenêtres modales ----
 
 .ui-input {

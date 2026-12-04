@@ -2,8 +2,8 @@
 export type PlantationStage = 'SAIGNEE' | 'JEUNE' | 'DETRUITE';
 
 export const STAGE_LABEL: Readonly<Record<PlantationStage, string>> = {
-  SAIGNEE: 'En saignée',
-  JEUNE: 'Jeune plantation',
+  SAIGNEE: 'CER',
+  JEUNE: 'CNER',
   DETRUITE: 'Détruite',
 };
 

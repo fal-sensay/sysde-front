@@ -3,9 +3,15 @@ import {
   ALL,
   applyFilter,
   checkYears,
+  EXPORT_HEADER,
+  exportFileName,
+  exportRows,
   geometryFromGeoJson,
+  lifeOf,
   sectionsFor,
+  shareBy,
   totalsOf,
+  wholePercents,
 } from './plantations.rules';
 
 describe('plantations.rules', () => {
@@ -26,6 +32,78 @@ describe('plantations.rules', () => {
     expect(t.hectares).toBe(rows.reduce((s, p) => s + p.hectares, 0));
     expect(t.geolocatedRate).toBeGreaterThan(0.8);
     expect(totalsOf([]).geolocatedRate).toBe(0);
+  });
+
+  it('exporte une ligne par plantation, aussi large que l’en-tête', () => {
+    const lines = exportRows(rows);
+    expect(lines).toHaveLength(rows.length);
+    expect(lines.every((l) => l.length === EXPORT_HEADER.length)).toBe(true);
+    const first = lines[0]!;
+    expect(first[0]).toBe(rows[0]!.operator);
+    expect(first[10]).toBe(rows[0]!.hectares);
+    expect(JSON.stringify(lines)).not.toMatch(/contact|idCard/i);
+  });
+
+  it('nomme le fichier d’export', () => {
+    expect(exportFileName(ALL, '2026-12-04')).toBe('plantations-tous-operateurs-2026-12-04.xlsx');
+    expect(exportFileName('SOGB', '2026-12-04')).toBe('plantations-SOGB-2026-12-04.xlsx');
+  });
+
+  it('donne la moyenne et le nombre de géolocalisées', () => {
+    const t = totalsOf(rows);
+    expect(t.averageHectares).toBeCloseTo(t.hectares / rows.length, 6);
+    expect(t.geolocated).toBe(rows.filter((p) => p.geolocated).length);
+    expect(totalsOf([]).averageHectares).toBe(0);
+  });
+
+  it('arrondit les parts pour faire 100', () => {
+    expect(wholePercents([1, 1, 1])).toEqual([34, 33, 33]);
+    expect(wholePercents([141, 7, 20]).reduce((a, b) => a + b, 0)).toBe(100);
+    expect(wholePercents([0, 0])).toEqual([0, 0]);
+    expect(wholePercents([])).toEqual([]);
+  });
+
+  it('répartit par clé, les plus étendus d’abord, parts à 100', () => {
+    const split = shareBy(rows, (p) => ({ key: p.operator, label: p.operator }));
+    expect(split.reduce((s, r) => s + r.count, 0)).toBe(rows.length);
+    expect(split.reduce((s, r) => s + r.percent, 0)).toBe(100);
+    for (let i = 1; i < split.length; i++) {
+      expect(split[i - 1]!.hectares).toBeGreaterThanOrEqual(split[i]!.hectares);
+    }
+    expect(shareBy([], (p) => ({ key: p.operator, label: p.operator }))).toEqual([]);
+  });
+
+  describe('vie d’une plantation', () => {
+    it('calcule l’âge et les années de saignée', () => {
+      const life = lifeOf({ plantedYear: 2015, tappingYear: 2020 }, 2026);
+      expect(life.age).toBe(11);
+      expect(life.tappingYears).toBe(6);
+      expect(life.tappingUpcoming).toBe(false);
+      const t = life.timeline!;
+      expect(t.youngPercent).toBeGreaterThan(0);
+      expect(t.youngPercent + t.tappedPercent).toBeLessThan(100);
+      expect(t.nowPercent).toBeGreaterThan(t.youngPercent);
+    });
+
+    it('signale une saignée qui commence plus tard', () => {
+      const life = lifeOf({ plantedYear: 2023, tappingYear: 2030 }, 2026);
+      expect(life.tappingUpcoming).toBe(true);
+      expect(life.tappingYears).toBeUndefined();
+      expect(life.timeline!.tappedPercent).toBe(0);
+      expect(life.timeline!.youngPercent).toBeGreaterThan(life.timeline!.nowPercent);
+    });
+
+    it('arrête la saignée à la destruction', () => {
+      const life = lifeOf({ plantedYear: 2000, tappingYear: 2007, destroyedYear: 2024 }, 2026);
+      expect(life.tappingYears).toBe(17);
+      expect(life.timeline!.end).toBe(2024);
+    });
+
+    it('reste sobre sans année de plantation', () => {
+      const life = lifeOf({ plantedYear: 0 }, 2026);
+      expect(life.age).toBeUndefined();
+      expect(life.timeline).toBeUndefined();
+    });
   });
 
   describe('sections d’une plantation', () => {

@@ -1,33 +1,113 @@
-<ui-page-header title="Plantations" [subtitle]="subtitle()">
-  @if (store.operators().length > 1) {
-    <ui-period-select
-      label="Opérateur"
-      [options]="operatorOptions()"
-      [value]="operator()"
-      (valueChange)="chooseOperator($event)"
-    />
-  }
-  @if (sectorOptions().length > 2) {
-    <ui-period-select
-      label="Secteur"
-      [options]="sectorOptions()"
-      [value]="sector()"
-      (valueChange)="sector.set($event)"
-    />
-  }
-</ui-page-header>
+<div #block class="sticky">
+  <ui-page-header title="Plantations" [subtitle]="subtitle()">
+    @if (showOperator()) {
+      <ui-period-select
+        label="Opérateur"
+        icon="building"
+        [labelled]="true"
+        [options]="operatorOptions()"
+        [value]="operator()"
+        (valueChange)="chooseOperator($event)"
+      />
+    }
+    @if (showSector()) {
+      <ui-period-select
+        label="Secteur"
+        icon="map"
+        [labelled]="true"
+        [options]="sectorOptions()"
+        [value]="sector()"
+        [disabled]="sectorLocked()"
+        placeholder="Secteur : choisir un opérateur"
+        (valueChange)="sector.set($event)"
+      />
+    }
+  </ui-page-header>
 
-<section class="stats" aria-label="Synthèse des plantations">
-  @for (stat of stats(); track stat.label) {
-    <div class="stat">
-      <span class="stat__label">{{ stat.label }}</span>
-      <strong class="stat__value">{{ stat.value }}</strong>
-    </div>
-  }
-</section>
+  <section class="stats" aria-label="Synthèse des plantations">
+    @for (stat of stats(); track stat.label) {
+      <div class="stat">
+        <span class="stat__label">{{ stat.label }}</span>
+        <strong class="stat__value">{{ stat.value }}</strong>
+        @if (stat.hint) {
+          <span class="stat__hint">{{ stat.hint }}</span>
+        }
+      </div>
+    }
+  </section>
+</div>
+
+@if (rows().length) {
+  <section class="split">
+    @if (split().length > 1) {
+      <ui-card
+        [heading]="splitByOperator() ? 'Répartition par opérateur' : 'Répartition par secteur'"
+        subheading="Superficie en hectares. Un clic sur une ligne filtre la page."
+      >
+        <ul class="bars">
+          @for (row of split(); track row.key) {
+            <li>
+              <button type="button" class="bar" (click)="pickSplit(row.key)">
+                <span class="bar__name">{{ row.label }}</span>
+                <span class="bar__track" aria-hidden="true">
+                  <span
+                    class="bar__fill"
+                    [style.width.%]="(row.hectares * 100) / splitMax()"
+                  ></span>
+                </span>
+                <span class="bar__value num">
+                  {{ splitText(row) }}
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      </ui-card>
+    }
+    <ui-card heading="Par état" subheading="Nombre de plantations">
+      <div class="donut">
+        <div class="ring">
+          <svg
+            viewBox="0 0 140 140"
+            role="img"
+            [attr.aria-label]="stageSummary()"
+            focusable="false"
+          >
+            <circle class="ring__track" cx="70" cy="70" [attr.r]="radius" />
+            @for (arc of stageArcs(); track arc.label) {
+              <circle
+                class="ring__arc"
+                cx="70"
+                cy="70"
+                [attr.r]="radius"
+                [attr.stroke]="arc.color"
+                [attr.stroke-dasharray]="arc.dash"
+                [attr.stroke-dashoffset]="arc.offset"
+              />
+            }
+          </svg>
+          <div class="ring__center">
+            <strong class="num">{{ rows().length }}</strong>
+            <span>plantation{{ rows().length > 1 ? 's' : '' }}</span>
+          </div>
+        </div>
+        <ul class="legend">
+          @for (s of stages(); track s.label) {
+            <li>
+              <span class="dot" [style.background]="s.color"></span>
+              <span class="legend__name">{{ s.label }}</span>
+              <span class="num">{{ s.text }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    </ui-card>
+  </section>
+}
 
 <ui-card heading="Liste des plantations" [subheading]="count()">
   <ui-data-table
+    #table
     [columns]="columns()"
     [columnFilters]="true"
     [rows]="rows()"
@@ -44,7 +124,19 @@
         : 'Aucune plantation ne correspond à ce périmètre.'
     "
   >
-    @if (store.canManage()) {
+    @if (isAdministrator()) {
+      <div tableActions class="table-actions">
+        <button
+          ui-button
+          variant="primary"
+          type="button"
+          [disabled]="store.loading() || table.filteredRows().length === 0"
+          (click)="exportExcel(table.filteredRows())"
+        >
+          <ui-icon name="download" /> Exporter en Excel
+        </button>
+      </div>
+    } @else if (store.canManage()) {
       <div tableActions class="table-actions">
         <button
           ui-button

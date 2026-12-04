@@ -153,6 +153,9 @@ export class DataTableComponent<T extends { readonly id: string }> {
     );
   });
 
+  /** Lignes qui passent la recherche et les filtres de colonne, toutes pages confondues (pour un export). */
+  readonly filteredRows = computed(() => this.filtered());
+
   /** Lignes que la pagination compte : toutes celles du serveur, ou celles qui passent les filtres locaux. */
   protected readonly total = computed(() => this.serverTotal() ?? this.filtered().length);
 
