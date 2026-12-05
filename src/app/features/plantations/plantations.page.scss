@@ -160,18 +160,28 @@
   text-align: right;
 }
 
+/* La carte occupe toute la hauteur de la rangée : l'anneau et sa légende se centrent dans l'espace restant. */
+.state-card {
+  display: flex;
+  flex-direction: column;
+}
+
 .donut {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
+  align-content: center;
   align-items: center;
+  justify-content: flex-start;
   gap: 24px;
+  padding-top: 4px;
 }
 
 .ring {
   position: relative;
   flex: none;
-  width: 160px;
-  height: 160px;
+  width: 190px;
+  aspect-ratio: 1;
 
   svg {
     width: 100%;
@@ -200,13 +210,13 @@
   gap: 4px;
 
   strong {
-    font-size: 28px;
+    font-size: 32px;
     line-height: 1;
     letter-spacing: -0.02em;
   }
 
   span {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-500);
   }
 }
@@ -214,8 +224,8 @@
 .legend {
   display: flex;
   flex-direction: column;
-  flex: 1 1 160px;
-  gap: 14px;
+  flex: 1 1 170px;
+  gap: 18px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -224,7 +234,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    font-size: 14px;
+    font-size: 15px;
   }
 }
 

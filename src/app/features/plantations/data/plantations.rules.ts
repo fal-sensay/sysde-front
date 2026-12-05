@@ -5,6 +5,8 @@ import { STAGE_LABEL, type GeoGeometry, type Plantation } from './plantations.mo
 export interface PlantationFilter {
   readonly operator: string;
   readonly sector: string;
+  /** Numéro de lot (en texte) ou `ALL` ; absent : pas de filtre de lot. */
+  readonly lot?: string;
 }
 
 export const ALL = 'ALL';
@@ -16,7 +18,8 @@ export function applyFilter(
   return rows.filter(
     (p) =>
       (filter.operator === ALL || p.operator === filter.operator) &&
-      (filter.sector === ALL || `${p.operator}/${p.sectorCode}` === filter.sector),
+      (filter.sector === ALL || `${p.operator}/${p.sectorCode}` === filter.sector) &&
+      (filter.lot === undefined || filter.lot === ALL || String(p.lot) === filter.lot),
   );
 }
 

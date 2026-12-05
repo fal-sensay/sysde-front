@@ -14,10 +14,14 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.component';
 
 import type { ImportReport } from './data/plantations.models';
+import { reasonInFrench } from './data/plantations.import';
 import { PlantationsStore } from './state/plantations.store';
 
 export interface PlantationImportData {
+  /** Fichier envoyé au back (CSV ou GeoJSON ; un classeur Excel y arrive déjà converti en CSV). */
   readonly file: File;
+  /** Nom du fichier choisi par l'utilisateur, quand il diffère de `file` (classeur Excel converti). */
+  readonly source?: string;
 }
 
 /**
@@ -31,10 +35,10 @@ export interface PlantationImportData {
   template: `
     <ui-dialog-shell
       title="Importer des plantations"
-      subtitle="GeoJSON (FeatureCollection) ou CSV avec le contour en WKT."
+      subtitle="Modèle d’import (Excel), CSV, ou GeoJSON avec le contour."
     >
       <p class="file">
-        <strong>{{ file.name }}</strong>
+        <strong>{{ name }}</strong>
         <span>{{ size }}</span>
       </p>
       @if (running()) {
@@ -73,7 +77,7 @@ export interface PlantationImportData {
               @for (x of r.rejections; track x.line) {
                 <tr>
                   <td>{{ x.line }}</td>
-                  <td>{{ x.reason }}</td>
+                  <td>{{ reason(x.reason) }}</td>
                 </tr>
               }
             </tbody>
@@ -190,6 +194,8 @@ export class PlantationImportDialog {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly file = this.data.file;
+  protected readonly name = this.data.source ?? this.data.file.name;
+  protected readonly reason = reasonInFrench;
   protected readonly size = `${Math.max(1, Math.round(this.data.file.size / 1024)).toLocaleString('fr-FR')} Ko`;
   protected readonly report = signal<ImportReport | null>(null);
   protected readonly running = signal(true);

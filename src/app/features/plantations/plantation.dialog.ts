@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { CurrentUser } from '@core/auth/current-user';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.component';
 import { StatusPillComponent } from '@shared/ui/status-pill/status-pill.component';
@@ -26,7 +27,7 @@ import { PlantationsStore } from './state/plantations.store';
 /** Résultat de la fermeture : « edit » quand l'utilisateur demande à modifier la plantation. */
 export type PlantationDialogResult = 'edit';
 
-/** Fiche d'une plantation (tiroir) : lecture, affectation à une section pour le chef secteur, accès à la modification. */
+/** Fiche d'une plantation (tiroir) : lecture, et accès à la modification pour le chef secteur. */
 @Component({
   selector: 'sysde-plantation-dialog',
   imports: [ButtonComponent, DialogShellComponent, StatusPillComponent],
@@ -45,43 +46,6 @@ export type PlantationDialogResult = 'edit';
           Lot {{ p.lot }} · {{ p.sectionName ?? 'Non affectée' }}
         </ui-status-pill>
       </div>
-
-      @if (store.canAssign()) {
-        <section
-          class="assign"
-          [class.assign--todo]="!p.sectionId"
-          aria-label="Affectation à une section"
-        >
-          <div class="assign__head">
-            <label for="assign-section">Affectation à une section</label>
-            <span class="assign__state">{{ p.sectionName ?? 'Non affectée' }}</span>
-          </div>
-          <select
-            id="assign-section"
-            class="ui-input"
-            [value]="choice()"
-            (change)="choice.set($any($event.target).value)"
-          >
-            <option value="">Non affectée</option>
-            @for (s of sections(); track s.id) {
-              <option [value]="s.id">{{ s.name }}</option>
-            }
-          </select>
-          @if (sections().length === 0) {
-            <small>Aucune section dans le lot {{ p.lot }} : créez-en une dans Paramètres.</small>
-          }
-          <button
-            ui-button
-            variant="primary"
-            type="button"
-            [disabled]="choice() === (p.sectionId ?? '')"
-            [loading]="store.saving()"
-            (click)="save()"
-          >
-            Enregistrer
-          </button>
-        </section>
-      }
 
       <section class="figures" aria-label="Chiffres clés">
         <div class="figure">
@@ -221,7 +185,7 @@ export type PlantationDialogResult = 'edit';
           }
         }
         <button ui-button variant="secondary" type="button" (click)="ref.close()">Fermer</button>
-        @if (store.canManage()) {
+        @if (canEdit()) {
           <button ui-button variant="primary" type="button" (click)="ref.close('edit')">
             Modifier
           </button>
@@ -423,46 +387,6 @@ export type PlantationDialogResult = 'edit';
       background: var(--chart-green);
     }
 
-    .assign {
-      display: grid;
-      gap: 12px;
-      margin-bottom: 16px;
-      padding: 16px 18px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-xl);
-      background: var(--neutral-100);
-    }
-    .assign--todo {
-      border-color: var(--amber-100);
-      background: color-mix(in srgb, var(--amber-100) 45%, var(--paper));
-    }
-    .assign__head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .assign label {
-      font-size: 14px;
-      font-weight: 700;
-    }
-    .assign__state {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--ink-500);
-    }
-    .assign--todo .assign__state {
-      color: var(--amber-700);
-    }
-    .assign small {
-      color: var(--ink-500);
-      font-size: 12px;
-    }
-    .assign button {
-      justify-self: start;
-    }
-
     .actions {
       display: flex;
       flex: 1;
@@ -481,9 +405,12 @@ export type PlantationDialogResult = 'edit';
 export class PlantationDialog {
   protected readonly p = inject<Plantation>(DIALOG_DATA);
   protected readonly store = inject(PlantationsStore);
+  private readonly currentUser = inject(CurrentUser);
+  /** Modifier depuis la fiche : le chef secteur ; l'administrateur consulte et exporte seulement. */
+  protected readonly canEdit = computed(
+    () => this.store.canManage() && !this.currentUser.isAdministrator(),
+  );
   protected readonly ref = inject<DialogRef<PlantationDialogResult>>(DialogRef);
-  protected readonly sections = computed(() => this.store.sectionsOf(this.p));
-  protected readonly choice = signal(this.p.sectionId ?? '');
   private readonly destroyRef = inject(DestroyRef);
   protected readonly stageLabel = STAGE_LABEL[this.p.stage];
   protected readonly stageTone =
@@ -551,9 +478,5 @@ export class PlantationDialog {
   protected cardLabel(d: PlantationDetail): string {
     const type = d.idCardType ? ID_CARD_LABEL[d.idCardType] : '';
     return [type, d.idCardNumberMasked].filter(Boolean).join(' · ') || '—';
-  }
-
-  protected save(): void {
-    this.store.assign(this.p, this.choice() || null, () => this.ref.close());
   }
 }

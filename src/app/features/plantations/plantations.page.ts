@@ -15,6 +15,7 @@ import { CurrentUser } from '@core/auth/current-user';
 import { ToastService } from '@core/notifications/toast.service';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
+import { AreaChartComponent } from '@shared/ui/area-chart/area-chart.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { DataTableComponent, type TableColumn } from '@shared/ui/data-table/data-table.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
@@ -24,6 +25,7 @@ import {
 } from '@shared/ui/options-menu/options-menu.component';
 import { PeriodSelectComponent } from '@shared/ui/period-select/period-select.component';
 import { XLSX_MIME, buildXlsx, downloadBytes } from '@shared/util/xlsx';
+import { XlsxReadError, readXlsx } from '@shared/util/xlsx-read';
 import { formatDecimal, formatInteger, formatPercentRounded } from '@shared/util/format';
 
 import { STAGE_LABEL, type Plantation } from './data/plantations.models';
@@ -40,7 +42,8 @@ import {
 import { PlantationDeleteDialog } from './plantation-delete.dialog';
 import { PlantationDialog, type PlantationDialogResult } from './plantation.dialog';
 import { PlantationFormDialog, type PlantationFormData } from './plantation-form.dialog';
-import { PlantationImportDialog } from './plantation-import.dialog';
+import { PlantationImportDialog, type PlantationImportData } from './plantation-import.dialog';
+import { IMPORT_TEMPLATE_FILE, convertImportRows, importTemplate } from './data/plantations.import';
 import { PlantationsStore } from './state/plantations.store';
 
 const RADIUS = 56;
@@ -54,6 +57,7 @@ const UNASSIGNED = 'Non affectée';
 @Component({
   selector: 'sysde-plantations-page',
   imports: [
+    AreaChartComponent,
     ButtonComponent,
     CardComponent,
     DataTableComponent,
@@ -78,14 +82,20 @@ export class PlantationsPage {
   /** Hauteur du bloc figé (titre, filtres, chiffres) : la barre du tableau se fige juste dessous. */
   protected readonly blockHeight = signal(0);
 
-  protected readonly isAdministrator = this.currentUser.isAdministrator;
+  /** Importer et créer : le chef secteur ; l'administrateur n'a que l'export. */
+  protected readonly canCreate = computed(
+    () => this.store.canManage() && !this.currentUser.isAdministrator(),
+  );
 
   protected readonly operator = signal(ALL);
   protected readonly sector = signal(ALL);
+  protected readonly lot = signal(ALL);
 
   /** Qui voit tout choisit toujours l'opérateur ; les autres seulement s'ils en ont plusieurs. */
   protected readonly showOperator = computed(
-    () => this.currentUser.hasGlobalView() || this.store.operators().length > 1,
+    () =>
+      this.currentUser.hasGlobalView() ||
+      (!this.currentUser.isDepartmentHead() && this.store.operators().length > 1),
   );
 
   /** « Tous les opérateurs », puis chaque opérateur (ceux sans plantation compris). */
@@ -94,12 +104,34 @@ export class PlantationsPage {
     ...this.store.operators().map((o) => ({ value: o, label: o })),
   ]);
 
+  /** Le chef secteur choisit un lot de son secteur, à la place de l'opérateur. */
+  protected readonly showLot = computed(() => this.currentUser.isSectorHead());
+  /** « Tous les lots », puis chaque lot du secteur (référentiel et plantations reçues), par numéro croissant. */
+  protected readonly lotOptions = computed(() => {
+    const numbers = new Set([
+      ...this.store.lots().map((l) => l.number),
+      ...this.store.rows().map((p) => p.lot),
+    ]);
+    return [
+      { value: ALL, label: 'Tous les lots', dividerAfter: true },
+      ...[...numbers].sort((a, b) => a - b).map((n) => ({ value: String(n), label: `Lot ${n}` })),
+    ];
+  });
+
   /** Pour qui voit tout, le secteur n'a de sens qu'après le choix d'un opérateur. */
   protected readonly sectorLocked = computed(
     () => this.currentUser.hasGlobalView() && this.operator() === ALL,
   );
   protected readonly showSector = computed(
-    () => this.currentUser.hasGlobalView() || this.sectorOptions().length > 2,
+    () =>
+      this.currentUser.hasGlobalView() ||
+      this.currentUser.isDepartmentHead() ||
+      this.sectorOptions().length > 2,
+  );
+
+  /** Vrai quand la liste des secteurs mélange plusieurs opérateurs (il faut alors nommer l'opérateur). */
+  private readonly severalOperators = computed(
+    () => this.operator() === ALL && new Set(this.store.sectors().map((x) => x.operator)).size > 1,
   );
 
   /** Secteurs de l'opérateur choisi (tous, s'il n'y a pas de filtre d'opérateur). */
@@ -110,12 +142,16 @@ export class PlantationsPage {
       .filter((s) => this.operator() === ALL || s.operator === this.operator())
       .map((s) => ({
         value: s.key,
-        label: this.operator() === ALL ? `${s.operator} · ${s.code}` : `${s.code} · ${s.name}`,
+        label: this.severalOperators() ? `${s.operator} · ${s.code}` : `${s.code} · ${s.name}`,
       })),
   ]);
 
   protected readonly rows = computed(() =>
-    applyFilter(this.store.rows(), { operator: this.operator(), sector: this.sector() }),
+    applyFilter(this.store.rows(), {
+      operator: this.operator(),
+      sector: this.sector(),
+      lot: this.lot(),
+    }),
   );
   private readonly totals = computed(() => totalsOf(this.rows()));
 
@@ -175,10 +211,19 @@ export class PlantationsPage {
   );
   protected readonly split = computed(() => {
     if (!this.splitByOperator()) {
-      return shareBy(this.rows(), (p) => ({
+      const present = shareBy(this.rows(), (p) => ({
         key: `${p.operator}/${p.sectorCode}`,
         label: p.sectorName || p.sectorCode,
       }));
+      const missing = this.store
+        .sectors()
+        .filter(
+          (x) =>
+            (this.operator() === ALL || x.operator === this.operator()) &&
+            !present.some((r) => r.key === x.key),
+        )
+        .map((x) => ({ key: x.key, label: x.name || x.code, count: 0, hectares: 0, percent: 0 }));
+      return [...present, ...missing];
     }
     const present = shareBy(this.rows(), (p) => ({ key: p.operator, label: p.operator }));
     const missing = this.store
@@ -187,6 +232,62 @@ export class PlantationsPage {
       .map((o) => ({ key: o, label: o, count: 0, hectares: 0, percent: 0 }));
     return [...present, ...missing];
   });
+  /**
+   * Courbe du volume (hectares) : par lot pour le chef secteur (tous les lots de son secteur, quel que soit le lot
+   * choisi), par secteur pour les autres. Les lots et secteurs vides comptent pour 0.
+   */
+  protected readonly curve = computed(() => {
+    const byLot = this.currentUser.isSectorHead();
+    const points = byLot
+      ? this.lotPoints()
+      : [...this.split()]
+          .sort((a, b) => a.key.localeCompare(b.key, 'fr'))
+          .map((r) => ({
+            label: r.key.split('/')[1] ?? r.key,
+            detail: `Secteur ${r.key.split('/')[1] ?? ''} · ${r.label}`,
+            hectares: r.hectares,
+          }));
+    const round = (v: number): number => Math.round(v * 10) / 10;
+    return {
+      heading: byLot ? 'Volume par lot' : 'Volume par secteur',
+      subheading: byLot
+        ? `Superficie en hectares, lots du secteur ${this.currentUser.user().sector?.code ?? ''}`.trim()
+        : `Superficie en hectares, secteurs de ${this.curveOperator()}`,
+      labels: points.map((x) => x.label),
+      details: points.map((x) => x.detail),
+      series: [
+        {
+          name: 'Superficie',
+          tone: 'green' as const,
+          values: points.map((x) => round(x.hectares)),
+        },
+      ],
+      summary: `${byLot ? 'Superficie par lot' : 'Superficie par secteur'} : ${points
+        .map((x) => `${x.detail} : ${formatInteger(x.hectares)} ha`)
+        .join(', ')}`,
+    };
+  });
+
+  /** Un point par lot, du plus petit numéro au plus grand : les lots du référentiel, plus ceux des plantations. */
+  private readonly lotPoints = computed(() => {
+    const hectares = new Map<number, number>();
+    for (const l of this.store.lots()) {
+      hectares.set(l.number, 0);
+    }
+    for (const p of this.store.rows()) {
+      hectares.set(p.lot, (hectares.get(p.lot) ?? 0) + p.hectares);
+    }
+    return [...hectares.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([number, total]) => ({
+        label: String(number),
+        detail: `Lot ${number}`,
+        hectares: total,
+      }));
+  });
+  protected readonly curveOperator = computed(() =>
+    this.operator() === ALL ? this.currentUser.user().operator.acronym : this.operator(),
+  );
   protected readonly splitText = (row: { hectares: number; percent: number }): string =>
     `${formatInteger(row.hectares)} ha · ${row.percent} %`;
   protected readonly splitMax = computed(() => Math.max(1, ...this.split().map((r) => r.hectares)));
@@ -314,6 +415,7 @@ export class PlantationsPage {
     this.store.load();
     this.store.loadSections();
     this.store.loadOperators();
+    this.store.loadSectorCatalog();
   }
 
   /**
@@ -321,7 +423,11 @@ export class PlantationsPage {
    * de colonne du tableau, toutes pages confondues.
    */
   protected exportExcel(rows: readonly Plantation[]): void {
-    const operator = this.operator();
+    // Sans vue globale, « tous » ne désigne que l'opérateur de l'utilisateur : on le nomme.
+    const operator =
+      this.operator() === ALL && !this.currentUser.hasGlobalView()
+        ? this.currentUser.user().operator.acronym
+        : this.operator();
     const bytes = buildXlsx({
       name: operator === ALL ? 'Plantations' : `Plantations ${operator}`,
       header: EXPORT_HEADER,
@@ -343,11 +449,11 @@ export class PlantationsPage {
     this.sector.set(ALL);
   }
 
-  /** Entrées du menu Options d'une ligne : consulter pour tous, modifier et supprimer pour qui gère les plantations. */
+  /** Entrées du menu Options d'une ligne : consulter pour tous, modifier et supprimer pour le chef secteur (pas l'administrateur). */
   protected menu(): readonly OptionItem[] {
     return [
       { id: 'view', label: 'Consulter', icon: 'eye' },
-      ...(this.store.canManage()
+      ...(this.canCreate()
         ? ([
             { id: 'edit', label: 'Modifier', icon: 'edit' },
             { id: 'delete', label: 'Supprimer', icon: 'trash' },
@@ -379,22 +485,51 @@ export class PlantationsPage {
   }
 
   /** Choix du fichier d'import : la fenêtre simule d'abord, puis demande confirmation. */
-  protected onFile(event: Event): void {
+  /** Télécharge le modèle d'import (Excel) : feuille à remplir et notice. */
+  protected downloadTemplate(): void {
+    const [sheet, notice] = importTemplate();
+    downloadBytes(buildXlsx(sheet, notice), IMPORT_TEMPLATE_FILE, XLSX_MIME);
+  }
+
+  protected async onFile(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file) {
       return;
     }
-    if (!/\.(csv|geojson|json)$/i.test(file.name)) {
-      this.toast.show('Choisissez un fichier CSV ou GeoJSON.', 'error');
+    if (!/\.(xlsx|csv|geojson|json)$/i.test(file.name)) {
+      this.toast.show('Choisissez un classeur Excel (.xlsx), un CSV ou un GeoJSON.', 'error');
       return;
     }
     if (file.size > MAX_IMPORT_BYTES) {
       this.toast.show('Le fichier dépasse 25 Mo.', 'error');
       return;
     }
-    this.dialog.open(PlantationImportDialog, this.panel<{ file: File }>({ file }));
+    if (!/\.xlsx$/i.test(file.name)) {
+      this.dialog.open(PlantationImportDialog, this.panel<PlantationImportData>({ file }));
+      return;
+    }
+    // Classeur Excel : contrôlé d'après le modèle, puis converti en CSV pour le back (qui ne change pas).
+    try {
+      const converted = convertImportRows(await readXlsx(file));
+      if (!converted.ok) {
+        this.toast.show(converted.errors.join(' '), 'error', 12000);
+        return;
+      }
+      const csv = new File([converted.csv], file.name.replace(/\.xlsx$/i, '.csv'), {
+        type: 'text/csv',
+      });
+      this.dialog.open(
+        PlantationImportDialog,
+        this.panel<PlantationImportData>({ file: csv, source: file.name }),
+      );
+    } catch (error) {
+      this.toast.show(
+        error instanceof XlsxReadError ? error.message : 'Ce classeur Excel est illisible.',
+        'error',
+      );
+    }
   }
 
   /** Barre latérale à droite (comme la fiche et les écrans de Paramètres) : le formulaire est long. */

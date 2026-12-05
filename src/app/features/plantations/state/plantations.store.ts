@@ -39,6 +39,8 @@ export class PlantationsStore {
   private readonly _lots = signal<readonly LotRef[]>([]);
   private readonly _sectors = signal<readonly SectorRef[]>([]);
   private readonly _operatorRefs = signal<readonly string[]>([]);
+  /** Secteurs du référentiel dans le périmètre du chef de département (même sans plantation). */
+  private readonly _sectorCatalog = signal<readonly { code: string; name: string }[]>([]);
 
   readonly rows = this._rows.asReadonly();
   readonly loading = this._loading.asReadonly();
@@ -78,6 +80,14 @@ export class PlantationsStore {
         name: p.sectorName,
       });
     }
+    // Le chef de département voit tous les secteurs de son opérateur, y compris ceux sans plantation.
+    const own = this.currentUser.user().operator.acronym;
+    for (const c of this._sectorCatalog()) {
+      const key = `${own}/${c.code}`;
+      if (!seen.has(key)) {
+        seen.set(key, { operator: own, code: c.code, name: c.name });
+      }
+    }
     return [...seen.entries()]
       .map(([key, s]) => ({ key, ...s }))
       .sort((a, b) => a.key.localeCompare(b.key));
@@ -99,6 +109,22 @@ export class PlantationsStore {
           this._failed.set(true);
           this._loading.set(false);
         },
+      });
+  }
+
+  /** Charge les secteurs de l'opérateur du chef de département (le serveur limite à son périmètre). */
+  loadSectorCatalog(): void {
+    if (!this.currentUser.isDepartmentHead()) {
+      return;
+    }
+    this.settings.sectors
+      .list()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (sectors) =>
+          this._sectorCatalog.set(sectors.map((x) => ({ code: x.code, name: x.name }))),
+        // Sans le référentiel, la liste se limite aux secteurs des plantations reçues.
+        error: () => this._sectorCatalog.set([]),
       });
   }
 

@@ -10,6 +10,16 @@
         (valueChange)="chooseOperator($event)"
       />
     }
+    @if (showLot()) {
+      <ui-period-select
+        label="Lot"
+        icon="layers"
+        [labelled]="true"
+        [options]="lotOptions()"
+        [value]="lot()"
+        (valueChange)="lot.set($event)"
+      />
+    }
     @if (showSector()) {
       <ui-period-select
         label="Secteur"
@@ -39,7 +49,7 @@
 
 @if (rows().length) {
   <section class="split">
-    @if (split().length > 1) {
+    @if (splitByOperator() && split().length > 1) {
       <ui-card
         [heading]="splitByOperator() ? 'Répartition par opérateur' : 'Répartition par secteur'"
         subheading="Superficie en hectares. Un clic sur une ligne filtre la page."
@@ -64,7 +74,20 @@
         </ul>
       </ui-card>
     }
-    <ui-card heading="Par état" subheading="Nombre de plantations">
+    @if (!splitByOperator()) {
+      <ui-card [heading]="curve().heading" [subheading]="curve().subheading">
+        <ui-area-chart
+          [ariaLabel]="curve().summary"
+          unit="ha"
+          [intervals]="3"
+          [height]="230"
+          [labels]="curve().labels"
+          [details]="curve().details"
+          [series]="curve().series"
+        />
+      </ui-card>
+    }
+    <ui-card class="state-card" heading="Par état" subheading="Nombre de plantations">
       <div class="donut">
         <div class="ring">
           <svg
@@ -124,20 +147,17 @@
         : 'Aucune plantation ne correspond à ce périmètre.'
     "
   >
-    @if (isAdministrator()) {
-      <div tableActions class="table-actions">
-        <button
-          ui-button
-          variant="primary"
-          type="button"
-          [disabled]="store.loading() || table.filteredRows().length === 0"
-          (click)="exportExcel(table.filteredRows())"
-        >
-          <ui-icon name="download" /> Exporter en Excel
-        </button>
-      </div>
-    } @else if (store.canManage()) {
-      <div tableActions class="table-actions">
+    <div tableActions class="table-actions">
+      <button
+        ui-button
+        [variant]="canCreate() ? 'secondary' : 'primary'"
+        type="button"
+        [disabled]="store.loading() || table.filteredRows().length === 0"
+        (click)="exportExcel(table.filteredRows())"
+      >
+        <ui-icon name="download" /> Exporter en Excel
+      </button>
+      @if (canCreate()) {
         <button
           ui-button
           variant="secondary"
@@ -147,6 +167,9 @@
         >
           <ui-icon name="upload" /> Importer des plantations
         </button>
+        <button ui-button variant="secondary" type="button" (click)="downloadTemplate()">
+          <ui-icon name="download" /> Modèle d’import
+        </button>
         <button ui-button variant="primary" type="button" (click)="create()">
           <ui-icon name="plus" /> Nouvelle plantation
         </button>
@@ -154,13 +177,13 @@
           #file
           type="file"
           class="file"
-          accept=".csv,.geojson,.json,text/csv,application/geo+json,application/json"
-          aria-label="Choisir un fichier CSV ou GeoJSON de plantations"
+          accept=".xlsx,.csv,.geojson,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/geo+json,application/json"
+          aria-label="Choisir un classeur Excel, un CSV ou un GeoJSON de plantations"
           tabindex="-1"
           (change)="onFile($event)"
         />
-      </div>
-    }
+      }
+    </div>
   </ui-data-table>
 </ui-card>
 

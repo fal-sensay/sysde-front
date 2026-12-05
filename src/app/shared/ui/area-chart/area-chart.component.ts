@@ -30,7 +30,7 @@ interface Layout {
   readonly bottom: number;
 }
 
-const HEIGHT = 300;
+const DEFAULT_HEIGHT = 300;
 
 /**
  * Graphique en aires lissées, dessiné à la main en SVG (aucune dépendance).
@@ -44,6 +44,7 @@ const HEIGHT = 300;
     role: 'group',
     tabindex: '0',
     '[attr.aria-label]': 'ariaLabel()',
+    '[style.min-height.px]': 'height()',
     '(keydown)': 'onKeydown($event)',
     '(blur)': 'active.set(null)',
     '(pointerleave)': 'active.set(null)',
@@ -93,6 +94,10 @@ const HEIGHT = 300;
           <path class="line" [attr.d]="shape.line" [attr.stroke]="shape.color" />
         }
 
+        @if (singlePoint(); as one) {
+          <circle class="dot" [attr.cx]="one.x" [attr.cy]="one.y" r="5" [attr.stroke]="one.color" />
+        }
+
         @if (cursor(); as c) {
           <line
             class="cursor"
@@ -138,7 +143,7 @@ const HEIGHT = 300;
       <tbody>
         @for (label of labels(); track $index; let row = $index) {
           <tr>
-            <th scope="row">{{ label }}</th>
+            <th scope="row">{{ details()[row] ?? label }}</th>
             @for (s of series(); track s.name) {
               <td>{{ format(s.values[row]) }}</td>
             }
@@ -152,11 +157,17 @@ const HEIGHT = 300;
 export class AreaChartComponent {
   readonly labels = input.required<readonly string[]>();
   readonly series = input.required<readonly AreaSeries[]>();
+  /** Intitulé complet de chaque point (infobulle, tableau), quand l'étiquette de l'axe est abrégée. */
+  readonly details = input<readonly string[]>([]);
   readonly ariaLabel = input.required<string>();
   /** Unité ajoutée aux valeurs de l'infobulle (ex. « t »). */
   readonly unit = input('');
   /** Valeur minimale du haut de l'axe : évite des graduations décimales pour de petits effectifs. */
   readonly minTop = input(0);
+  /** Nombre d'intervalles de l'axe vertical (4 par défaut) ; il y a une ligne de plus que d'intervalles, celle du zéro. */
+  readonly intervals = input(4);
+  /** Hauteur du graphique, en pixels. */
+  readonly height = input(DEFAULT_HEIGHT);
 
   protected readonly active = signal<number | null>(null);
 
@@ -166,7 +177,7 @@ export class AreaChartComponent {
 
   protected readonly layout = computed<Layout>(() => ({
     width: this.size().width,
-    height: HEIGHT,
+    height: this.height(),
     left: 48,
     right: 12,
     top: 12,
@@ -175,7 +186,7 @@ export class AreaChartComponent {
 
   private readonly scale = computed(() => {
     const max = Math.max(0, ...this.series().flatMap((s) => s.values));
-    return niceScale(Math.max(max, this.minTop()), 4);
+    return niceScale(Math.max(max, this.minTop()), this.intervals());
   });
 
   private readonly plot = computed(() => {
@@ -213,6 +224,19 @@ export class AreaChartComponent {
     }),
   );
 
+  /** Avec un seul point, aucune ligne n'est tracée : on le marque d'un cercle. */
+  protected readonly singlePoint = computed(() => {
+    const first = this.series()[0];
+    if (this.labels().length !== 1 || !first) {
+      return null;
+    }
+    return {
+      x: this.xAt(0),
+      y: this.yAt(first.values[0] ?? 0),
+      color: CHART_COLOR_VAR[first.tone],
+    };
+  });
+
   protected readonly ticks = computed(() =>
     this.scale().ticks.map((value) => ({
       value,
@@ -241,7 +265,7 @@ export class AreaChartComponent {
     const tipWidth = 190;
     return {
       x,
-      label: this.labels()[index] ?? '',
+      label: this.details()[index] ?? this.labels()[index] ?? '',
       tipLeft: Math.min(Math.max(x + 14, 0), Math.max(0, width - tipWidth)),
       dots: this.series().map((s) => {
         const value = s.values[index] ?? 0;

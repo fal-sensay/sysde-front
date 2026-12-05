@@ -10,6 +10,8 @@ export interface XlsxSheet {
   readonly rows: readonly (readonly XlsxCell[])[];
   /** Largeur de chaque colonne, en caractères ; à défaut déduite du contenu. */
   readonly widths?: readonly number[];
+  /** Colonnes (base 0) au format texte : Excel n'y supprime pas les zéros de tête d'un numéro de téléphone. */
+  readonly textColumns?: readonly number[];
 }
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -76,7 +78,7 @@ function sheetName(name: string): string {
   );
 }
 
-function cellXml(ref: string, cell: XlsxCell, style: number): string {
+function cellXml(ref: string, cell: XlsxCell, style: number, textStyle = 0): string {
   const s = style ? ` s="${style}"` : '';
   if (cell === null || cell === undefined || cell === '') {
     return style ? `<c r="${ref}"${s}/>` : '';
@@ -85,7 +87,7 @@ function cellXml(ref: string, cell: XlsxCell, style: number): string {
     return `<c r="${ref}"${s}><v>${cell}</v></c>`;
   }
   const text = xmlText(String(cell));
-  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`;
+  return `<c r="${ref}"${s || (textStyle ? ` s="${textStyle}"` : '')} t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`;
 }
 
 function worksheetXml(sheet: XlsxSheet): string {
@@ -105,7 +107,9 @@ function worksheetXml(sheet: XlsxSheet): string {
     .map((row, r) => {
       const cells = row
         .slice(0, columns)
-        .map((cell, i) => cellXml(`${columnName(i)}${r + 2}`, cell, 0))
+        .map((cell, i) =>
+          cellXml(`${columnName(i)}${r + 2}`, cell, 0, sheet.textColumns?.includes(i) ? 2 : 0),
+        )
         .join('');
       return `<row r="${r + 2}">${cells}</row>`;
     })
@@ -115,7 +119,12 @@ function worksheetXml(sheet: XlsxSheet): string {
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
-    `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` +
+    `<cols>${widths
+      .map((w, i) => {
+        const text = sheet.textColumns?.includes(i) ? ' style="2"' : '';
+        return `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"${text}/>`;
+      })
+      .join('')}</cols>` +
     `<sheetData><row r="1">${head}</row>${body}</sheetData>` +
     `<autoFilter ref="A1:${last}"/>` +
     '</worksheet>'
@@ -130,8 +139,9 @@ const STYLES_XML =
   '<fill><patternFill patternType="solid"><fgColor rgb="FFDFF3E6"/><bgColor indexed="64"/></patternFill></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>' +
+  '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+  '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
   '</styleSheet>';
 
 interface ZipEntry {
@@ -223,13 +233,15 @@ export function zip(entries: readonly ZipEntry[]): Uint8Array {
   return out;
 }
 
-/** Classeur .xlsx (octets) d'une feuille. */
-export function buildXlsx(sheet: XlsxSheet): Uint8Array {
+/** Classeur .xlsx (octets) : une ou plusieurs feuilles ; la première est celle que lit l'import. */
+export function buildXlsx(sheet: XlsxSheet, ...more: readonly XlsxSheet[]): Uint8Array {
+  const sheets = [sheet, ...more];
   const text = (name: string, content: string): ZipEntry => ({
     name,
     data: ENCODER.encode(content),
   });
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   return zip([
     text(
       '[Content_Types].xml',
@@ -237,30 +249,45 @@ export function buildXlsx(sheet: XlsxSheet): Uint8Array {
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
         '<Default Extension="xml" ContentType="application/xml"/>' +
         '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        sheets
+          .map(
+            (_, i) =>
+              `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+          )
+          .join('') +
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
         '</Types>',
     ),
     text(
       '_rels/.rels',
       `${xml}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        `<Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/>` +
         '</Relationships>',
     ),
     text(
       'xl/workbook.xml',
-      `${xml}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
-        `<sheets><sheet name="${xmlText(sheetName(sheet.name))}" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+      `${xml}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${rel}">` +
+        `<sheets>${sheets
+          .map(
+            (s, i) =>
+              `<sheet name="${xmlText(sheetName(s.name))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`,
+          )
+          .join('')}</sheets></workbook>`,
     ),
     text(
       'xl/_rels/workbook.xml.rels',
       `${xml}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
-        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        sheets
+          .map(
+            (_, i) =>
+              `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`,
+          )
+          .join('') +
+        `<Relationship Id="rId${sheets.length + 1}" Type="${rel}/styles" Target="styles.xml"/>` +
         '</Relationships>',
     ),
     text('xl/styles.xml', STYLES_XML),
-    text('xl/worksheets/sheet1.xml', worksheetXml(sheet)),
+    ...sheets.map((s, i) => text(`xl/worksheets/sheet${i + 1}.xml`, worksheetXml(s))),
   ]);
 }
 

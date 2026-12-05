@@ -26,6 +26,15 @@ describe('plantations.rules', () => {
     expect(one.every((p) => p.sectorCode === saph[0]?.sectorCode)).toBe(true);
   });
 
+  it('filtre par lot', () => {
+    const lot = String(rows[0]!.lot);
+    const kept = applyFilter(rows, { operator: ALL, sector: ALL, lot });
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((p) => String(p.lot) === lot)).toBe(true);
+    expect(applyFilter(rows, { operator: ALL, sector: ALL, lot: ALL })).toHaveLength(rows.length);
+    expect(applyFilter(rows, { operator: ALL, sector: ALL })).toHaveLength(rows.length);
+  });
+
   it('totalise les plantations', () => {
     const t = totalsOf(rows);
     expect(t.count).toBe(rows.length);
