@@ -37,7 +37,10 @@
   <section class="stats" aria-label="Synthèse des plantations">
     @for (stat of stats(); track stat.label) {
       <div class="stat">
-        <span class="stat__label">{{ stat.label }}</span>
+        <div class="stat__head">
+          <span class="stat__label">{{ stat.label }}</span>
+          <ui-icon-tile [icon]="stat.icon" [tone]="stat.tone" />
+        </div>
         <strong class="stat__value">{{ stat.value }}</strong>
         @if (stat.hint) {
           <span class="stat__hint">{{ stat.hint }}</span>

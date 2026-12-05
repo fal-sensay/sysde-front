@@ -14,6 +14,7 @@ import {
 import { CurrentUser } from '@core/auth/current-user';
 import { ToastService } from '@core/notifications/toast.service';
 import { ButtonComponent } from '@shared/ui/button/button.component';
+import { IconTileComponent } from '@shared/ui/icon-tile/icon-tile.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
 import { AreaChartComponent } from '@shared/ui/area-chart/area-chart.component';
 import { CardComponent } from '@shared/ui/card/card.component';
@@ -62,6 +63,7 @@ const UNASSIGNED = 'Non affectée';
     CardComponent,
     DataTableComponent,
     IconComponent,
+    IconTileComponent,
     OptionsMenuComponent,
     PageHeaderComponent,
     PeriodSelectComponent,
@@ -91,11 +93,13 @@ export class PlantationsPage {
   protected readonly sector = signal(ALL);
   protected readonly lot = signal(ALL);
 
-  /** Qui voit tout choisit toujours l'opérateur ; les autres seulement s'ils en ont plusieurs. */
+  /** Qui voit tout choisit toujours l'opérateur ; les chefs de département et de secteur n'en ont pas (un seul opérateur) ; les autres seulement s'ils en ont plusieurs. */
   protected readonly showOperator = computed(
     () =>
       this.currentUser.hasGlobalView() ||
-      (!this.currentUser.isDepartmentHead() && this.store.operators().length > 1),
+      (!this.currentUser.isDepartmentHead() &&
+        !this.currentUser.isSectorHead() &&
+        this.store.operators().length > 1),
   );
 
   /** « Tous les opérateurs », puis chaque opérateur (ceux sans plantation compris). */
@@ -176,6 +180,8 @@ export class PlantationsPage {
     return [
       {
         label: 'Plantations',
+        icon: 'leaf' as const,
+        tone: 'green' as const,
         value: formatInteger(t.count),
         hint:
           this.operator() === ALL
@@ -186,14 +192,24 @@ export class PlantationsPage {
               ? `${formatPercentRounded(t.count / all)} de l’ensemble`
               : '',
       },
-      { label: 'Planteurs', value: formatInteger(t.planters), hint: '' },
+      {
+        label: 'Planteurs',
+        icon: 'users' as const,
+        tone: 'violet' as const,
+        value: formatInteger(t.planters),
+        hint: '',
+      },
       {
         label: 'Superficie',
+        icon: 'map' as const,
+        tone: 'green' as const,
         value: `${formatInteger(t.hectares)} ha`,
         hint: t.count ? `${formatDecimal(t.averageHectares)} ha en moyenne` : '',
       },
       {
         label: 'Géolocalisées',
+        icon: 'pin' as const,
+        tone: 'violet' as const,
         value: formatPercentRounded(t.geolocatedRate),
         hint: t.count ? `${formatInteger(t.geolocated)} sur ${formatInteger(t.count)}` : '',
       },
