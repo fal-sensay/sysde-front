@@ -25,6 +25,7 @@ import {
   type OptionItem,
 } from '@shared/ui/options-menu/options-menu.component';
 import { PeriodSelectComponent } from '@shared/ui/period-select/period-select.component';
+import { wholePercents } from '@shared/util/percent';
 import { XLSX_MIME, buildXlsx, downloadBytes } from '@shared/util/xlsx';
 import { XlsxReadError, readXlsx } from '@shared/util/xlsx-read';
 import { formatDecimal, formatInteger, formatPercentRounded } from '@shared/util/format';
@@ -38,7 +39,6 @@ import {
   exportRows,
   shareBy,
   totalsOf,
-  wholePercents,
 } from './data/plantations.rules';
 import { PlantationDeleteDialog } from './plantation-delete.dialog';
 import { PlantationDialog, type PlantationDialogResult } from './plantation.dialog';

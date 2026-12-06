@@ -6,6 +6,7 @@ import { APP_CONFIG } from '@core/config/app-config';
 import { todayIso } from '@shared/util/dates';
 
 import { bySector } from './department-report.calculations';
+import type { AnalysisCell, DepartmentAnalysis } from './department-analysis.models';
 import { DEMO_DEPARTMENT_REPORT } from './department-report.demo';
 import type { ReportSector } from './department-report.models';
 import { byOperator } from './national-report.calculations';
@@ -32,6 +33,14 @@ export abstract class ReportingApi {
   abstract department(): Observable<DepartmentReport>;
   /** Opérateurs et leurs chiffres, mois par mois. */
   abstract national(): Observable<NationalReport>;
+  /** Activités d'un secteur du chef de département pour un mois (AAAA-MM), par lot, poste et famille d'activité. */
+  abstract departmentAnalysis(sectorId: string, month: string): Observable<DepartmentAnalysis>;
+}
+
+interface AnalysisDto {
+  readonly sectorId: string;
+  readonly lots: readonly number[];
+  readonly cells: readonly (Omit<AnalysisCell, 'lot'> & { readonly lot?: number })[];
 }
 
 // ------------------------------------------------------------------ formats du back
@@ -222,6 +231,20 @@ export class HttpReportingApi extends ReportingApi {
     }).pipe(map(({ operators, months }): NationalReport => ({ today, operators, months })));
   }
 
+  departmentAnalysis(sectorId: string, month: string): Observable<DepartmentAnalysis> {
+    return this.http
+      .get<AnalysisDto>('/reporting/departement/analyse', {
+        params: { secteurId: sectorId, du: month, au: month },
+      })
+      .pipe(
+        map((dto) => ({
+          sectorId: dto.sectorId,
+          lots: dto.lots,
+          cells: dto.cells.map((c): AnalysisCell => ({ ...c, lot: c.lot ?? null })),
+        })),
+      );
+  }
+
   /** Une synthèse par mois, de janvier au mois en cours (le back calcule, le front compare). */
   private months(path: string, today: string): Observable<MonthlySynthesis> {
     const months = monthsUntil(today);
@@ -239,6 +262,24 @@ export class HttpReportingApi extends ReportingApi {
 
 const LATENCY_MS = 250;
 
+/** Analyse de démonstration : trois lots, cinq postes, trois familles, chiffres stables d'un mois à l'autre à un point près. */
+export function demoAnalysis(sectorId: string, month: string): DepartmentAnalysis {
+  const shift = Number(month.slice(5, 7)) % 3;
+  const cells: AnalysisCell[] = [];
+  (['CO', 'MO', 'CF', 'FS', 'ES'] as const).forEach((profile, p) => {
+    (['VISITE', 'FORMATION', 'RENCONTRE'] as const).forEach((category, f) => {
+      [1, 2, 3].forEach((lot) => {
+        const planned = 2 + ((lot * 3 + p * 2 + f + shift) % 6);
+        const late = (lot + p + f) % 4 === 0 ? 1 : 0;
+        const remaining = (lot * 2 + p + f) % 3 === 0 ? 1 : 0;
+        const done = Math.max(0, planned - late - remaining);
+        cells.push({ lot, profile, category, planned, done, late });
+      });
+    });
+  });
+  return { sectorId, lots: [1, 2, 3], cells };
+}
+
 /** Données de démonstration : les activités sont agrégées ici comme le fait le back. */
 @Injectable({ providedIn: 'root' })
 export class DemoReportingApi extends ReportingApi {
@@ -255,6 +296,10 @@ export class DemoReportingApi extends ReportingApi {
       ]),
     );
     return of({ today: data.today, sectors: data.sectors, months }).pipe(delay(LATENCY_MS));
+  }
+
+  departmentAnalysis(sectorId: string, month: string): Observable<DepartmentAnalysis> {
+    return of(demoAnalysis(sectorId, month)).pipe(delay(LATENCY_MS));
   }
 
   national(): Observable<NationalReport> {

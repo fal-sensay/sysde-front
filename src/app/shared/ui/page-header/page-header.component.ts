@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 @Component({
   selector: 'ui-page-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'ui-page-header' },
+  host: { class: 'ui-page-header', '[class.ui-page-header--end]': 'actionsEnd()' },
   template: `
     <div>
       <h1 class="title">{{ title() }}</h1>
@@ -39,6 +39,10 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       align-items: center;
       gap: 10px;
     }
+    :host(.ui-page-header--end) .actions {
+      margin-left: auto;
+      justify-content: flex-end;
+    }
     .actions:empty {
       display: none;
     }
@@ -47,4 +51,6 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class PageHeaderComponent {
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
+  /** Les actions se placent à droite, même quand elles passent sous le titre faute de place. */
+  readonly actionsEnd = input(false);
 }

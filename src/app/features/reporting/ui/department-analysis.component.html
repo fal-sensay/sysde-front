@@ -1,0 +1,210 @@
+@if (empty()) {
+  <ui-card heading="Aucune activité prévue" [subheading]="scope()">
+    <p class="muted">
+      Aucune activité validée au planning pour cette sélection et cette période. Choisissez un autre
+      mois ou un autre lot.
+    </p>
+  </ui-card>
+} @else {
+  <section class="kpis" aria-label="Synthèse des activités">
+    @for (card of cards(); track card.label) {
+      <div class="kpi">
+        <div class="kpi__head">
+          <span class="kpi__label">{{ card.label }}</span>
+          <ui-icon-tile [icon]="card.icon" [tone]="card.tone" />
+        </div>
+        <strong
+          class="kpi__value num"
+          [class.kpi__value--ok]="card.color === 'ok'"
+          [class.kpi__value--bad]="card.color === 'bad'"
+        >
+          {{ card.value }}
+        </strong>
+        <span class="kpi__hint">{{ card.hint }}</span>
+      </div>
+    }
+  </section>
+
+  <div class="row row--1-2">
+    <ui-card heading="Taux de réalisation" [subheading]="scope()">
+      <div class="ring-block">
+        <div class="ring">
+          <svg viewBox="0 0 140 140" role="img" [attr.aria-label]="ringLabel()" focusable="false">
+            <circle class="ring__track" cx="70" cy="70" [attr.r]="radius" />
+            @for (arc of arcs(); track arc.id) {
+              <circle
+                class="ring__arc"
+                cx="70"
+                cy="70"
+                [attr.r]="radius"
+                [attr.stroke]="arc.color"
+                [attr.stroke-dasharray]="arc.dash"
+                [attr.stroke-dashoffset]="arc.offset"
+              />
+            }
+          </svg>
+          <div class="ring__center">
+            <strong class="num">{{ rateText() }}</strong>
+            <span>réalisé</span>
+          </div>
+        </div>
+        <ul class="legend">
+          @for (row of legend(); track row.id) {
+            <li>
+              <span class="dot" [style.background]="row.color"></span>
+              <span class="legend__name">{{ row.label }}</span>
+              <span class="num">{{ row.count }} · {{ row.percent }} %</span>
+            </li>
+          }
+        </ul>
+      </div>
+      @if (delta(); as d) {
+        <p class="delta" [class.delta--down]="d.points < 0">
+          @if (d.points === 0) {
+            = Stable {{ d.text }}
+          } @else {
+            {{ d.points < 0 ? '▼' : '▲' }} {{ d.points < 0 ? -d.points : d.points }} point{{
+              d.points === 1 || d.points === -1 ? '' : 's'
+            }}
+            {{ d.text }}
+          }
+        </p>
+      }
+    </ui-card>
+
+    <ui-card
+      heading="Par famille d’activité"
+      [subheading]="'Réalisées, en retard et restantes · ' + scope()"
+    >
+      <ul class="families">
+        @for (f of view().families; track f.key) {
+          <li class="family">
+            <div class="family__name">
+              <strong>{{ f.label }}</strong>
+              <span>{{ f.planned }} prévues</span>
+            </div>
+            <div class="family__body">
+              <div
+                class="seg"
+                role="img"
+                [attr.aria-label]="
+                  f.label +
+                  ' : ' +
+                  f.done +
+                  ' réalisées, ' +
+                  f.late +
+                  ' en retard, ' +
+                  f.remaining +
+                  ' restantes'
+                "
+              >
+                <span class="seg__done" [style.flex-grow]="f.done"></span>
+                <span class="seg__late" [style.flex-grow]="f.late"></span>
+                <span class="seg__rest" [style.flex-grow]="f.remaining"></span>
+              </div>
+              <p class="family__nums num">
+                <span
+                  ><b>{{ f.done }}</b> réalisées · {{ f.split.done }} %</span
+                >
+                <span
+                  ><b>{{ f.late }}</b> en retard · {{ f.split.late }} %</span
+                >
+                <span
+                  ><b>{{ f.remaining }}</b> restantes · {{ f.split.remaining }} %</span
+                >
+              </p>
+            </div>
+          </li>
+        }
+      </ul>
+      <p class="keys">
+        <span><i class="dot dot--done"></i> Réalisées</span>
+        <span><i class="dot dot--late"></i> En retard</span>
+        <span><i class="dot dot--rest"></i> Restantes</span>
+      </p>
+    </ui-card>
+  </div>
+
+  <div class="row row--1-2">
+    <ui-card [heading]="unitHeading()" [subheading]="unitHint()">
+      <ul class="lots">
+        @for (u of view().units; track u.key) {
+          <li>
+            <button
+              type="button"
+              class="lot"
+              [class.lot--on]="isSelected(u.key)"
+              [attr.aria-pressed]="isSelected(u.key)"
+              (click)="unitPicked.emit(u.key)"
+            >
+              <b class="lot__name">{{ u.label }}</b>
+              <span class="bar" aria-hidden="true">
+                <span
+                  class="bar__fill"
+                  [attr.data-tone]="u.tone"
+                  [style.width.%]="(u.rate ?? 0) * 100"
+                ></span>
+              </span>
+              <b class="num" [attr.data-tone]="u.tone">{{ rateOf(u.rate) }}</b>
+              <span class="sr">{{ toneLabel[u.tone] }}</span>
+            </button>
+          </li>
+        }
+        <li class="lot lot--sector">
+          <b class="lot__name">{{ totalLabel() }}</b>
+          <span class="bar" aria-hidden="true">
+            <span
+              class="bar__fill"
+              data-tone="green"
+              [style.width.%]="(view().sectorRate ?? 0) * 100"
+            ></span>
+          </span>
+          <b class="num">{{ rateOf(view().sectorRate) }}</b>
+        </li>
+      </ul>
+      <p class="muted muted--small">À jour ≥ 90 % · léger retard ≥ 75 % · en retard en dessous.</p>
+    </ui-card>
+
+    <ui-card
+      heading="Par poste"
+      [subheading]="'Part de ses activités prévues : réalisées, en retard, restantes · ' + scope()"
+    >
+      <div class="table-wrap">
+        <table class="posts">
+          <caption class="sr">
+            Réalisation par poste
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Poste</th>
+              <th scope="col" class="posts__bar">Répartition</th>
+              <th scope="col">Réalisées</th>
+              <th scope="col">En retard</th>
+              <th scope="col">Restantes</th>
+              <th scope="col" class="end">Prévues</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of view().posts; track p.key) {
+              <tr>
+                <th scope="row">{{ p.label }}</th>
+                <td class="posts__bar">
+                  <div class="seg seg--thin" aria-hidden="true">
+                    <span class="seg__done" [style.flex-grow]="p.done"></span>
+                    <span class="seg__late" [style.flex-grow]="p.late"></span>
+                    <span class="seg__rest" [style.flex-grow]="p.remaining"></span>
+                  </div>
+                </td>
+                <td class="num ok">{{ p.split.done }} %</td>
+                <td class="num bad">{{ p.split.late }} %</td>
+                <td class="num">{{ p.split.remaining }} %</td>
+                <td class="num end">{{ p.planned }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="muted muted--small">Chaque ligne fait 100 % des activités prévues de ce poste.</p>
+    </ui-card>
+  </div>
+}

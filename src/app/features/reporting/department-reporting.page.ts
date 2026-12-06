@@ -1,21 +1,43 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 
+import { forkJoin, map, of, type Observable } from 'rxjs';
+
+import { CurrentUser } from '@core/auth/current-user';
 import { toApiError } from '@core/http/api-error';
 import { ToastService } from '@core/notifications/toast.service';
-import { todayIso } from '@shared/util/dates';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
-import { DataTableComponent, type TableColumn } from '@shared/ui/data-table/data-table.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { PeriodSelectComponent } from '@shared/ui/period-select/period-select.component';
-import { formatPercentRounded } from '@shared/util/format';
+import { todayIso } from '@shared/util/dates';
+import { formatDate } from '@shared/util/format';
+import { PDF_MIME } from '@shared/util/pdf';
+import { downloadBytes } from '@shared/util/xlsx';
 
-import { toCsv } from './data/reporting.calculations';
-import { sumPlans, type SectorRow } from './data/department-report.calculations';
+import {
+  buildAnalysisView,
+  buildDepartmentView,
+  pointsBetween,
+  rateOf,
+  tallyOf,
+  type AnalysisView,
+} from './data/department-analysis';
+import type { DepartmentAnalysis } from './data/department-analysis.models';
+import { buildAnalysisPdf } from './data/department-analysis.pdf';
 import { ReportingApi, monthsUntil } from './data/reporting.api';
-import { PROGRESS_LABEL, PROGRESS_TONE } from './data/sector-report.models';
-import { deltaOf, joinRows, totalsOf, type DepartmentReport } from './data/synthesis';
+import type { DepartmentReport } from './data/synthesis';
+import {
+  DepartmentAnalysisComponent,
+  type AnalysisDelta,
+} from './ui/department-analysis.component';
 
 const MONTH_NAMES = [
   'Janvier',
@@ -33,20 +55,29 @@ const MONTH_NAMES = [
 ];
 const ALL = 'ALL';
 const monthName = (month: string): string => MONTH_NAMES[Number(month.slice(5)) - 1]!;
+const previousMonthOf = (month: string): string | null => {
+  const m = Number(month.slice(5));
+  return m > 1 ? `${month.slice(0, 5)}${String(m - 1).padStart(2, '0')}` : null;
+};
 
-interface Todo {
-  readonly tone: 'red' | 'amber';
-  readonly title: string;
-  readonly detail: string;
+/** Les activités d'un secteur pour le mois choisi et le mois précédent (écart du taux). */
+interface SectorLoad {
+  readonly id: string;
+  readonly label: string;
+  readonly current: DepartmentAnalysis;
+  readonly previous: DepartmentAnalysis | null;
 }
 
-/** Synthèse du reporting du chef de département : comparaison de ses secteurs. */
+/**
+ * Reporting du chef de département : le même tableau de bord pour tout son département (taux par secteur) ou pour un secteur
+ * (taux par lot, filtre de lot), avec export PDF.
+ */
 @Component({
   selector: 'sysde-department-reporting-page',
   imports: [
     ButtonComponent,
     CardComponent,
-    DataTableComponent,
+    DepartmentAnalysisComponent,
     IconComponent,
     PageHeaderComponent,
     PeriodSelectComponent,
@@ -58,6 +89,7 @@ interface Todo {
 export class DepartmentReportingPage {
   private readonly api = inject(ReportingApi);
   private readonly toast = inject(ToastService);
+  private readonly currentUser = inject(CurrentUser);
   private readonly report = signal<DepartmentReport>({
     today: todayIso(new Date()),
     sectors: [],
@@ -68,6 +100,11 @@ export class DepartmentReportingPage {
   protected readonly loading = signal(true);
   protected readonly month = signal(this.report().today.slice(0, 7));
   protected readonly sector = signal(ALL);
+  protected readonly ALL = ALL;
+  /** Lot choisi du secteur, `null` pour tous les lots. */
+  protected readonly lot = signal<number | null>(null);
+  protected readonly analysisLoading = signal(false);
+  private readonly loaded = signal<readonly SectorLoad[] | null>(null);
 
   protected readonly monthOptions = computed(() =>
     [...monthsUntil(this.report().today)]
@@ -82,6 +119,37 @@ export class DepartmentReportingPage {
   protected readonly periodLabel = computed(() => `${monthName(this.month())} ${this.year()}`);
 
   constructor() {
+    // Les activités du secteur choisi, ou de tous les secteurs du département, pour le mois choisi et le précédent.
+    effect((onCleanup) => {
+      const choice = this.sector();
+      const month = this.month();
+      const sectors = this.report().sectors.filter((s) => choice === ALL || s.id === choice);
+      if (this.loading() || sectors.length === 0) {
+        this.loaded.set(null);
+        return;
+      }
+      this.analysisLoading.set(true);
+      const before = previousMonthOf(month);
+      const requests: Observable<SectorLoad>[] = sectors.map((s) =>
+        forkJoin({
+          current: this.api.departmentAnalysis(s.id, month),
+          previous: before ? this.api.departmentAnalysis(s.id, before) : of(null),
+        }).pipe(map((r) => ({ id: s.id, label: `${s.code} · ${s.name}`, ...r }))),
+      );
+      const sub = forkJoin(requests).subscribe({
+        next: (items) => {
+          this.loaded.set(items);
+          this.analysisLoading.set(false);
+        },
+        error: (error: unknown) => {
+          this.loaded.set(null);
+          this.analysisLoading.set(false);
+          this.toast.show(toApiError(error).message, 'error');
+        },
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+
     this.api.department().subscribe({
       next: (report) => {
         this.report.set(report);
@@ -95,108 +163,111 @@ export class DepartmentReportingPage {
     });
   }
 
-  private readonly sectors = computed(() =>
-    this.report().sectors.filter((s) => this.sector() === ALL || s.id === this.sector()),
-  );
-
-  protected readonly rows = computed<SectorRow[]>(() =>
-    joinRows(this.sectors(), this.report().months[this.month()] ?? []).sort(
-      (a, b) => a.rate - b.rate || a.name.localeCompare(b.name, 'fr'),
-    ),
-  );
-  protected readonly summary = computed(() => totalsOf(this.rows()));
-  protected readonly plans = computed(() => sumPlans(this.rows()));
-  protected readonly planTotal = computed(() => {
-    const p = this.plans();
-    return Math.max(1, p.validated + p.submitted + p.draft);
-  });
-  protected readonly collaborators = computed(() =>
-    this.sectors().reduce((n, s) => n + s.collaborators, 0),
-  );
-  protected readonly lateSectors = computed(() =>
-    this.rows().filter((r) => r.progress === 'en-retard'),
-  );
-
-  protected readonly delta = computed(() => {
-    const d = deltaOf(
-      this.report().months,
-      this.month(),
-      new Set(this.sectors().map((s) => s.id)),
-      this.summary(),
-    );
-    return d
-      ? { points: d.points, previous: monthName(d.previous.slice(0, 7)).toLowerCase() }
-      : null;
+  protected readonly analysisView = computed<AnalysisView | null>(() => {
+    const items = this.loaded();
+    if (!items) {
+      return null;
+    }
+    return this.sector() === ALL
+      ? buildDepartmentView(items.map((i) => ({ id: i.id, label: i.label, analysis: i.current })))
+      : items[0]
+        ? buildAnalysisView(items[0].current, this.lot())
+        : null;
   });
 
-  protected readonly todos = computed<readonly Todo[]>(() => {
-    const list: Todo[] = [];
-    for (const r of this.rows().filter((x) => x.progress === 'en-retard')) {
-      list.push({
-        tone: 'red',
-        title: `${r.name} : ${r.late} activités en retard`,
-        detail: `Taux ${formatPercentRounded(r.rate)}`,
-      });
+  protected readonly selectedSector = computed(() =>
+    this.report().sectors.find((s) => s.id === this.sector()),
+  );
+  protected readonly sectorLabel = computed(() => {
+    const s = this.selectedSector();
+    return s ? `Secteur ${s.code} · ${s.name}` : 'Tous les secteurs';
+  });
+  protected readonly lotLabel = computed(() =>
+    this.sector() === ALL ? '' : this.lot() === null ? 'Tous les lots' : `Lot ${this.lot()}`,
+  );
+  protected readonly scope = computed(() =>
+    this.lotLabel()
+      ? `${this.sectorLabel()} · ${this.lotLabel().toLowerCase()}`
+      : this.sectorLabel(),
+  );
+
+  protected readonly subtitle = computed(() =>
+    this.sector() === ALL
+      ? `Tous vos secteurs — ${this.periodLabel().toLowerCase()}.`
+      : `${this.scope()} — ${this.periodLabel().toLowerCase()}.`,
+  );
+
+  protected readonly lotValue = computed(() => (this.lot() === null ? ALL : String(this.lot())));
+  protected readonly lotOptions = computed(() => [
+    { value: ALL, label: 'Tous les lots du secteur', dividerAfter: true },
+    ...(this.analysisView()?.lots ?? []).map((n) => ({ value: String(n), label: `Lot ${n}` })),
+  ]);
+
+  /** Écart du taux : à l'ensemble quand un lot est choisi, au mois précédent sinon. */
+  protected readonly analysisDelta = computed<AnalysisDelta | null>(() => {
+    const view = this.analysisView();
+    if (!view) {
+      return null;
     }
-    const toCheck = this.summary().toCheck;
-    if (toCheck > 0) {
-      const detail = this.rows()
-        .filter((r) => r.toCheck > 0)
-        .map((r) => `${r.name} ${r.toCheck}`)
-        .join(' · ');
-      list.push({ tone: 'amber', title: `${toCheck} activités à vérifier`, detail });
+    if (view.lot !== null) {
+      const points = pointsBetween(view.rate, view.sectorRate);
+      return points === null || view.sectorRate === null
+        ? null
+        : {
+            points,
+            text: `${points < 0 ? 'sous le' : 'au-dessus du'} taux du secteur (${Math.round(view.sectorRate * 100)} %)`,
+          };
     }
-    const drafts = this.rows().filter((r) => r.plans.draft > 0);
-    const n = this.plans().draft;
-    if (n > 0) {
-      list.push({
-        tone: 'amber',
-        title: `${n} planning${n > 1 ? 's' : ''} encore en brouillon`,
-        detail: drafts.map((r) => r.name).join(' et '),
-      });
+    const before = previousMonthOf(this.month());
+    const previous = (this.loaded() ?? []).flatMap((i) => (i.previous ? i.previous.cells : []));
+    if (!before || previous.length === 0) {
+      return null;
     }
-    return list;
+    const points = pointsBetween(view.rate, rateOf(tallyOf(previous)));
+    return points === null
+      ? null
+      : { points, text: `par rapport à ${monthName(before).toLowerCase()}` };
   });
 
-  protected readonly columns: readonly TableColumn<SectorRow>[] = [
-    {
-      id: 'sector',
-      header: 'Secteur',
-      text: (r) => `${r.code} · ${r.name}`,
-      sub: (r) => `Chef secteur : ${r.chiefName}`,
-    },
-    { id: 'collaborators', header: 'Collab.', text: (r) => String(r.collaborators) },
-    { id: 'planned', header: 'Prévues', text: (r) => String(r.planned) },
-    { id: 'done', header: 'Réalisées', text: (r) => String(r.done) },
-    { id: 'rate', header: 'Taux', text: (r) => formatPercentRounded(r.rate) },
-    {
-      id: 'status',
-      header: 'Statut',
-      text: (r) => PROGRESS_LABEL[r.progress],
-      pill: (r) => ({ label: PROGRESS_LABEL[r.progress], tone: PROGRESS_TONE[r.progress] }),
-    },
-  ];
-  protected readonly rowLabel = (row: SectorRow): string => `${row.code} ${row.name}`;
-  protected readonly pct = formatPercentRounded;
+  protected chooseSector(value: string): void {
+    this.sector.set(value);
+    this.lot.set(null);
+  }
 
-  protected exportCsv(): void {
-    const csv = toCsv(
-      ['Secteur', 'Chef secteur', 'Collaborateurs', 'Prévues', 'Réalisées', 'Taux', 'Statut'],
-      this.rows().map((r) => [
-        `${r.code} ${r.name}`,
-        r.chiefName,
-        String(r.collaborators),
-        String(r.planned),
-        String(r.done),
-        formatPercentRounded(r.rate),
-        PROGRESS_LABEL[r.progress],
-      ]),
-    );
-    const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `reporting-departement-${this.month()}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  protected chooseLot(value: string): void {
+    this.lot.set(value === ALL ? null : Number(value));
+  }
+
+  /** Clic sur une ligne de comparaison : un lot dans un secteur, un secteur pour tout le département. */
+  protected chooseUnit(key: string): void {
+    if (this.sector() === ALL) {
+      this.chooseSector(key);
+    } else {
+      this.chooseLot(key);
+    }
+  }
+
+  /** PDF de ce qui est affiché : le secteur choisi ou tout le département, cartes et graphiques tracés en vectoriel. */
+  protected exportPdf(): void {
+    const view = this.analysisView();
+    if (!view) {
+      this.toast.show('Les activités ne sont pas encore chargées.', 'error');
+      return;
+    }
+    const bytes = buildAnalysisPdf(view, {
+      sector: this.sectorLabel(),
+      lotLabel: this.lotLabel(),
+      period: this.periodLabel(),
+      operator: this.currentUser.user().operator.acronym,
+      generatedOn: formatDate(todayIso(new Date())),
+      delta: this.analysisDelta(),
+    });
+    const sector = this.selectedSector();
+    const lot = this.lot() === null ? 'tous-lots' : `lot-${this.lot()}`;
+    const name = sector
+      ? `reporting-${sector.code}-${lot}-${this.month()}.pdf`
+      : `reporting-departement-${this.month()}.pdf`;
+    downloadBytes(bytes, name, PDF_MIME);
+    this.toast.show('Le PDF est prêt.', 'success');
   }
 }

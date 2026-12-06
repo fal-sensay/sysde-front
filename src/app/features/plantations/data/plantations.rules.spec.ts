@@ -1,3 +1,5 @@
+import { wholePercents } from '@shared/util/percent';
+
 import { buildDemoPlantations } from './plantations.demo';
 import {
   ALL,
@@ -11,7 +13,6 @@ import {
   sectionsFor,
   shareBy,
   totalsOf,
-  wholePercents,
 } from './plantations.rules';
 
 describe('plantations.rules', () => {
