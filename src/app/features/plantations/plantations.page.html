@@ -10,16 +10,6 @@
         (valueChange)="chooseOperator($event)"
       />
     }
-    @if (showLot()) {
-      <ui-period-select
-        label="Lot"
-        icon="layers"
-        [labelled]="true"
-        [options]="lotOptions()"
-        [value]="lot()"
-        (valueChange)="lot.set($event)"
-      />
-    }
     @if (showSector()) {
       <ui-period-select
         label="Secteur"
@@ -29,7 +19,19 @@
         [value]="sector()"
         [disabled]="sectorLocked()"
         placeholder="Secteur : choisir un opérateur"
-        (valueChange)="sector.set($event)"
+        (valueChange)="chooseSector($event)"
+      />
+    }
+    @if (showLot()) {
+      <ui-period-select
+        label="Lot"
+        icon="layers"
+        [labelled]="true"
+        [options]="lotOptions()"
+        [value]="lot()"
+        [disabled]="lotLocked()"
+        placeholder="Lot : choisir un secteur"
+        (valueChange)="lot.set($event)"
       />
     }
   </ui-page-header>

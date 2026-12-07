@@ -41,6 +41,8 @@ export class PlantationsStore {
   private readonly _operatorRefs = signal<readonly string[]>([]);
   /** Secteurs du référentiel dans le périmètre du chef de département (même sans plantation). */
   private readonly _sectorCatalog = signal<readonly { code: string; name: string }[]>([]);
+  /** Lots du référentiel dans le périmètre du chef de département, avec le code de leur secteur. */
+  private readonly _catalogLots = signal<readonly { sectorCode: string; number: number }[]>([]);
 
   readonly rows = this._rows.asReadonly();
   readonly loading = this._loading.asReadonly();
@@ -58,6 +60,7 @@ export class PlantationsStore {
   readonly sections = this._sections.asReadonly();
   readonly lots = this._lots.asReadonly();
   readonly sectorRefs = this._sectors.asReadonly();
+  readonly catalogLots = this._catalogLots.asReadonly();
   readonly sectionNames = computed(() =>
     [...new Set(this._sections().map((s) => s.name))].sort((a, b) => a.localeCompare(b, 'fr')),
   );
@@ -112,19 +115,29 @@ export class PlantationsStore {
       });
   }
 
-  /** Charge les secteurs de l'opérateur du chef de département (le serveur limite à son périmètre). */
+  /** Charge les secteurs et les lots de l'opérateur du chef de département (le serveur limite à son périmètre). */
   loadSectorCatalog(): void {
     if (!this.currentUser.isDepartmentHead()) {
       return;
     }
-    this.settings.sectors
-      .list()
+    forkJoin({ sectors: this.settings.sectors.list(), lots: this.settings.lots.list() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (sectors) =>
-          this._sectorCatalog.set(sectors.map((x) => ({ code: x.code, name: x.name }))),
-        // Sans le référentiel, la liste se limite aux secteurs des plantations reçues.
-        error: () => this._sectorCatalog.set([]),
+        next: ({ sectors, lots }) => {
+          this._sectorCatalog.set(sectors.map((x) => ({ code: x.code, name: x.name })));
+          const codeOf = new Map(sectors.map((x) => [x.id, x.code]));
+          this._catalogLots.set(
+            lots.flatMap((l) => {
+              const sectorCode = codeOf.get(l.sectorId);
+              return sectorCode ? [{ sectorCode, number: l.number }] : [];
+            }),
+          );
+        },
+        // Sans le référentiel, les listes se limitent aux secteurs et lots des plantations reçues.
+        error: () => {
+          this._sectorCatalog.set([]);
+          this._catalogLots.set([]);
+        },
       });
   }
 

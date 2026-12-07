@@ -6,7 +6,9 @@ import { DepartmentReportingPage } from './department-reporting.page';
 import { NationalReportingPage } from './national-reporting.page';
 import { SectorReportingPage } from './sector-reporting.page';
 
-/** Chef secteur : activités de ses collaborateurs ; chef de département : comparaison de ses secteurs ; administrateur et superviseur : comparaison des opérateurs. */
+/** Chef secteur : activités de ses collaborateurs ; chef de département : comparaison de ses secteurs ; administrateur et superviseur : comparaison des opérateurs.
+ * Sans profil reconnu (déconnexion en cours), aucune page : sinon la vue nationale s'ouvrait un instant et ses appels refusés (401)
+ * affichaient « session expirée ». */
 @Component({
   selector: 'sysde-reporting-host',
   imports: [DepartmentReportingPage, NationalReportingPage, SectorReportingPage],
@@ -16,7 +18,7 @@ import { SectorReportingPage } from './sector-reporting.page';
       <sysde-sector-reporting-page />
     } @else if (currentUser.isDepartmentHead()) {
       <sysde-department-reporting-page />
-    } @else {
+    } @else if (currentUser.hasGlobalView()) {
       <sysde-national-reporting-page />
     }
   `,

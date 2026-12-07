@@ -108,14 +108,32 @@ export class PlantationsPage {
     ...this.store.operators().map((o) => ({ value: o, label: o })),
   ]);
 
-  /** Le chef secteur choisit un lot de son secteur, à la place de l'opérateur. */
-  protected readonly showLot = computed(() => this.currentUser.isSectorHead());
-  /** « Tous les lots », puis chaque lot du secteur (référentiel et plantations reçues), par numéro croissant. */
+  /** Le chef secteur choisit un lot de son secteur ; le chef de département, un lot du secteur qu'il a choisi. */
+  protected readonly showLot = computed(
+    () => this.currentUser.isSectorHead() || this.currentUser.isDepartmentHead(),
+  );
+  /** Chef de département : les lots ne sont proposés qu'une fois un secteur choisi. */
+  protected readonly lotLocked = computed(
+    () => this.currentUser.isDepartmentHead() && this.sector() === ALL,
+  );
+  /** « Tous les lots », puis chaque lot (référentiel et plantations reçues), par numéro croissant ; ceux du secteur choisi pour le chef de département. */
   protected readonly lotOptions = computed(() => {
-    const numbers = new Set([
-      ...this.store.lots().map((l) => l.number),
-      ...this.store.rows().map((p) => p.lot),
-    ]);
+    const code = this.sector().split('/')[1];
+    const byDepartment = this.currentUser.isDepartmentHead();
+    const numbers = new Set<number>(
+      byDepartment
+        ? [
+            ...this.store
+              .catalogLots()
+              .filter((l) => l.sectorCode === code)
+              .map((l) => l.number),
+            ...this.store
+              .rows()
+              .filter((p) => p.sectorCode === code)
+              .map((p) => p.lot),
+          ]
+        : [...this.store.lots().map((l) => l.number), ...this.store.rows().map((p) => p.lot)],
+    );
     return [
       { value: ALL, label: 'Tous les lots', dividerAfter: true },
       ...[...numbers].sort((a, b) => a - b).map((n) => ({ value: String(n), label: `Lot ${n}` })),
@@ -351,7 +369,7 @@ export class PlantationsPage {
     if (this.splitByOperator()) {
       this.chooseOperator(key);
     } else {
-      this.sector.set(key);
+      this.chooseSector(key);
     }
   }
 
@@ -462,7 +480,13 @@ export class PlantationsPage {
 
   protected chooseOperator(value: string): void {
     this.operator.set(value);
-    this.sector.set(ALL);
+    this.chooseSector(ALL);
+  }
+
+  /** Changer de secteur remet le lot à « Tous les lots » : les numéros de lot ne sont pas ceux d'un autre secteur. */
+  protected chooseSector(value: string): void {
+    this.sector.set(value);
+    this.lot.set(ALL);
   }
 
   /** Entrées du menu Options d'une ligne : consulter pour tous, modifier et supprimer pour le chef secteur (pas l'administrateur). */

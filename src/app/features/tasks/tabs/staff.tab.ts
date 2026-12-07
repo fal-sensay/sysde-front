@@ -12,6 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 
+import { AuthService } from '@core/auth/auth.service';
 import { ToastService } from '@core/notifications/toast.service';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
@@ -69,6 +70,7 @@ export class StaffTab {
   private readonly dialog = inject(Dialog);
   private readonly injector = inject(Injector);
 
+  private readonly auth = inject(AuthService);
   private readonly scope = createStaffScope();
   protected readonly config = computed(() => STAFF_CONFIG[this.kind()]);
 
@@ -86,6 +88,11 @@ export class StaffTab {
       const query = this.tableQuery();
       const { postes } = this.config();
       const { restricted, operator } = this.scope;
+      // Session fermée (déconnexion en cours) : le profil n'est plus connu, donc le périmètre non plus ; rien n'est demandé, sinon
+      // la liste partirait sans limite ni jeton et serait refusée (401).
+      if (!this.auth.isAuthenticated()) {
+        return;
+      }
       // Tant que le périmètre n'est pas connu, rien n'est demandé.
       if (!query || (restricted() && !operator())) {
         return;
