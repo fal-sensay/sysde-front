@@ -44,6 +44,12 @@ export class EntityState<T extends { readonly id: string }, I> {
             : list.map((item) => (item.id === saved.id ? saved : item)),
         ),
       ),
+      tap(() => {
+        const others = this.crud.siblings?.() ?? [];
+        if (others.length > 0) {
+          this.merge(others);
+        }
+      }),
     );
   }
 }

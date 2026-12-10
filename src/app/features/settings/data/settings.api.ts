@@ -1,11 +1,21 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { delay, map, of, throwError } from 'rxjs';
+import { delay, map, of, tap, throwError } from 'rxjs';
 
 import { APP_CONFIG } from '@core/config/app-config';
 import { ApiError } from '@core/http/api-error';
-import { toActivityRows, toOperator, type ActivityDto, type OperatorDto } from './settings.mapper';
+import {
+  deriveActivityCode,
+  sameActivityLabel,
+  toActivityRows,
+  toAttachRequest,
+  toCreateRequest,
+  toOperator,
+  toUpdateRequest,
+  type ActivityDto,
+  type OperatorDto,
+} from './settings.mapper';
 
 import {
   DEFAULT_GRANTS,
@@ -58,6 +68,8 @@ export interface Crud<T extends { readonly id: string }, I> {
   list(): Observable<readonly T[]>;
   create(input: I): Observable<T>;
   update(id: string, input: I): Observable<T>;
+  /** Autres éléments modifiés par le dernier enregistrement (une activité partagée touche plusieurs lignes). */
+  siblings?(): readonly T[];
 }
 
 /** Les comptes : lecture / écriture, et réinitialisation du mot de passe. */
@@ -161,28 +173,76 @@ class HttpOperators implements Crud<Operator, OperatorInput> {
 }
 
 /**
- * Activités : le back a une activité **partagée entre profils** ; le front une ligne par poste. Lecture aplatie, **lecture seule**
- * en attendant de reprendre l'écran sur le modèle du back.
+ * Activités : le back a une activité **partagée entre profils** ; le front une ligne par poste. Lecture aplatie ; l'écriture
+ * reconstruit l'activité entière (`PUT /activites/{id}`) : libellé, durée et activation sont communs à tous ses postes, seule la
+ * fréquence est propre au poste. Une demande refusée (activité déjà planifiée, code pris…) remonte avec le message du serveur.
  */
 class HttpActivities implements Crud<Activity, ActivityInput> {
+  /** Activités du back telles que lues, pour reconstruire une demande complète. */
+  private readonly raw = new Map<string, ActivityDto>();
+  private touched: readonly Activity[] = [];
+
   constructor(private readonly http: HttpClient) {}
 
   list(): Observable<readonly Activity[]> {
-    return this.http.get<readonly ActivityDto[]>('/activites').pipe(map(toActivityRows));
-  }
-
-  create(): Observable<Activity> {
-    return throwError(
-      () =>
-        new ApiError(
-          501,
-          'L’édition des activités sera reprise sur le modèle du back (activité partagée entre profils).',
-        ),
+    return this.http.get<readonly ActivityDto[]>('/activites').pipe(
+      tap((dtos) => {
+        this.raw.clear();
+        dtos.forEach((d) => this.raw.set(d.id, d));
+      }),
+      map(toActivityRows),
     );
   }
 
-  update(): Observable<Activity> {
-    return this.create();
+  create(input: ActivityInput): Observable<Activity> {
+    const shared = [...this.raw.values()].find(
+      (a) =>
+        a.category === input.category &&
+        sameActivityLabel(a.label, input.label) &&
+        !a.profiles.some((p) => p.profile === input.poste),
+    );
+    const request = shared
+      ? this.http.put<ActivityDto>(
+          `/activites/${shared.id}`,
+          toAttachRequest(shared, input.poste, input.frequency),
+        )
+      : this.http.post<ActivityDto>(
+          '/activites',
+          toCreateRequest(
+            input,
+            deriveActivityCode(
+              input.label,
+              new Set([...this.raw.values()].map((a) => a.code ?? '')),
+            ),
+          ),
+        );
+    return request.pipe(map((dto) => this.saved(dto, input.poste)));
+  }
+
+  update(id: string, input: ActivityInput): Observable<Activity> {
+    const [activityId = '', poste = input.poste] = id.split(':');
+    const dto = this.raw.get(activityId);
+    if (!dto) {
+      return throwError(() => new ApiError(404, 'Activité introuvable : rechargez la page.'));
+    }
+    return this.http
+      .put<ActivityDto>(`/activites/${activityId}`, toUpdateRequest(dto, poste, input))
+      .pipe(map((saved) => this.saved(saved, poste)));
+  }
+
+  /** Les autres postes de l'activité enregistrée : leur libellé, leur durée ou leur état ont pu changer aussi. */
+  siblings(): readonly Activity[] {
+    return this.touched;
+  }
+
+  private saved(dto: ActivityDto, poste: string): Activity {
+    this.raw.set(dto.id, dto);
+    this.touched = toActivityRows([dto]);
+    const row = this.touched.find((a) => a.poste === poste);
+    if (!row) {
+      throw new ApiError(500, 'Le serveur n’a pas renvoyé l’activité enregistrée.');
+    }
+    return row;
   }
 }
 

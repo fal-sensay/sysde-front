@@ -39,6 +39,7 @@ import { ActivityDialog } from './activity.dialog';
             (click)="selected.set(poste)"
           >
             <span class="code">{{ poste }}</span>
+            <span class="name">{{ labelOf(poste) }}</span>
             <span class="count">{{ countOf(poste) }}</span>
           </button>
         }
@@ -114,6 +115,7 @@ export class ActivitiesTab {
   protected readonly categories = ACTIVITY_CATEGORIES;
   protected readonly selected = signal<PlanningPoste>('CS');
   protected readonly posteLabel = computed(() => POSTE_LABEL[this.selected()]);
+  protected readonly labelOf = (poste: PlanningPoste) => POSTE_LABEL[poste];
 
   /** Nombre d'activités proposées (actives) d'un poste. */
   protected countOf(poste: PlanningPoste): number {

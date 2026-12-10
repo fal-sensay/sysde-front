@@ -8,6 +8,7 @@ import {
   type ValidationErrors,
 } from '@angular/forms';
 
+import { APP_CONFIG } from '@core/config/app-config';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { DialogShellComponent } from '@shared/ui/dialog-shell/dialog-shell.component';
 import { FieldComponent } from '@shared/ui/field/field.component';
@@ -26,6 +27,7 @@ import type {
   FrequencyUnit,
   PlanningPoste,
 } from '../data/settings.models';
+import { sameActivityLabel } from '../data/settings.mapper';
 import { findActivityConflict } from '../data/settings.rules';
 import { EntityDialog, type EntityDialogData } from '../shell/entity-dialog';
 
@@ -90,6 +92,9 @@ export interface ActivityDialogData extends EntityDialogData<Activity> {
           <input type="checkbox" formControlName="active" />
           Activité proposée dans les plannings
         </label>
+        @if (sharedNote(); as note) {
+          <p class="ui-form__note span-2" role="note">{{ note }}</p>
+        }
         <p class="ui-form__note span-2">
           Une activité déjà inscrite à un planning ne peut pas être supprimée : désactivez-la pour
           ne plus la proposer.
@@ -124,6 +129,7 @@ export interface ActivityDialogData extends EntityDialogData<Activity> {
 export class ActivityDialog extends EntityDialog<Activity, ActivityInput> {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly data = inject<ActivityDialogData>(DIALOG_DATA);
+  private readonly demo = inject(APP_CONFIG).useDemoData;
 
   protected readonly periods = FREQUENCY_PERIODS;
   protected readonly units = FREQUENCY_UNITS;
@@ -150,6 +156,32 @@ export class ActivityDialog extends EntityDialog<Activity, ActivityInput> {
       [Validators.required, Validators.min(1), Validators.max(366), Validators.pattern(/^\d+$/)],
     ],
   });
+
+  /**
+   * Avec le back, une activité est partagée entre les postes qui la font : libellé, durée et activation sont communs, seule la
+   * fréquence est propre au poste. En démonstration, chaque poste a sa propre ligne : pas de mise en garde.
+   */
+  protected sharedNote(): string {
+    if (this.demo) {
+      return '';
+    }
+    const sameOnes = this.store.activities
+      .items()
+      .filter(
+        (a) =>
+          a.id !== this.item?.id &&
+          a.category === this.category &&
+          a.poste !== this.poste &&
+          sameActivityLabel(a.label, this.item?.label ?? this.form.controls.label.value),
+      )
+      .map((a) => a.poste);
+    if (this.editing) {
+      return sameOnes.length > 0
+        ? `Le libellé, la durée et l’activation sont communs aux postes qui font cette activité (${[this.poste, ...sameOnes].join(', ')}). Seule la fréquence est propre à ${this.poste}.`
+        : '';
+    }
+    return 'Si une activité du même nom existe déjà pour un autre poste, ce poste y est ajouté : la durée et l’activation restent celles de l’activité.';
+  }
 
   private labelTaken(control: AbstractControl): ValidationErrors | null {
     const label = String(control.value ?? '').trim();

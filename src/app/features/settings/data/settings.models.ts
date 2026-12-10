@@ -152,7 +152,7 @@ export type ActivityCategory = 'FORMATION' | 'VISITE' | 'RENCONTRE';
 /** Période sur laquelle la fréquence s'apprécie. */
 export type FrequencyPeriod = 'YEAR' | 'SEMESTER' | 'MONTH';
 /** Ce que la fréquence répète : une séance par plantation, par saigneur, etc. */
-export type FrequencyUnit = 'PLANTATION' | 'SAIGNEUR' | 'MONITEUR' | 'GROUPE';
+export type FrequencyUnit = 'LOT' | 'PLANTATION' | 'SAIGNEUR' | 'MONITEUR' | 'GROUPE';
 
 /** « 3 par an et par plantation » : `count` séances par `period`, pour chaque `unit` (si défini). */
 export interface ActivityFrequency {

@@ -79,6 +79,7 @@ export const FREQUENCY_PERIODS: readonly {
 /** Ce sur quoi la fréquence s'applique : chaque plantation, chaque saigneur… */
 export const FREQUENCY_UNITS: readonly { readonly code: FrequencyUnit; readonly label: string }[] =
   [
+    { code: 'LOT', label: 'Lot' },
     { code: 'PLANTATION', label: 'Plantation' },
     { code: 'SAIGNEUR', label: 'Saigneur' },
     { code: 'MONITEUR', label: 'Moniteur' },
