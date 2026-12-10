@@ -1,0 +1,401 @@
+@use 'styles/mixins' as m;
+
+:host {
+  display: block;
+  // Les rupture d'affichage se calculent sur la largeur de l'onglet (menu latéral compris), pas sur celle de l'écran.
+  container-type: inline-size;
+  // Colonne des noms de la frise, marge intérieure du bandeau vert et écart entre colonnes.
+  --label-col: 200px;
+  --pad: 12px;
+  --gap: 14px;
+  // Colonne « Statut » (identique dans les deux vues).
+  --tail: 132px;
+  // Une seule grille pour l'en-tête, les filtres et les lignes de la liste : tout reste aligné.
+  // La première colonne s'arrête là où commence la frise (--label-col), écart compris.
+  --cols: calc(var(--label-col) - var(--pad) - var(--gap)) minmax(0, 1fr) 152px 152px var(--tail);
+}
+
+.head,
+.filters,
+.lrow {
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: 0;
+  align-items: center;
+  padding-inline: var(--pad);
+
+  // Les colonnes suivantes sont décalées de l'écart commun.
+  > :nth-child(n + 2) {
+    margin-left: var(--gap);
+    min-width: 0;
+  }
+}
+
+.frame {
+  margin-top: 5px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+// Avec des lignes dessous (vue Liste), le cadre se prolonge : coins du bas carrés, le bord est repris par la liste.
+.frame.joined {
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.head {
+  padding-block: 12px 0;
+  background: linear-gradient(135deg, var(--action-from), var(--action-to));
+  color: var(--on-action);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+
+  // Les titres commencent là où commence le texte des champs (10 px de marge intérieure).
+  span {
+    padding-left: 10px;
+  }
+}
+
+.filters {
+  padding-block: 10px 12px;
+  background: linear-gradient(135deg, var(--action-from), var(--action-to));
+
+  .date {
+    display: block;
+  }
+
+  // Le libellé n'apparaît qu'en version étroite : sur grand écran, c'est l'en-tête qui le porte.
+  .date .lbl {
+    display: none;
+  }
+
+  .ui-input {
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  // Champs placés directement dans la grille : ils remplissent leur colonne en tenant compte de la marge
+  // (avec width: 100%, la marge les ferait déborder sur la colonne voisine).
+  > .ui-input {
+    width: auto;
+  }
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-500);
+
+  b {
+    color: var(--ink-900);
+  }
+
+  .warn {
+    padding: 3px 8px;
+    border-radius: 7px;
+    background: var(--red-100);
+    color: var(--red-700);
+    font-weight: 600;
+  }
+
+  .link {
+    margin-left: auto;
+    color: var(--green-800);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-visible {
+      @include m.focus-ring;
+    }
+  }
+}
+
+.loading {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.timeline {
+  overflow-x: auto;
+  padding: 18px 0 4px;
+}
+
+.inner {
+  min-width: 780px;
+}
+
+.years {
+  display: grid;
+  grid-template-columns: var(--label-col) repeat(var(--years), minmax(64px, 1fr));
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink-300);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--label-col) minmax(0, 1fr);
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.who b {
+  display: block;
+  font-size: 13px;
+}
+
+.who small {
+  display: block;
+  padding-right: 12px;
+  font-size: 11.5px;
+  color: var(--ink-500);
+}
+
+.track {
+  position: relative;
+  height: 30px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--line) 0 1px,
+    transparent 1px calc(100% / var(--years))
+  );
+}
+
+.bar {
+  position: absolute;
+  top: 3px;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter var(--duration) var(--ease);
+
+  &:hover {
+    filter: brightness(0.94);
+  }
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+
+  &[data-status='active'] {
+    background: linear-gradient(135deg, var(--action-from), var(--action-to));
+    color: var(--on-action);
+  }
+
+  &[data-status='upcoming'] {
+    background: var(--amber-100);
+    color: var(--amber-700);
+  }
+
+  &[data-status='ended'] {
+    background: var(--canvas);
+    border: 1px solid var(--line);
+    color: var(--ink-500);
+  }
+}
+
+.today {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--red-700);
+  pointer-events: none;
+}
+
+.legend {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--ink-500);
+}
+
+// Boutons d'en-tête de carte : sélecteur de vue et « Nouveau contrat » restent sur une ligne.
+.actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  // Ligne à part sous le titre, avec un filet en dessous comme dans l'onglet Opérateurs.
+  margin: 12px 0 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.view {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
+    border-radius: 7px;
+    --ui-icon-size: 18px;
+    color: var(--ink-500);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--green-100);
+      color: var(--green-800);
+    }
+
+    &:focus-visible {
+      @include m.focus-ring;
+    }
+  }
+}
+
+// Vue Liste : les lignes reprennent la grille du bandeau (voir plus haut) et prolongent son cadre.
+.list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.lrow {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+  transition: background var(--duration) var(--ease);
+
+  &:hover {
+    background: var(--green-50);
+  }
+
+  > div {
+    padding-left: 10px;
+  }
+
+  b {
+    display: block;
+    font-size: 14px;
+  }
+
+  small {
+    display: block;
+    padding-right: 12px;
+    font-size: 11.5px;
+    color: var(--ink-500);
+  }
+
+  .dt {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tail {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}
+
+.edit {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink-500);
+  cursor: pointer;
+  --ui-icon-size: 16px;
+
+  &:hover {
+    background: var(--green-100);
+    color: var(--green-800);
+  }
+
+  &:focus-visible {
+    @include m.focus-ring;
+  }
+}
+
+@container (max-width: 800px) {
+  .head {
+    display: none;
+  }
+
+  .filters,
+  .lrow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px 14px;
+    padding-inline: var(--pad);
+
+    > :nth-child(n + 2) {
+      margin-left: 0;
+    }
+  }
+
+  .filters {
+    // Opérateur et contrat sur toute la largeur ; les deux dates côte à côte, avec leur libellé.
+    > :nth-child(-n + 2),
+    > :nth-child(5) {
+      grid-column: 1 / -1;
+    }
+
+    .date .lbl {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--on-action);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+  }
+
+  .lrow {
+    > div {
+      padding-left: 0;
+    }
+
+    > div::before {
+      content: attr(data-l);
+      display: block;
+      margin-bottom: 3px;
+      color: var(--ink-300);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+  }
+}
