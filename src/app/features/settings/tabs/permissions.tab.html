@@ -69,6 +69,7 @@
               @for (profile of store.profiles(); track profile.code) {
                 <th scope="col" class="poste">
                   <span class="poste__code" [attr.title]="profile.label">{{ profile.code }}</span>
+                  <span class="poste__label" aria-hidden="true">{{ profile.label }}</span>
                   <span class="sr-only">{{ profile.label }}</span>
                   <span class="poste__count" aria-hidden="true">
                     {{ store.counts()[profile.code] }}/{{ store.total() }}
@@ -83,6 +84,7 @@
                 <th scope="colgroup" [attr.colspan]="store.profiles().length + 1">
                   <ui-icon [name]="group.icon" />
                   {{ group.label }}
+                  <span class="group__n">{{ group.permissions.length }}</span>
                 </th>
               </tr>
               @for (permission of group.permissions; track permission.code) {
@@ -94,6 +96,7 @@
                         {{ permission.kind === 'voir' ? 'Voir' : 'Faire' }}
                       </span>
                     </span>
+                    <code class="what__code">{{ permission.code }}</code>
                     @if (permission.description) {
                       <span class="what__hint">{{ permission.description }}</span>
                     }

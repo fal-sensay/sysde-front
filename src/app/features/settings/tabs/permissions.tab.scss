@@ -43,7 +43,9 @@
 
 // Tableau : défile à l'horizontale sur petit écran, la colonne des droits reste visible.
 .scroller {
-  overflow-x: auto;
+  // Défile dans la carte : l'en-tête des profils et la colonne des droits restent visibles.
+  max-height: 70vh;
+  overflow: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 
@@ -66,6 +68,13 @@
     border-bottom: 1px solid var(--line);
   }
 
+  // Le libellé d'un droit reste aligné à gauche (la règle ci-dessus centre toutes les cellules).
+  th.what,
+  th.corner {
+    padding: 12px 16px;
+    text-align: left;
+  }
+
   tbody:last-of-type tr:last-child > * {
     border-bottom: 0;
   }
@@ -81,14 +90,32 @@
 }
 
 .corner {
+  top: 0;
+  z-index: 3;
   padding: 12px 16px;
+  background: linear-gradient(135deg, var(--action-from), var(--action-to));
   @include m.eyebrow;
+  color: var(--on-action);
 }
 
 .poste {
-  min-width: 58px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-width: 76px;
   padding: 10px 4px;
-  background: var(--paper);
+  background: linear-gradient(135deg, var(--action-from), var(--action-to));
+  color: var(--on-action);
+
+  &__label {
+    display: block;
+    min-height: 26px;
+    margin-top: 2px;
+    color: rgb(255 255 255 / 82%);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1.25;
+  }
 
   &__code {
     display: block;
@@ -102,7 +129,7 @@
     margin-top: 2px;
     font-size: 11px;
     font-weight: 500;
-    color: var(--ink-500);
+    color: rgb(255 255 255 / 82%);
   }
 }
 
@@ -125,7 +152,7 @@
 }
 
 .what {
-  min-width: 300px;
+  min-width: 260px;
   padding: 12px 16px;
   font-weight: 400;
 
@@ -141,12 +168,33 @@
     font-weight: 600;
   }
 
+  &__code {
+    display: block;
+    margin-top: 2px;
+    color: var(--ink-300);
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 10.5px;
+  }
+
   &__hint {
     display: block;
     margin-top: 2px;
     font-size: 12px;
     color: var(--ink-500);
   }
+}
+
+.group__n {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--green-100);
+  color: var(--green-800);
+  font-size: 11px;
+  text-align: center;
+  letter-spacing: 0;
 }
 
 .kind {
@@ -164,7 +212,7 @@
 }
 
 td {
-  height: 64px;
+  height: 52px;
   transition: background var(--duration) var(--ease);
 
   &:hover {
