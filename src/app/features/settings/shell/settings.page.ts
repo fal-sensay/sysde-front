@@ -16,8 +16,8 @@ export const SETTINGS_TABS: readonly TabLink[] = [
   { path: 'attribution', label: 'Attributions' },
   { path: 'exercices', label: 'Exercices' },
   { path: 'activites', label: 'Activités' },
-  { path: 'permissions', label: 'Permissions' },
   { path: 'references', label: 'Références' },
+  { path: 'permissions', label: 'Permissions' },
 ];
 
 /** Coque de l'écran Paramètres : onglets + contenu de l'onglet actif. */
