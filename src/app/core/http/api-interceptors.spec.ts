@@ -38,7 +38,10 @@ function setup(api: Partial<AuthApi>) {
       provideRouter([{ path: 'connexion', children: [] }]),
       provideHttpClient(withInterceptors(API_INTERCEPTORS)),
       provideHttpClientTesting(),
-      { provide: APP_CONFIG, useValue: { production: false, apiBaseUrl: 'http://api', useDemoData: false } },
+      {
+        provide: APP_CONFIG,
+        useValue: { production: false, apiBaseUrl: 'http://api', useDemoData: false },
+      },
       { provide: AuthApi, useValue: api },
     ],
   });

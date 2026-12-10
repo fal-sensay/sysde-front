@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { placeModeOf, resolvePlace, splitPlace, type LotRef, type SectionRef } from './planning.places';
+import {
+  placeModeOf,
+  resolvePlace,
+  splitPlace,
+  type LotRef,
+  type SectionRef,
+} from './planning.places';
 
 const lots: LotRef[] = [
   { id: 'l1', sectorId: 's', number: 1 },

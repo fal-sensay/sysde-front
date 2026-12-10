@@ -34,10 +34,7 @@ export const appConfig: ApplicationConfig = {
       withViewTransitions(),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
     ),
-    provideHttpClient(
-      withFetch(),
-      withInterceptors(API_INTERCEPTORS),
-    ),
+    provideHttpClient(withFetch(), withInterceptors(API_INTERCEPTORS)),
     { provide: APP_CONFIG, useValue: environment },
     DemoAuthApi,
     HttpAuthApi,

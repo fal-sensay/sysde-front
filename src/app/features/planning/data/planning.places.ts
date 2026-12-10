@@ -99,7 +99,10 @@ export function placeModeOf(poste: string | undefined, visit: boolean): PlaceMod
 }
 
 /** Numéro de lot et nom de section lus dans un lieu en texte (« Lot 3 · Section B », « Lot 3 », « Section B »). */
-export function splitPlace(text: string): { readonly lotNumber?: number; readonly sectionName: string } {
+export function splitPlace(text: string): {
+  readonly lotNumber?: number;
+  readonly sectionName: string;
+} {
   const raw = text.trim();
   const lotMatch = /\blot\s*(\d+)\b/i.exec(raw);
   const strip = (t: string) => t.replace(/^[\s·/,;:–-]+|[\s·/,;:–-]+$/g, '');
