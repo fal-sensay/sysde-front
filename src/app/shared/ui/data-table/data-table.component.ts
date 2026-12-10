@@ -35,6 +35,10 @@ export interface TableColumn<T> {
    */
   readonly filter?: 'text' | readonly string[];
   readonly pill?: (row: T) => { readonly label: string; readonly tone: Tone };
+  /** Rendu libre de la cellule (puces, logo…) ; `text` sert alors à la recherche et au filtre. */
+  readonly template?: TemplateRef<{ $implicit: T }>;
+  /** Filtre personnalisé de la colonne (sinon : « contient » sur `text` et `sub`). */
+  readonly match?: (row: T, value: string) => boolean;
 }
 
 /** Demande de page d'un tableau piloté par le serveur : page (base 0), taille, recherche et filtres par colonne. */
@@ -72,7 +76,10 @@ function normalize(value: string): string {
     StatusPillComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'ui-data-table' },
+  host: {
+    class: 'ui-data-table',
+    '[class.solid-filters]': 'solidFilters()',
+  },
   templateUrl: './data-table.component.html',
   styleUrl: './data-table.component.scss',
 })
@@ -99,6 +106,15 @@ export class DataTableComponent<T extends { readonly id: string }> {
   readonly editLabel = input('Modifier');
   readonly editIcon = input<IconName>('edit');
   readonly searchPlaceholder = input('Rechercher…');
+  /** Affiche la zone de recherche globale ; masquée, il reste les filtres par colonne. */
+  readonly searchable = input(true);
+  /** Zone de filtres dans le même vert plein que l'en-tête (les champs restent blancs). */
+  readonly solidFilters = input(false);
+  /**
+   * Présentation en cartes : avec un modèle, la barre d'outils propose « Frise » (une carte par ligne,
+   * sous les mêmes en-têtes et filtres) ou « Liste » (le tableau). Le modèle reçoit la ligne en `let-row`.
+   */
+  readonly cardTemplate = input<TemplateRef<{ $implicit: T }> | null>(null);
   readonly emptyTitle = input('Aucun élément');
   readonly emptyDescription = input("Rien n'a encore été enregistré.");
 
@@ -108,6 +124,11 @@ export class DataTableComponent<T extends { readonly id: string }> {
   readonly rowEdit = output<T>();
   /** Mode serveur : la page, la recherche ou un filtre a changé. */
   readonly queryChange = output<TableQuery>();
+
+  protected readonly view = signal<'cards' | 'table'>('cards');
+  protected readonly showCards = computed(
+    () => this.cardTemplate() !== null && this.view() === 'cards',
+  );
 
   protected readonly query = signal('');
   protected readonly requestedPage = signal(0);
@@ -146,9 +167,11 @@ export class DataTableComponent<T extends { readonly id: string }> {
         perColumn.every(({ column, value }) =>
           Array.isArray(column.filter)
             ? column.text(row) === value
-            : normalize(`${column.text(row)} ${column.sub?.(row) ?? ''}`).includes(
-                normalize(value),
-              ),
+            : column.match
+              ? column.match(row, value)
+              : normalize(`${column.text(row)} ${column.sub?.(row) ?? ''}`).includes(
+                  normalize(value),
+                ),
         ),
     );
   });

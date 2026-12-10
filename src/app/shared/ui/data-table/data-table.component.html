@@ -1,16 +1,42 @@
 <div class="toolbar">
-  <label class="search">
-    <ui-icon name="search" />
-    <span class="sr-only">Rechercher dans le tableau</span>
-    <input
-      type="search"
-      class="ui-input"
-      [placeholder]="searchPlaceholder()"
-      [value]="query()"
-      (input)="onSearch($event)"
-    />
-  </label>
-  <div class="actions"><ng-content select="[tableActions]" /></div>
+  @if (searchable()) {
+    <label class="search">
+      <ui-icon name="search" />
+      <span class="sr-only">Rechercher dans le tableau</span>
+      <input
+        type="search"
+        class="ui-input"
+        [placeholder]="searchPlaceholder()"
+        [value]="query()"
+        (input)="onSearch($event)"
+      />
+    </label>
+  }
+  <div class="actions">
+    @if (cardTemplate()) {
+      <span class="view" role="group" aria-label="Mode d’affichage">
+        <button
+          type="button"
+          aria-label="Vue en cartes"
+          title="Vue en cartes"
+          [attr.aria-pressed]="view() === 'cards'"
+          (click)="view.set('cards')"
+        >
+          <ui-icon name="viewGrid" />
+        </button>
+        <button
+          type="button"
+          aria-label="Vue en liste"
+          title="Vue en liste"
+          [attr.aria-pressed]="view() === 'table'"
+          (click)="view.set('table')"
+        >
+          <ui-icon name="viewList" />
+        </button>
+      </span>
+    }
+    <ng-content select="[tableActions]" />
+  </div>
 </div>
 
 @if (loading()) {
@@ -99,11 +125,13 @@
             </td>
           </tr>
         }
-        @for (row of visible(); track row.id) {
+        @for (row of showCards() ? [] : visible(); track row.id) {
           <tr>
             @for (column of columns(); track column.id) {
               <td [class.nowrap]="column.nowrap">
-                @if (column.pill) {
+                @if (column.template; as cell) {
+                  <ng-container *ngTemplateOutlet="cell; context: { $implicit: row }" />
+                } @else if (column.pill) {
                   @let pill = column.pill(row);
                   <ui-status-pill [tone]="pill.tone">{{ pill.label }}</ui-status-pill>
                 } @else {
@@ -133,6 +161,14 @@
       </tbody>
     </table>
   </div>
+
+  @if (showCards()) {
+    <div class="cards">
+      @for (row of visible(); track row.id) {
+        <ng-container *ngTemplateOutlet="cardTemplate(); context: { $implicit: row }" />
+      }
+    </div>
+  }
 
   <ui-pagination [total]="total()" [(page)]="requestedPage" [(pageSize)]="pageSize" />
 }

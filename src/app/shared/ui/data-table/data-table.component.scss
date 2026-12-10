@@ -42,7 +42,10 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+  // Toujours collées à droite, même quand la recherche est masquée.
+  margin-left: auto;
 }
 
 .actions:empty {
@@ -161,4 +164,71 @@ tbody tr:hover {
 
 .sr-only {
   @include m.sr-only;
+}
+
+.view {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
+    border-radius: 7px;
+    --ui-icon-size: 18px;
+    color: var(--ink-500);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      background: var(--green-100);
+      color: var(--green-800);
+    }
+
+    &:focus-visible {
+      @include m.focus-ring;
+    }
+  }
+}
+
+// Frise : cartes sous l'en-tête et les filtres du tableau (qui n'a plus de corps).
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  padding: 20px 0 4px;
+}
+
+// Filtres dans le vert plein de l'en-tête (activé par `solidFilters`). Mêmes espacements que dans l'onglet Contrats :
+// 12 px au-dessus des titres, 10 px entre les titres et les champs, 12 px sous les champs (36 px de haut). Titres, texte des
+// champs et texte des lignes commencent à la même distance du bord de la colonne (16 px).
+:host(.solid-filters) thead th {
+  padding-block: 12px 0;
+}
+
+:host(.solid-filters) thead tr.filters {
+  background: linear-gradient(135deg, var(--action-from), var(--action-to));
+
+  td {
+    padding: 10px 6px 12px;
+    border-bottom: 0;
+  }
+
+  .ui-input {
+    height: 36px;
+  }
+
+  .edit {
+    color: var(--on-action);
+
+    &:hover {
+      background: rgb(255 255 255 / 18%);
+    }
+  }
 }

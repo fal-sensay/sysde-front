@@ -64,6 +64,8 @@ export const ICON_PATHS = {
   chevronsLeft: ['m11 6-6 6 6 6M18 6l-6 6 6 6'],
   chevronsRight: ['m13 6 6 6-6 6M6 6l6 6-6 6'],
   clock: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'],
+  viewGrid: ['M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'],
+  viewList: ['M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
   trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'],
 } as const satisfies Record<string, readonly string[]>;
 
