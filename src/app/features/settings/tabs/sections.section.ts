@@ -9,6 +9,7 @@ import { IconComponent } from '@shared/ui/icon/icon.component';
 
 import type { Lot, Section } from '../data/settings.models';
 import { SettingsStore } from '../state/settings.store';
+import { PerimeterNote } from './perimeter-note';
 import { SectionDialog } from './sections.dialog';
 
 /**
@@ -29,7 +30,7 @@ export function ownLots(store: SettingsStore, currentUser: CurrentUser): readonl
 
 @Component({
   selector: 'sysde-sections-section',
-  imports: [ButtonComponent, CardComponent, DataTableComponent, IconComponent],
+  imports: [ButtonComponent, CardComponent, DataTableComponent, IconComponent, PerimeterNote],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ui-card
@@ -38,6 +39,7 @@ export function ownLots(store: SettingsStore, currentUser: CurrentUser): readonl
         sectorHead() ? 'Subdivisions des lots de votre secteur.' : 'Subdivisions de chaque lot.'
       "
     >
+      <sysde-perimeter-note [numbers]="lotNumbers()" />
       <ui-data-table
         [columns]="columns()"
         [columnFilters]="true"
@@ -45,7 +47,8 @@ export function ownLots(store: SettingsStore, currentUser: CurrentUser): readonl
         [loading]="store.status() === 'loading'"
         caption="Liste des sections"
         [rowLabel]="rowLabel"
-        searchPlaceholder="Rechercher une section…"
+        [searchable]="false"
+        [solidFilters]="true"
         emptyTitle="Aucune section"
         emptyDescription="Créez et nommez la première section d’un de vos lots."
         (rowEdit)="open($event)"
@@ -64,6 +67,10 @@ export class SectionsSection {
   private readonly injector = inject(Injector);
 
   protected readonly sectorHead = this.currentUser.isSectorHead;
+
+  protected readonly lotNumbers = computed(() =>
+    ownLots(this.store, this.currentUser).map((l) => l.number),
+  );
 
   private readonly lotIds = computed(
     () => new Set(ownLots(this.store, this.currentUser).map((l) => l.id)),

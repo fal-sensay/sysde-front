@@ -3,16 +3,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CurrentUser } from '@core/auth/current-user';
 
 import { GroupsSection } from './groups.section';
-import { LotsSection } from './lots.section';
 import { SectionsSection } from './sections.section';
-import { SectorsSection } from './sectors.section';
+import { SectorsLotsSection } from './sectors-lots.section';
 
-type ReferenceSection = 'sectors' | 'lots' | 'sections' | 'groups';
+type ReferenceSection = 'sectors' | 'sections' | 'groups';
 
 /** Sections de données de référence ; d'autres s'ajouteront ici au fil des besoins. */
 const SECTIONS: readonly { readonly id: ReferenceSection; readonly label: string }[] = [
-  { id: 'sectors', label: 'Secteurs' },
-  { id: 'lots', label: 'Lots' },
+  { id: 'sectors', label: 'Secteurs et lots' },
   { id: 'sections', label: 'Sections' },
   { id: 'groups', label: 'Groupes' },
 ];
@@ -20,7 +18,7 @@ const SECTIONS: readonly { readonly id: ReferenceSection; readonly label: string
 /** Données d'origine du programme : secteurs, lots, sections… (le chef secteur : sections et groupes). */
 @Component({
   selector: 'sysde-references-tab',
-  imports: [SectorsSection, LotsSection, SectionsSection, GroupsSection],
+  imports: [SectorsLotsSection, SectionsSection, GroupsSection],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (sections().length > 1) {
@@ -42,10 +40,7 @@ const SECTIONS: readonly { readonly id: ReferenceSection; readonly label: string
 
     @switch (active()) {
       @case ('sectors') {
-        <sysde-sectors-section />
-      }
-      @case ('lots') {
-        <sysde-lots-section />
+        <sysde-sectors-lots-section />
       }
       @case ('sections') {
         <sysde-sections-section />
@@ -101,7 +96,7 @@ export class ReferencesTab {
   /** L'administrateur gère les secteurs et les lots ; le chef secteur, ses sections et ses groupes. */
   protected readonly sections = computed(() =>
     this.currentUser.isAdministrator()
-      ? SECTIONS.filter((s) => s.id === 'sectors' || s.id === 'lots')
+      ? SECTIONS.filter((s) => s.id === 'sectors')
       : SECTIONS.filter((s) => s.id === 'sections' || s.id === 'groups'),
   );
   protected readonly active = signal<ReferenceSection>(

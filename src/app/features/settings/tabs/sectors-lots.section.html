@@ -1,0 +1,129 @@
+<ui-card
+  heading="Secteurs et lots"
+  subheading="Choisissez un secteur pour voir ses lots. La numérotation des lots est globale sur tout le programme."
+>
+  <div class="bar">
+    <label class="search">
+      <ui-icon name="search" />
+      <span class="sr-only">Rechercher un secteur</span>
+      <input
+        type="search"
+        class="ui-input"
+        placeholder="Rechercher un secteur, une zone ou un lot"
+        autocomplete="off"
+        [value]="query()"
+        (input)="setQuery($event)"
+      />
+    </label>
+    <div class="btns">
+      <button ui-button variant="secondary" type="button" (click)="openSector(null)">
+        <ui-icon name="plus" /> Nouveau secteur
+      </button>
+      <button ui-button variant="primary" type="button" (click)="openLot(null)">
+        <ui-icon name="plus" /> Nouveau lot
+      </button>
+    </div>
+  </div>
+
+  @if (store.status() === 'loading') {
+    <div class="loading" aria-busy="true" aria-label="Chargement des secteurs">
+      @for (i of [0, 1, 2, 3, 4]; track i) {
+        <ui-skeleton height="52px" />
+      }
+    </div>
+  } @else if (sectors().length === 0) {
+    <ui-empty-state title="Aucun secteur" description="Créez le premier secteur du programme.">
+      <button ui-button variant="primary" type="button" (click)="openSector(null)">
+        <ui-icon name="plus" /> Nouveau secteur
+      </button>
+    </ui-empty-state>
+  } @else {
+    <div class="split">
+      <div class="list" role="list" aria-label="Secteurs">
+        @for (s of shown(); track s.id) {
+          <button
+            type="button"
+            class="row"
+            [class.on]="s.id === selected()?.id"
+            [attr.aria-pressed]="s.id === selected()?.id"
+            (click)="choose(s)"
+          >
+            <span class="code">{{ s.code }}</span>
+            <span class="txt">
+              <b>{{ s.name }}</b>
+              <small>{{ range(s) }}</small>
+            </span>
+          </button>
+        } @empty {
+          <p class="none">Aucun secteur ne correspond à « {{ query() }} ».</p>
+        }
+      </div>
+
+      @if (selected(); as s) {
+        <section class="detail" [attr.aria-label]="'Secteur ' + s.name">
+          <header>
+            <span class="code">{{ s.code }}</span>
+            <div class="title">
+              <h3>{{ s.name }}</h3>
+              <p>{{ range(s) }}</p>
+            </div>
+            <button
+              type="button"
+              class="edit"
+              [attr.aria-label]="'Modifier le secteur ' + s.name"
+              (click)="openSector(s)"
+            >
+              <ui-icon name="edit" />
+            </button>
+          </header>
+
+          @if (selectedLots().length === 0) {
+            <ui-empty-state
+              icon="pin"
+              title="Ce secteur n’a pas encore de lot"
+              [description]="'Ajoutez le premier lot de ' + s.name + '.'"
+            >
+              <button ui-button variant="primary" type="button" (click)="openLot(null)">
+                <ui-icon name="plus" /> Nouveau lot
+              </button>
+            </ui-empty-state>
+          } @else {
+            <div class="lots">
+              @for (lot of selectedLots(); track lot.id) {
+                <article class="lot">
+                  <div class="n">
+                    <span>Lot</span><b>{{ lot.number }}</b>
+                  </div>
+                  <p>{{ lot.description || '—' }}</p>
+                  <button
+                    type="button"
+                    class="edit"
+                    [attr.aria-label]="'Modifier le lot ' + lot.number"
+                    (click)="openLot(lot)"
+                  >
+                    <ui-icon name="edit" />
+                  </button>
+                </article>
+              }
+            </div>
+          }
+
+          <p class="check" role="status">
+            <ui-icon name="check" />
+            @if (numbering().continuous) {
+              <span>
+                Numérotation continue : lots <b>1</b> à <b>{{ numbering().total }}</b
+                >, sans doublon ni trou.
+              </span>
+            } @else {
+              <span>
+                Lots numérotés de <b>1</b> à <b>{{ numbering().max }}</b> :
+                <b>{{ numbering().total }}</b> lots, des numéros sont libres.
+              </span>
+            }
+          </p>
+        </section>
+      }
+    </div>
+  }
+</ui-card>

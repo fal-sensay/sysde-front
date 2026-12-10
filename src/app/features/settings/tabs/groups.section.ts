@@ -24,6 +24,7 @@ import { monitorsOf } from '../data/settings.rules';
 import { SettingsStore } from '../state/settings.store';
 import { GroupDialog } from './groups.dialog';
 import { GroupsImportDialog, type GroupsImportData } from './groups-import.dialog';
+import { PerimeterNote } from './perimeter-note';
 import { ownLots } from './sections.section';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -31,7 +32,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 /** Groupes de vulgarisation des lots du secteur, gérés par le chef secteur. */
 @Component({
   selector: 'sysde-groups-section',
-  imports: [ButtonComponent, CardComponent, DataTableComponent, IconComponent],
+  imports: [ButtonComponent, CardComponent, DataTableComponent, IconComponent, PerimeterNote],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .table-actions {
@@ -45,6 +46,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
   `,
   template: `
     <ui-card heading="Groupes" subheading="Groupes de vulgarisation, chacun géré par un moniteur.">
+      <sysde-perimeter-note [numbers]="lotNumbers()" />
       <ui-data-table
         [columns]="columns()"
         [columnFilters]="true"
@@ -52,7 +54,8 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
         [loading]="store.status() === 'loading'"
         caption="Liste des groupes"
         [rowLabel]="rowLabel"
-        searchPlaceholder="Rechercher un groupe, un village, un délégué…"
+        [searchable]="false"
+        [solidFilters]="true"
         emptyTitle="Aucun groupe"
         emptyDescription="Créez d’abord une section, puis son premier groupe de vulgarisation."
         (rowEdit)="open($event)"
@@ -107,6 +110,10 @@ export class GroupsSection {
     // Les moniteurs (nom affiché dans la liste, choix dans le formulaire) se lisent à part de la liste des comptes.
     this.store.loadMonitors();
   }
+
+  protected readonly lotNumbers = computed(() =>
+    ownLots(this.store, this.currentUser).map((l) => l.number),
+  );
 
   private readonly lotIds = computed(
     () => new Set(ownLots(this.store, this.currentUser).map((l) => l.id)),

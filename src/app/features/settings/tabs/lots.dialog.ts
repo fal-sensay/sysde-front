@@ -1,3 +1,4 @@
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import {
@@ -14,7 +15,12 @@ import { FieldComponent } from '@shared/ui/field/field.component';
 
 import type { Lot, LotInput } from '../data/settings.models';
 import { findLotNumberConflict } from '../data/settings.rules';
-import { EntityDialog } from '../shell/entity-dialog';
+import { EntityDialog, type EntityDialogData } from '../shell/entity-dialog';
+
+export interface LotDialogData extends EntityDialogData<Lot> {
+  /** Secteur choisi d'avance pour un nouveau lot (celui qu'on est en train de consulter). */
+  readonly sectorId?: string;
+}
 
 @Component({
   selector: 'sysde-lot-dialog',
@@ -63,13 +69,14 @@ import { EntityDialog } from '../shell/entity-dialog';
 })
 export class LotDialog extends EntityDialog<Lot, LotInput> {
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly presetSector = inject<LotDialogData>(DIALOG_DATA).sectorId ?? '';
 
   protected readonly state = this.store.lots;
   protected readonly successMessage = this.editing ? 'Lot modifié.' : 'Lot créé.';
 
   protected readonly form = this.fb.group(
     {
-      sectorId: [this.item?.sectorId ?? '', Validators.required],
+      sectorId: [this.item?.sectorId ?? this.presetSector, Validators.required],
       number: [this.item?.number ?? this.nextNumber(), [Validators.required, Validators.min(1)]],
       description: [this.item?.description ?? '', Validators.maxLength(150)],
     },
@@ -87,16 +94,16 @@ export class LotDialog extends EntityDialog<Lot, LotInput> {
       this.form.controls.sectorId.disable();
       this.form.controls.number.disable();
     } else {
-      // Propose le prochain numéro libre du secteur choisi.
-      this.form.controls.sectorId.valueChanges.subscribe((id) =>
-        this.form.controls.number.setValue(this.nextNumber(id)),
+      // La numérotation des lots est globale : on propose toujours le prochain numéro libre de tout le programme.
+      this.form.controls.sectorId.valueChanges.subscribe(() =>
+        this.form.controls.number.setValue(this.nextNumber()),
       );
     }
   }
 
-  private nextNumber(sectorId?: string): number {
-    const numbers = sectorId ? this.store.lotNumbersOf(sectorId) : [];
-    return (numbers.at(-1) ?? 0) + 1;
+  /** Numérotation globale : le plus grand numéro de tous les secteurs, plus un. */
+  private nextNumber(): number {
+    return this.store.lots.items().reduce((max, l) => Math.max(max, l.number), 0) + 1;
   }
 
   private unique(group: AbstractControl): ValidationErrors | null {
