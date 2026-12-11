@@ -29,11 +29,15 @@ export interface TableColumn<T> {
   /** Affiche la cellule sous forme de pastille (remplace `text` à l'écran). */
   /** Garde le texte de la cellule sur une seule ligne (matricule, numéro…). */
   readonly nowrap?: boolean;
+  /** Largeur indicative de la colonne (ex. `'110px'`, `'35%'`) ; sinon le navigateur répartit. */
+  readonly width?: string;
   /**
    * Zone de filtre sous l'en-tête : `'text'` (contient) ou une liste de valeurs exactes
    * (liste déroulante). Utilisée seulement si le tableau active `columnFilters`.
    */
-  readonly filter?: 'text' | readonly string[];
+  readonly filter?: 'text' | 'number' | readonly string[];
+  /** Valeur numérique de la ligne, pour un filtre `'number'` (comparaison >, <, >=, <=, =). */
+  readonly value?: (row: T) => number;
   readonly pill?: (row: T) => { readonly label: string; readonly tone: Tone };
   /** Rendu libre de la cellule (puces, logo…) ; `text` sert alors à la recherche et au filtre. */
   readonly template?: TemplateRef<{ $implicit: T }>;
@@ -52,6 +56,31 @@ export interface TableQuery {
 
 /** Délai avant d'envoyer une demande, pour ne pas interroger le serveur à chaque frappe. */
 const QUERY_DELAY_MS = 250;
+
+/** Comparateurs d'un filtre numérique, dans l'ordre proposé à l'écran. */
+export const NUMBER_OPERATORS = ['>=', '<=', '>', '<', '='] as const;
+type NumberOperator = (typeof NUMBER_OPERATORS)[number];
+
+/** Une valeur de filtre numérique s'écrit « opérateur + nombre » (ex. « >=50 ») ; le serveur la reçoit telle quelle. */
+function matchesNumber(value: number, encoded: string): boolean {
+  const op = NUMBER_OPERATORS.find((o) => encoded.startsWith(o));
+  const target = Number(encoded.slice(op?.length ?? 0).replace(',', '.'));
+  if (!op || Number.isNaN(target)) {
+    return true;
+  }
+  switch (op) {
+    case '>=':
+      return value >= target;
+    case '<=':
+      return value <= target;
+    case '>':
+      return value > target;
+    case '<':
+      return value < target;
+    default:
+      return value === target;
+  }
+}
 
 function normalize(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -79,6 +108,7 @@ function normalize(value: string): string {
   host: {
     class: 'ui-data-table',
     '[class.solid-filters]': 'solidFilters()',
+    '[class.outlined-search]': 'outlinedSearch()',
   },
   templateUrl: './data-table.component.html',
   styleUrl: './data-table.component.scss',
@@ -110,6 +140,8 @@ export class DataTableComponent<T extends { readonly id: string }> {
   readonly searchable = input(true);
   /** Zone de filtres dans le même vert plein que l'en-tête (les champs restent blancs). */
   readonly solidFilters = input(false);
+  /** Contour vert bien visible autour de la zone de recherche globale. */
+  readonly outlinedSearch = input(false);
   /**
    * Présentation en cartes : avec un modèle, la barre d'outils propose « Frise » (une carte par ligne,
    * sous les mêmes en-têtes et filtres) ou « Liste » (le tableau). Le modèle reçoit la ligne en `let-row`.
@@ -167,11 +199,13 @@ export class DataTableComponent<T extends { readonly id: string }> {
         perColumn.every(({ column, value }) =>
           Array.isArray(column.filter)
             ? column.text(row) === value
-            : column.match
-              ? column.match(row, value)
-              : normalize(`${column.text(row)} ${column.sub?.(row) ?? ''}`).includes(
-                  normalize(value),
-                ),
+            : column.filter === 'number'
+              ? matchesNumber(column.value?.(row) ?? Number.NaN, value)
+              : column.match
+                ? column.match(row, value)
+                : normalize(`${column.text(row)} ${column.sub?.(row) ?? ''}`).includes(
+                    normalize(value),
+                  ),
         ),
     );
   });
@@ -228,7 +262,27 @@ export class DataTableComponent<T extends { readonly id: string }> {
     this.requestedPage.set(0);
   }
 
+  /** Comparateur et nombre saisis d'un filtre numérique ; le filtre n'agit qu'une fois le nombre saisi. */
+  protected readonly numberOperator = signal<Readonly<Record<string, NumberOperator>>>({});
+  protected readonly numberValue = signal<Readonly<Record<string, string>>>({});
+  protected readonly numberOperators = NUMBER_OPERATORS;
+
+  protected onNumberFilter(id: string, part: 'op' | 'value', event: Event): void {
+    const raw = (event.target as HTMLInputElement | HTMLSelectElement).value;
+    if (part === 'op') {
+      this.numberOperator.update((c) => ({ ...c, [id]: raw as NumberOperator }));
+    } else {
+      this.numberValue.update((c) => ({ ...c, [id]: raw }));
+    }
+    const op = this.numberOperator()[id] ?? '>=';
+    const value = (this.numberValue()[id] ?? '').trim();
+    this.columnQuery.update((c) => ({ ...c, [id]: value === '' ? '' : `${op}${value}` }));
+    this.requestedPage.set(0);
+  }
+
   protected clearColumnFilters(): void {
+    this.numberOperator.set({});
+    this.numberValue.set({});
     this.columnQuery.set({});
     this.requestedPage.set(0);
   }

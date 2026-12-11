@@ -64,7 +64,7 @@
       <thead>
         <tr>
           @for (column of columns(); track column.id) {
-            <th scope="col">{{ column.header }}</th>
+            <th scope="col" [style.width]="column.width ?? null">{{ column.header }}</th>
           }
           <th scope="col" class="end">
             @if (rowActions()) {
@@ -87,6 +87,32 @@
                     [value]="columnQuery()[column.id] ?? ''"
                     (input)="onColumnFilter(column.id, $event)"
                   />
+                } @else if (column.filter === 'number') {
+                  <div class="numfilter">
+                    <select
+                      class="ui-input"
+                      [attr.aria-label]="'Comparateur de la colonne ' + column.header"
+                      (change)="onNumberFilter(column.id, 'op', $event)"
+                    >
+                      @for (op of numberOperators; track op) {
+                        <option
+                          [value]="op"
+                          [selected]="(numberOperator()[column.id] ?? '>=') === op"
+                        >
+                          {{ op }}
+                        </option>
+                      }
+                    </select>
+                    <input
+                      type="number"
+                      min="0"
+                      class="ui-input"
+                      placeholder="Valeur"
+                      [attr.aria-label]="'Valeur du filtre de la colonne ' + column.header"
+                      [value]="numberValue()[column.id] ?? ''"
+                      (input)="onNumberFilter(column.id, 'value', $event)"
+                    />
+                  </div>
                 } @else if (column.filter) {
                   <select
                     class="ui-input"
