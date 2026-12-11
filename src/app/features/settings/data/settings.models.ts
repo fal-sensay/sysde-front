@@ -128,6 +128,8 @@ export interface UserQuery {
   /** Filtres de colonne : matricule, et nom ou prénoms (contient, sans casse ni accents). */
   readonly matricule?: string;
   readonly name?: string;
+  /** Adresse e-mail (contient, sans casse ni accents). */
+  readonly email?: string;
   /** Territoire d'affectation : secteur, numéro de lot, nom de section (contient, sans casse ni accents). */
   readonly sectorId?: string;
   readonly lot?: number;

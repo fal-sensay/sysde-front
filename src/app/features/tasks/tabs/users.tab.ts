@@ -42,6 +42,8 @@ import { UserDialog } from './users.dialog';
       <ui-data-table
         [columns]="columns"
         [columnFilters]="true"
+        [solidFilters]="true"
+        [outlinedSearch]="true"
         [rows]="listing.rows()"
         [serverTotal]="listing.total()"
         [loading]="store.status() === 'loading' || listing.initialLoading()"
@@ -96,6 +98,7 @@ export class UsersTab {
       const poste = query.filters['poste'] as Poste | undefined;
       const matricule = query.filters['matricule'];
       const name = query.filters['name'];
+      const email = query.filters['email'];
       untracked(() =>
         this.listing.load({
           q: query.q,
@@ -104,6 +107,7 @@ export class UsersTab {
           ...(active ? { active: active === 'Actif' } : {}),
           ...(matricule ? { matricule } : {}),
           ...(name ? { name } : {}),
+          ...(email ? { email } : {}),
           page: query.page,
           size: query.size,
         }),
@@ -121,20 +125,27 @@ export class UsersTab {
       header: 'Matricule',
       text: (u) => u.matricule ?? '—',
       nowrap: true,
+      width: '110px',
     },
     {
       id: 'name',
       filter: 'text',
       header: 'Nom',
       text: (u) => `${u.lastName} ${u.firstName}`,
-      sub: (u) => u.email,
+      width: '28%',
     },
     {
       id: 'poste',
-      filter: Object.keys(POSTE_LABEL),
+      filter: ['SU'],
       header: 'Poste',
       text: (u) => u.poste,
       sub: (u) => POSTE_LABEL[u.poste],
+    },
+    {
+      id: 'email',
+      filter: 'text',
+      header: 'Email',
+      text: (u) => u.email || '—',
     },
     {
       id: 'active',

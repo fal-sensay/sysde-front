@@ -108,6 +108,9 @@ export class HttpUsers implements UsersResource {
     if (query.matricule) {
       params = params.set('matricule', query.matricule);
     }
+    if (query.email) {
+      params = params.set('email', query.email);
+    }
     if (query.name) {
       params = params.set('name', query.name);
     }

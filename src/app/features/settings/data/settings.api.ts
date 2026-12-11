@@ -366,6 +366,8 @@ class MemoryUsers extends MemoryCrud<User, UserInput> implements UsersResource {
               normalizeSearch(`${u.lastName} ${u.firstName}`).includes(
                 normalizeSearch(query.name),
               )) &&
+            (!query.email ||
+              normalizeSearch(u.email ?? '').includes(normalizeSearch(query.email))) &&
             (!query.sectorId || u.sectorId === query.sectorId) &&
             (query.lot === undefined || u.lot === query.lot) &&
             (!query.section ||

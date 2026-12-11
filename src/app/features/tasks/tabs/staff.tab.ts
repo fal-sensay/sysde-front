@@ -49,6 +49,8 @@ import { createStaffScope } from './staff.scope';
         [loading]="store.status() === 'loading' || listing.initialLoading()"
         (queryChange)="tableQuery.set($event)"
         [columnFilters]="true"
+        [solidFilters]="true"
+        [outlinedSearch]="true"
         [caption]="'Liste : ' + config().heading"
         [rowLabel]="rowLabel"
         [searchPlaceholder]="'Rechercher : ' + config().singular + '…'"
@@ -108,6 +110,7 @@ export class StaffTab {
         : undefined;
       const lot = Number.parseInt(query.filters['lot'] ?? '', 10);
       const section = query.filters['section'];
+      const email = query.filters['email'];
       const operatorId = restricted()
         ? operator()?.id
         : filteredOperator
@@ -121,6 +124,7 @@ export class StaffTab {
           ...(active ? { active: active === 'Actif' } : {}),
           ...(matricule ? { matricule } : {}),
           ...(name ? { name } : {}),
+          ...(email ? { email } : {}),
           ...(sectorId ? { sectorId } : {}),
           ...(Number.isNaN(lot) ? {} : { lot }),
           ...(section ? { section } : {}),
@@ -137,12 +141,23 @@ export class StaffTab {
     const { postes, sector, assignment, showMatricule } = this.config();
     // Un chef secteur ne voit que son opérateur et son secteur : ces colonnes seraient constantes.
     const fixedScope = this.scope.isSectorHead();
+    // Chef département et chef secteur : l'adresse a sa propre colonne (elle n'est plus sous le nom).
+    const withEmail = this.kind() !== 'collaborateur';
+    const headSector = this.kind() === 'chef-secteur' || this.kind() === 'chef-departement';
     const name: TableColumn<User> = {
       id: 'name',
       filter: 'text',
       header: 'Nom',
       text: (u) => `${u.lastName} ${u.firstName}`,
-      sub: (u) => u.email,
+      // Chef secteur et chef département : matricule et opérateur étroits, le nom prend la place.
+      ...(headSector ? { width: '30%' } : {}),
+      ...(this.kind() === 'collaborateur' ? { sub: (u: User) => u.email } : {}),
+    };
+    const email: TableColumn<User> = {
+      id: 'email',
+      filter: 'text',
+      header: 'Email',
+      text: (u) => u.email || '—',
     };
     const matricule: TableColumn<User> = {
       id: 'matricule',
@@ -150,13 +165,19 @@ export class StaffTab {
       header: 'Matricule',
       text: (u) => u.matricule ?? '—',
       nowrap: true,
+      ...(headSector ? { width: '110px' } : {}),
     };
     const operator: TableColumn<User> = {
       id: 'operator',
-      filter: this.store.operators.items().map((o) => o.acronym),
+      // Acronymes des opérateurs techniques seulement : un organisme (FIRCA, APROMAC) n'a pas ce personnel.
+      filter: this.store.operators
+        .items()
+        .filter((o) => o.type === 'TECHNIQUE')
+        .map((o) => o.acronym)
+        .sort((a, b) => a.localeCompare(b, 'fr')),
       header: 'Opérateur',
+      ...(this.kind() === 'chef-departement' ? { width: '120px' } : {}),
       text: (u) => this.store.operatorLabel(u.operatorId),
-      sub: (u) => this.store.operatorOf(u.operatorId)?.name ?? '',
     };
     const poste: TableColumn<User> = {
       id: 'poste',
@@ -199,6 +220,7 @@ export class StaffTab {
         matricule,
         name,
         poste,
+        ...(withEmail ? [email] : []),
         ...(fixedScope ? [] : [operator, sectorColumn]),
         lot,
         section,
@@ -210,6 +232,7 @@ export class StaffTab {
       name,
       // Un chef de département ne voit que son opérateur : la colonne serait constante.
       ...(this.scope.restricted() ? [] : [operator]),
+      ...(withEmail ? [email] : []),
       ...(postes.length > 1 ? [poste] : []),
       ...(sector !== 'none' ? [sectorColumn] : []),
       active,

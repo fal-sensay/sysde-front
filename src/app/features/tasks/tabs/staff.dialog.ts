@@ -93,17 +93,33 @@ const PHONE = /^[0-9 +().-]{8,20}$/;
       [title]="(editing ? 'Modifier le ' : 'Nouveau ') + config.singular"
       subtitle="Il est rattaché à un opérateur d’encadrement technique."
     >
-      <form id="staff-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="staff-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         @if (config.matriculeField) {
           <ui-field class="span-2" label="Matricule" [control]="form.controls.matricule">
             <input class="ui-input" formControlName="matricule" autocomplete="off" />
           </ui-field>
         }
         <ui-field label="Nom" [control]="form.controls.lastName">
-          <input class="ui-input" formControlName="lastName" autocomplete="off" />
+          <input
+            class="ui-input"
+            formControlName="lastName"
+            autocomplete="off"
+            (input)="toUpper($event)"
+          />
         </ui-field>
         <ui-field label="Prénoms" [control]="form.controls.firstName">
-          <input class="ui-input" formControlName="firstName" autocomplete="off" />
+          <input
+            class="ui-input"
+            formControlName="firstName"
+            autocomplete="off"
+            (input)="toUpper($event)"
+          />
         </ui-field>
         <ui-field label="E-mail" [control]="form.controls.email">
           <input class="ui-input" type="email" formControlName="email" autocomplete="off" />
@@ -424,6 +440,19 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
     });
   }
 
+  /** Met en majuscules ce qui est saisi (nom, prénoms) en gardant la position du curseur. */
+  protected toUpper(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const { selectionStart, selectionEnd } = input;
+    const upper = input.value.toUpperCase();
+    if (upper !== input.value) {
+      input.value = upper;
+      input.setSelectionRange(selectionStart, selectionEnd);
+      // Le formulaire a déjà lu l'ancienne casse : on relance l'événement pour qu'il lise la nouvelle.
+      input.dispatchEvent(new Event('input'));
+    }
+  }
+
   protected togglePicked(name: string): void {
     this.picked.update((p) => (p.includes(name) ? p.filter((n) => n !== name) : [...p, name]));
   }
@@ -461,8 +490,8 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
           ? this.picked().join(', ')
           : '';
     return {
-      lastName: v.lastName.trim(),
-      firstName: v.firstName.trim(),
+      lastName: v.lastName.trim().toUpperCase(),
+      firstName: v.firstName.trim().toUpperCase(),
       email: v.email.trim().toLowerCase(),
       phone: v.phone.trim(),
       operatorId: v.operatorId,
