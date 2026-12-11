@@ -46,7 +46,7 @@
 :host([data-variant='secondary']) {
   color: var(--ink-900);
   background: var(--paper);
-  border-color: var(--line);
+  border: 1.5px solid var(--green-600);
   box-shadow: var(--shadow-sm);
 
   &:hover:not(:disabled) {

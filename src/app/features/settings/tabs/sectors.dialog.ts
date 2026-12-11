@@ -24,7 +24,13 @@ import { EntityDialog } from '../shell/entity-dialog';
       [title]="editing ? 'Modifier le secteur' : 'Nouveau secteur'"
       subtitle="Zone d’encadrement, divisée en lots."
     >
-      <form id="sector-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="sector-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         <ui-field label="Code" [control]="form.controls.code" hint="Ex. S07">
           <input class="ui-input" formControlName="code" autocomplete="off" />
         </ui-field>

@@ -65,7 +65,7 @@ function text(value: string): string | undefined {
       } @else {
         <form
           id="plantation-form"
-          class="ui-form"
+          class="ui-form outlined"
           [formGroup]="form"
           (ngSubmit)="submit()"
           novalidate

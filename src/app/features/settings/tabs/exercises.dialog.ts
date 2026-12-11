@@ -26,7 +26,13 @@ import { EntityDialog } from '../shell/entity-dialog';
       [title]="editing ? 'Modifier l’exercice' : 'Nouvel exercice'"
       subtitle="Exercice annuel d’un opérateur, pour l’une de ses attributions (secteur et lot)."
     >
-      <form id="exercise-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="exercise-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         <ui-field class="span-2" label="Opérateur" [control]="form.controls.operatorId">
           <select class="ui-input" formControlName="operatorId">
             <option value="">Choisir…</option>

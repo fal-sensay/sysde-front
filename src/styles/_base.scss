@@ -217,6 +217,22 @@ svg {
   }
 }
 
+// Formulaire à contours marqués : champs et listes cernés de vert.
+.ui-form.outlined {
+  .ui-input {
+    border: 1.5px solid var(--green-600);
+
+    &:focus-visible {
+      border-color: var(--green-800);
+    }
+  }
+
+  // Un champ en erreur garde son contour rouge.
+  .ui-field:has(.error) .ui-input {
+    border-color: var(--red-700);
+  }
+}
+
 .ui-form__note {
   padding: 10px 12px;
   border-radius: var(--radius-md);

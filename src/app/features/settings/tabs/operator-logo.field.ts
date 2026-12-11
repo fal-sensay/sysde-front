@@ -75,7 +75,7 @@ export type LogoChange = File | 'remove' | null;
       width: 120px;
       height: 120px;
       padding: 8px;
-      border: 1px dashed var(--line);
+      border: 1.5px dashed var(--green-600);
       border-radius: var(--radius-md);
       font-size: 12px;
       color: var(--ink-500);

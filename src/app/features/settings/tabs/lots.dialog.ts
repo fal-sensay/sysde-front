@@ -31,7 +31,13 @@ export interface LotDialogData extends EntityDialogData<Lot> {
       [title]="editing ? 'Modifier le lot' : 'Nouveau lot'"
       subtitle="Subdivision numérotée d’un secteur."
     >
-      <form id="lot-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="lot-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         <ui-field label="Secteur" [control]="form.controls.sectorId">
           <select class="ui-input" formControlName="sectorId">
             <option value="">Choisir…</option>

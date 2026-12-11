@@ -48,7 +48,13 @@ export interface LineDialogData {
       [title]="editing ? 'Modifier l’activité' : locked ? 'Nouvelle date' : 'Nouvelle activité'"
       [subtitle]="'Planning ' + store.year()"
     >
-      <form id="line-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="line-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         <ui-field label="Date de début" [control]="form.controls.date">
           <input
             class="ui-input"

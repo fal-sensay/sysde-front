@@ -27,7 +27,13 @@ import { EntityDialog } from '../shell/entity-dialog';
       [title]="editing ? 'Modifier le contrat' : 'Nouveau contrat'"
       subtitle="Un contrat dure trois ans ; la date de fin est calculée."
     >
-      <form id="contract-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="contract-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         <ui-field label="Référence" [control]="form.controls.reference">
           <input class="ui-input" formControlName="reference" autocomplete="off" />
         </ui-field>

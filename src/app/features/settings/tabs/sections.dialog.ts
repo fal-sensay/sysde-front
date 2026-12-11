@@ -28,7 +28,13 @@ const MAX_NAME_LENGTH = 50;
       [title]="editing ? 'Modifier la section' : 'Nouvelle section'"
       subtitle="Subdivision d’un lot, nommée par vos soins."
     >
-      <form id="section-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="section-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         <ui-field
           class="span-2"
           label="Lot"

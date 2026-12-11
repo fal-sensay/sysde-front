@@ -47,7 +47,13 @@ export interface ActivityDialogData extends EntityDialogData<Activity> {
       [title]="editing ? 'Modifier l’activité' : 'Nouvelle activité'"
       [subtitle]="subtitle"
     >
-      <form id="activity-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="activity-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         <ui-field class="span-2" label="Libellé" [control]="form.controls.label">
           <input class="ui-input" formControlName="label" autocomplete="off" />
         </ui-field>
@@ -115,7 +121,7 @@ export interface ActivityDialogData extends EntityDialogData<Activity> {
       gap: 12px 16px;
       margin: 0;
       padding: 12px 14px 14px;
-      border: 1px solid var(--line);
+      border: 1.5px solid var(--green-600);
       border-radius: var(--radius-md);
     }
     legend {
