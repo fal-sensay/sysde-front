@@ -33,8 +33,9 @@ import { OperatorDialog } from './operators.dialog';
         [loading]="store.status() === 'loading'"
         caption="Liste des opérateurs"
         [rowLabel]="rowLabel"
-        [searchable]="false"
         [solidFilters]="true"
+        [outlinedSearch]="true"
+        searchPlaceholder="Rechercher un opérateur, un contact…"
         [cardTemplate]="card"
         emptyTitle="Aucun opérateur"
         emptyDescription="Créez le premier opérateur pour commencer."
@@ -80,7 +81,7 @@ import { OperatorDialog } from './operators.dialog';
       flex-direction: column;
       gap: 14px;
       padding: 14px 14px 18px;
-      border: 1px solid var(--line);
+      border: 1.5px solid var(--green-600);
       border-radius: var(--radius-lg);
       background: var(--paper);
       transition:

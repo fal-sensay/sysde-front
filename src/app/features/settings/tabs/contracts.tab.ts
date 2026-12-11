@@ -83,6 +83,18 @@ interface TimelineRow {
       subheading="Un contrat triennal par opérateur technique. Retrouvez-les par opérateur, par période ou par mot-clé."
     >
       <div class="actions">
+        <label class="search">
+          <ui-icon name="search" />
+          <span class="sr-only">Rechercher un contrat</span>
+          <input
+            type="search"
+            class="ui-input"
+            placeholder="Rechercher un opérateur, un contrat…"
+            autocomplete="off"
+            [value]="query()"
+            (input)="setQuery($event)"
+          />
+        </label>
         <span class="view" role="group" aria-label="Mode d’affichage">
           <button
             type="button"
@@ -295,6 +307,7 @@ export class ContractsTab {
   private readonly injector = inject(Injector);
   private readonly clock = inject(Clock);
 
+  protected readonly query = signal('');
   protected readonly operatorQuery = signal('');
   protected readonly referenceQuery = signal('');
   protected readonly status = signal<ContractStatus | ''>('');
@@ -316,6 +329,7 @@ export class ContractsTab {
   );
   protected readonly active = computed(
     () =>
+      this.query().trim() !== '' ||
       this.operatorQuery().trim() !== '' ||
       this.referenceQuery().trim() !== '' ||
       this.status() !== '' ||
@@ -327,6 +341,7 @@ export class ContractsTab {
     if (this.invalidRange()) {
       return [];
     }
+    const term = normalize(this.query().trim());
     const operator = normalize(this.operatorQuery().trim());
     const reference = normalize(this.referenceQuery().trim());
     const from = this.from();
@@ -335,6 +350,10 @@ export class ContractsTab {
     return this.all().filter((c) => {
       const op = this.store.operators.items().find((o) => o.id === c.operatorId);
       return (
+        (!term ||
+          normalize(
+            `${op?.acronym ?? ''} ${op?.name ?? ''} ${c.reference} ${formatDate(c.startDate)} ${formatDate(c.endDate)} ${STATUS_LABEL[contractStatus(c, this.today())]}`,
+          ).includes(term)) &&
         (!operator || normalize(`${op?.acronym ?? ''} ${op?.name ?? ''}`).includes(operator)) &&
         (!reference || normalize(c.reference).includes(reference)) &&
         (!status || contractStatus(c, this.today()) === status) &&
@@ -433,6 +452,11 @@ export class ContractsTab {
     return this.rows().slice(start, start + this.pageSize());
   });
 
+  protected setQuery(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
+    this.page.set(0);
+  }
+
   protected setOperator(event: Event): void {
     this.operatorQuery.set((event.target as HTMLInputElement).value);
     this.page.set(0);
@@ -459,6 +483,7 @@ export class ContractsTab {
   }
 
   protected clear(): void {
+    this.query.set('');
     this.operatorQuery.set('');
     this.referenceQuery.set('');
     this.status.set('');

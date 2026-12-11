@@ -38,9 +38,20 @@ const PHONE = /^[0-9 +().-]{8,20}$/;
       [title]="editing ? 'Modifier l’opérateur' : 'Nouvel opérateur'"
       subtitle="Organisme administrateur ou opérateur d’encadrement technique."
     >
-      <form id="operator-form" class="ui-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <form
+        id="operator-form"
+        class="ui-form outlined"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+        novalidate
+      >
         <ui-field label="Acronyme" [control]="form.controls.acronym" hint="Ex. SAPH, SOGB">
-          <input class="ui-input" formControlName="acronym" autocomplete="off" />
+          <input
+            class="ui-input"
+            formControlName="acronym"
+            autocomplete="off"
+            (input)="toUpper($event)"
+          />
         </ui-field>
         <ui-field label="Type" [control]="form.controls.type">
           <select class="ui-input" formControlName="type">
@@ -96,6 +107,19 @@ export class OperatorDialog extends EntityDialog<Operator, OperatorInput> {
     phone: [this.item?.phone ?? '', Validators.pattern(PHONE)],
     active: [this.item?.active ?? true],
   });
+
+  /** Met en majuscules ce qui est saisi en gardant la position du curseur. */
+  protected toUpper(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const { selectionStart, selectionEnd } = input;
+    const upper = input.value.toUpperCase();
+    if (upper !== input.value) {
+      input.value = upper;
+      input.setSelectionRange(selectionStart, selectionEnd);
+      // Le formulaire a déjà lu l'ancienne casse : on relance l'événement pour qu'il lise la nouvelle.
+      input.dispatchEvent(new Event('input'));
+    }
+  }
 
   private acronymTaken(control: AbstractControl): ValidationErrors | null {
     const value = String(control.value ?? '').trim();
