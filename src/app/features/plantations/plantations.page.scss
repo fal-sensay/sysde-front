@@ -51,6 +51,24 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--paper);
+  // Même effet que les cartes de synthèse du tableau de bord : ombre douce, léger soulèvement au survol.
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--duration) var(--ease),
+    box-shadow var(--duration) var(--ease);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
 }
 
 .stat__head {

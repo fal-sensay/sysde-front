@@ -411,7 +411,13 @@ export class PlantationsPage {
       }),
       filter: [UNASSIGNED, ...this.sectionFilterNames()],
     },
-    { id: 'area', header: 'Superficie', text: (p) => `${formatInteger(p.hectares)} ha` },
+    {
+      id: 'area',
+      header: 'Superficie',
+      text: (p) => `${formatInteger(p.hectares)} ha`,
+      filter: 'number',
+      value: (p) => p.hectares,
+    },
     {
       id: 'stage',
       header: 'État',
