@@ -34,7 +34,9 @@ import { EntityDialog } from '../shell/entity-dialog';
     }
     .lot-picker {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 6px;
+      min-width: 0;
     }
     .lot-picker__label {
       font-size: 13px;
@@ -55,6 +57,12 @@ import { EntityDialog } from '../shell/entity-dialog';
     }
     .lot-picker__trigger .is-placeholder {
       color: var(--ink-500);
+    }
+    .lot-picker__trigger span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .lot-picker__panel {
       position: absolute;
@@ -92,7 +100,7 @@ import { EntityDialog } from '../shell/entity-dialog';
     >
       <form
         id="attribution-form"
-        class="ui-form"
+        class="ui-form outlined"
         [formGroup]="form"
         (ngSubmit)="submit()"
         novalidate
@@ -113,7 +121,7 @@ import { EntityDialog } from '../shell/entity-dialog';
             }
           </select>
         </ui-field>
-        <div class="lot-picker span-2">
+        <div class="lot-picker">
           <span class="lot-picker__label" id="lots-label"> Lots concernés par ce contrat </span>
           <div class="lot-picker__field">
             <button
@@ -147,17 +155,17 @@ import { EntityDialog } from '../shell/entity-dialog';
               </div>
             }
           </div>
-          <p class="ui-form__note">
-            @if (sectorId() && !lots().length) {
-              Aucun lot n’est défini pour ce secteur : ajoutez-les dans Paramètres › Références.
-            } @else if (sectorId()) {
-              Cochez uniquement les lots de ce secteur couverts par le contrat ; les autres peuvent
-              relever d’un autre contrat.
-            } @else {
-              Choisissez d’abord un secteur pour sélectionner les lots.
-            }
-          </p>
         </div>
+        <p class="ui-form__note span-2">
+          @if (sectorId() && !lots().length) {
+            Aucun lot n’est défini pour ce secteur : ajoutez-les dans Paramètres › Références.
+          } @else if (sectorId()) {
+            Cochez uniquement les lots de ce secteur couverts par le contrat ; les autres peuvent
+            relever d’un autre contrat.
+          } @else {
+            Choisissez d’abord un secteur pour sélectionner les lots.
+          }
+        </p>
         @if (operatorName(); as name) {
           <p class="ui-form__note span-2">Opérateur concerné : {{ name }}</p>
         }
@@ -221,7 +229,7 @@ export class AttributionDialog extends EntityDialog<Attribution, AttributionInpu
   protected readonly lotsSummary = computed(() => {
     const lots = this.selected();
     if (!this.sectorId()) {
-      return 'Choisir d’abord un secteur';
+      return 'Choisir un secteur';
     }
     return lots.length ? lots.map((n) => `Lot ${n}`).join(', ') : 'Choisir les lots…';
   });
