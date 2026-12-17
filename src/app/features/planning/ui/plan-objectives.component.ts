@@ -13,8 +13,8 @@ import type { Objective } from '../data/planning.rules';
     <section aria-label="Objectifs annuels">
       <h3>Objectifs annuels</h3>
       <ul>
-        @for (o of objectives(); track o.activity.id) {
-          <li>
+        @for (o of objectives(); track o.activity.id; let i = $index) {
+          <li [style.animation-delay.ms]="i * 60">
             <span class="name">{{ o.activity.label }}</span>
             <span class="meter" aria-hidden="true">
               <i [style.width.%]="progress(o)"></i>
@@ -50,6 +50,7 @@ import type { Objective } from '../data/planning.rules';
       list-style: none;
     }
     li {
+      animation: row-in 0.45s var(--ease) backwards;
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(60px, 160px) auto;
       align-items: center;
@@ -66,6 +67,25 @@ import type { Objective } from '../data/planning.rules';
       display: block;
       height: 100%;
       background: var(--chart-green);
+      transform-origin: left;
+      animation: fill 0.8s var(--ease) 200ms backwards;
+    }
+    @keyframes row-in {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+    }
+    @keyframes fill {
+      from {
+        transform: scaleX(0);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      li,
+      .meter i {
+        animation: none;
+      }
     }
   `,
 })

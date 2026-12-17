@@ -5,6 +5,41 @@
   position: relative;
 }
 
+// Apparition en cascade au chargement (comme le Reporting) : filtres, deux voies, aperçu, puis ses chiffres.
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.filters,
+.lane,
+.preview,
+.kpis div {
+  animation: rise-in 0.5s var(--ease) backwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.lane:nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.preview {
+  animation-delay: 160ms;
+}
+
+.kpis div {
+  @for $i from 1 through 3 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{240 + ($i - 1) * 80}ms;
+    }
+  }
+}
+
 button {
   font: inherit;
 }

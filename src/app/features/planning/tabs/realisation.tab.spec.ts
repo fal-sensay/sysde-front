@@ -87,7 +87,11 @@ describe('RealisationTab', () => {
     expect(text).toContain('Avancement du planning 2026');
     expect(text).toContain('100 %');
     expect(text).toContain('Tâches du jour');
-    expect(text).toContain('Réalisées, avec leurs rapports');
+    expect(text).toContain('Activités par catégorie');
+    expect(text).toContain('Tâches terminées');
+    expect(text).toContain('Rechercher un collaborateur ou un plan');
+    expect(text).toContain('Visite');
+    expect(text).toContain('1 / 1');
     expect(text).not.toContain('Mes réalisations');
   });
 });

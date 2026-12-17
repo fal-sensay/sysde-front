@@ -227,7 +227,7 @@ export class RealisationActivities {
       },
       injector: this.injector,
       panelClass: 'ui-drawer-panel',
-      width: 'min(640px, 100vw)',
+      width: 'min(520px, 100vw)',
       height: '100%',
       maxHeight: '100vh',
       backdropClass: 'ui-dialog-backdrop',

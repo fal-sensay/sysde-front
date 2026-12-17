@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -14,72 +15,65 @@ import {
 import type { Tone } from '@shared/models/tone';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
-import { DataTableComponent, type TableColumn } from '@shared/ui/data-table/data-table.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
-import { StatusPillComponent } from '@shared/ui/status-pill/status-pill.component';
+import { IconTileComponent } from '@shared/ui/icon-tile/icon-tile.component';
+import { IconComponent } from '@shared/ui/icon/icon.component';
+import type { IconName } from '@shared/ui/icon/icon.registry';
+import { SkeletonComponent } from '@shared/ui/skeleton/skeleton.component';
 import { todayIso } from '@shared/util/dates';
 import { formatDate } from '@shared/util/format';
 
+import { ACTIVITY_CATEGORY_LABEL, POSTE_LABEL } from '../../settings/data/settings.constants';
+import type { ActivityCategory, Poste } from '../../settings/data/settings.models';
 import {
   buildDashboard,
-  daysLate,
-  dueText,
-  type ActivityBreakdown,
+  groupByCategory,
+  type ActivityGroup,
+  type KpiFilter,
 } from '../data/realisation.dashboard';
-import type { TrackedActivity } from '../data/realisation.models';
-import {
-  STATE_VIEW,
-  anomalyView,
-  dateNote,
-  dateText,
-  placeText,
-  proofText,
-  reportView,
-} from '../data/realisation.rules';
+import type { TechnicianTracking } from '../data/realisation.models';
 import { PlanningStore } from '../state/planning.store';
 import { RealisationStore } from '../state/realisation.store';
-import { RealisationDialog, type RealisationDialogData } from '../tabs/realisation.dialog';
+import { initialsOf } from './realisation-team.component';
+import {
+  RealisationActivityPanel,
+  type RealisationActivityPanelData,
+} from './realisation-activity.panel';
 
-type Row = TrackedActivity & { readonly id: string };
+interface Kpi {
+  readonly key: KpiFilter;
+  readonly label: string;
+  readonly value: number;
+  readonly hint: string;
+  readonly icon: IconName;
+  readonly tone: Tone;
+}
 
-const MONTHS_SHORT = [
-  'Jan',
-  'Fév',
-  'Mar',
-  'Avr',
-  'Mai',
-  'Jun',
-  'Jul',
-  'Aoû',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Déc',
-] as const;
+const CATEGORY_VIEW: Readonly<Record<string, { readonly icon: IconName; readonly tone: Tone }>> = {
+  FORMATION: { icon: 'clipboard', tone: 'violet' },
+  VISITE: { icon: 'leaf', tone: 'green' },
+  RENCONTRE: { icon: 'users', tone: 'neutral' },
+};
 
-const RADIUS = 54;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-const GAP = 3;
-const SHORT_LIST = 5;
-
-const distinct = (values: readonly string[]): readonly string[] =>
-  [...new Set(values)].sort((a, b) => a.localeCompare(b, 'fr'));
-
-const keyOf = (a: TrackedActivity, index: number): string =>
-  a.lineId ?? a.realisationId ?? String(index);
+const FILTER_TEXT: Readonly<Record<Exclude<KpiFilter, 'all'>, string>> = {
+  today: 'tâches du jour',
+  late: 'tâches en retard',
+  done: 'tâches terminées',
+};
 
 /**
- * Tableau de bord d'un technicien d'après son planning : tâches du jour, en retard, restantes,
- * réalisées (avec leurs rapports) et pourcentage d'avancement.
+ * Tableau de bord d'un technicien, pour le chef secteur : quatre indicateurs (activités au total, tâches du jour,
+ * en retard, terminées) qui filtrent les activités classées par catégorie ; chaque activité ouvre son détail.
  */
 @Component({
   selector: 'sysde-realisation-dashboard',
   imports: [
     ButtonComponent,
     CardComponent,
-    DataTableComponent,
     EmptyStateComponent,
-    StatusPillComponent,
+    IconComponent,
+    IconTileComponent,
+    SkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -94,458 +88,303 @@ const keyOf = (a: TrackedActivity, index: number): string =>
           <button ui-button variant="primary" type="button" (click)="reload()">Réessayer</button>
         </ui-empty-state>
       </ui-card>
-    } @else if (store.status() === 'loading' || !store.tracking()) {
-      <ui-card><p class="muted" role="status">Chargement du planning réalisé…</p></ui-card>
-    } @else if (dash().planned === 0 && dash().spontaneous === 0) {
-      <ui-card>
-        <ui-empty-state
-          icon="calendar"
-          title="Aucune activité à constater"
-          description="Les activités apparaissent ici une fois le planning validé."
-        />
-      </ui-card>
     } @else {
-      <section class="top" aria-label="Avancement">
-        <ui-card
-          class="progress"
-          [heading]="'Avancement du planning ' + planning.year()"
-          [subheading]="dash().planned + ' activités prévues'"
-        >
-          <div class="progress__body">
-            <div class="ring">
-              <svg
-                viewBox="0 0 140 140"
-                role="img"
-                [attr.aria-label]="ringLabel()"
-                focusable="false"
-              >
-                <circle class="ring__track" cx="70" cy="70" [attr.r]="radius" />
-                @for (arc of arcs(); track arc.id) {
-                  <circle
-                    class="ring__arc"
-                    cx="70"
-                    cy="70"
-                    [attr.r]="radius"
-                    [attr.stroke]="arc.color"
-                    [attr.stroke-dasharray]="arc.dash"
-                    [attr.stroke-dashoffset]="arc.offset"
-                  />
-                }
-              </svg>
-              <div class="ring__center">
-                <strong class="num">{{ dash().percent.done }} %</strong>
-                <span>réalisé</span>
-              </div>
-            </div>
-            <ul class="legend">
-              @for (row of legend(); track row.id) {
-                <li>
-                  <span class="dot" [style.background]="row.color"></span>
-                  <span class="legend__name">{{ row.label }}</span>
-                  <strong class="num">{{ row.count }}</strong>
-                  <span class="muted num legend__pct">{{ row.percent }} %</span>
-                </li>
+      <section class="head" aria-label="Collaborateur">
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <div class="who">
+          <h2>{{ name() }}</h2>
+          <p class="meta">
+            <span><ui-icon name="user" /> {{ poste() }}</span>
+            <span><ui-icon name="calendar" /> Planning {{ planning.year() }}</span>
+          </p>
+        </div>
+        <div class="step">
+          <button
+            ui-button
+            type="button"
+            variant="secondary"
+            aria-label="Collaborateur précédent"
+            [disabled]="!previous()"
+            (click)="go.emit(previous()!)"
+          >
+            <ui-icon name="chevronLeft" />
+          </button>
+          <button
+            ui-button
+            type="button"
+            variant="secondary"
+            aria-label="Collaborateur suivant"
+            [disabled]="!next()"
+            (click)="go.emit(next()!)"
+          >
+            <ui-icon name="chevronRight" />
+          </button>
+        </div>
+      </section>
+
+      @if (store.status() === 'loading') {
+        <div class="kpis" aria-busy="true" aria-label="Chargement du tableau de bord">
+          @for (i of skeletons; track i) {
+            <ui-skeleton height="112px" />
+          }
+        </div>
+        <ui-skeleton height="84px" />
+        <ui-skeleton height="260px" />
+      } @else if (!dash().planned && !dash().spontaneous) {
+        <ui-card>
+          <ui-empty-state
+            icon="calendar"
+            title="Aucune activité au planning"
+            [description]="
+              'Ni activité prévue ni activité spontanée pour ' +
+              planning.year() +
+              '. Elles apparaîtront ici dès la validation du planning.'
+            "
+          />
+        </ui-card>
+      } @else {
+        <div class="kpis" role="group" aria-label="Indicateurs du collaborateur">
+          @for (k of kpis(); track k.key) {
+            <button
+              type="button"
+              class="kpi"
+              [class.zero]="k.value === 0"
+              [attr.aria-pressed]="kpi() === k.key"
+              (click)="toggle(k.key)"
+            >
+              <span class="kpi__top">
+                {{ k.label }}
+                <ui-icon-tile [icon]="k.icon" [tone]="k.tone" />
+              </span>
+              <span class="kpi__value num">{{ k.value }}</span>
+              <span class="kpi__hint">{{ k.hint }}</span>
+            </button>
+          }
+        </div>
+
+        <section class="progress" aria-label="Avancement">
+          <header>
+            <h3>Avancement du planning {{ planning.year() }}</h3>
+            <span class="num muted">
+              {{ dash().done }} réalisées sur {{ dash().planned }} prévues
+              @if (dash().spontaneous) {
+                · {{ dash().spontaneous }} spontanée{{ dash().spontaneous > 1 ? 's' : '' }}
               }
-            </ul>
+            </span>
+          </header>
+          <div class="bar" role="img" [attr.aria-label]="barLabel()">
+            <i class="done" [style.width.%]="dash().percent.done"></i>
+            <i class="late" [style.width.%]="dash().percent.late"></i>
+            <i class="rest" [style.width.%]="dash().percent.remaining"></i>
           </div>
-          <p class="note">
-            <strong>En retard</strong> : prévue avant aujourd’hui, pas encore faite.
-            <strong>Restantes</strong> : prévues aujourd’hui ou plus tard.
-            @if (dash().spontaneous) {
-              <span>
-                {{ dash().spontaneous }} activité(s) spontanée(s) en plus, hors des
-                {{ dash().planned }} prévues.
-              </span>
-            }
-          </p>
-        </ui-card>
+          <ul class="legend num">
+            <li><i class="dot done"></i>Réalisées {{ dash().percent.done }} %</li>
+            <li><i class="dot late"></i>En retard {{ dash().percent.late }} %</li>
+            <li><i class="dot rest"></i>Restantes {{ dash().percent.remaining }} %</li>
+          </ul>
+        </section>
 
-        <ui-card
-          class="kinds"
-          heading="Par type d’activité"
-          subheading="Réalisées sur prévues, retards inclus"
-        >
-          @for (kind of dash().byActivity; track kind.label) {
-            <div class="kind">
-              <div class="kind__head">
-                <span class="kind__name">{{ kind.label }}</span>
-                <span class="muted num">
-                  <strong>{{ kind.done }}</strong> sur {{ kind.planned }} · {{ kind.donePercent }} %
-                </span>
-              </div>
-              <div class="bar" role="img" [attr.aria-label]="kindLabel(kind)">
-                <span class="bar__done" [style.flex-grow]="kind.done"></span>
-                <span class="bar__late" [style.flex-grow]="kind.late"></span>
-                <span class="bar__rest" [style.flex-grow]="kind.remaining"></span>
-              </div>
-              <span class="muted num">
-                {{ kind.late }} en retard · {{ kind.remaining }} restantes
-              </span>
+        <section class="cats-wrap" aria-label="Activités par catégorie">
+          <header class="cats-head">
+            <div>
+              <h3>Activités par catégorie</h3>
+              <p class="muted">
+                Choisissez une activité pour voir chaque séance, visite ou rencontre, et le détail
+                de celles qui sont réalisées.
+              </p>
             </div>
-          }
-        </ui-card>
-
-        <ui-card class="months" heading="Mois par mois" subheading="Prévues et réalisées">
-          <div class="chart" role="img" [attr.aria-label]="monthsLabel()">
-            @for (m of months(); track m.month) {
-              <div class="chart__col" [class.chart__col--now]="m.current">
-                <div class="chart__bars">
-                  <span class="chart__plan" [style.height.%]="m.planHeight"></span>
-                  <span class="chart__done" [style.height.%]="m.doneHeight"></span>
-                </div>
-                <span class="chart__label">{{ m.label }}</span>
-              </div>
+            @if (kpi() !== 'all') {
+              <span class="chip">
+                Filtre : {{ filterText() }}
+                <button type="button" aria-label="Retirer le filtre" (click)="kpi.set('all')">
+                  <ui-icon name="close" />
+                </button>
+              </span>
             }
-          </div>
-          <p class="legend-inline muted">
-            <span><i class="sw sw--plan"></i>Prévues</span>
-            <span><i class="sw sw--done"></i>Réalisées</span>
-          </p>
-        </ui-card>
-      </section>
+          </header>
 
-      <ui-card
-        [heading]="'Tâches du jour'"
-        [subheading]="todayLabel() + ' · ' + dash().today.length + ' au planning'"
-      >
-        @if (dash().today.length) {
-          <div class="today">
-            @for (a of dash().today; track $index) {
-              <article class="task">
-                <div class="task__head">
+          <div class="cats">
+            @for (cat of categories(); track cat.code) {
+              <section class="cat" [attr.aria-label]="categoryLabel(cat.code)">
+                <header>
+                  <ui-icon-tile [icon]="view(cat.code).icon" [tone]="view(cat.code).tone" />
                   <div>
-                    <div class="task__title">{{ a.activity }}</div>
-                    <div class="muted">{{ a.plantationName ?? placeText(a) }}</div>
+                    <h4>{{ categoryLabel(cat.code) }}</h4>
+                    <small class="num">
+                      @if (cat.planned) {
+                        {{ cat.done }} réalisées{{ cat.late ? ' · ' + cat.late + ' en retard' : ''
+                        }}{{ cat.today ? ' · ' + cat.today + ' du jour' : '' }}
+                      } @else {
+                        Aucune au planning
+                      }
+                    </small>
                   </div>
-                  <ui-status-pill [tone]="stateOf(a).tone">{{ stateOf(a).label }}</ui-status-pill>
-                </div>
-                <div class="muted">{{ placeText(a) }}</div>
-                <div class="task__foot">
-                  @if (a.realisationId) {
-                    <button ui-button type="button" (click)="open(a)">Détails et rapport</button>
-                    <span class="muted">{{ proofText(a) }}</span>
-                  } @else {
-                    <span class="muted">Rien reçu de la tablette pour l’instant</span>
-                  }
-                </div>
-              </article>
+                  <strong class="total num">{{ cat.planned }}</strong>
+                </header>
+
+                @if (cat.activities.length) {
+                  <ul class="acts">
+                    @for (g of cat.activities; track g.label) {
+                      <li>
+                        <button
+                          type="button"
+                          class="act"
+                          [attr.aria-label]="g.label + ' : ouvrir le détail'"
+                          (click)="openGroup(g)"
+                        >
+                          <b>{{ g.label }}</b>
+                          <span class="count num">
+                            {{
+                              kpi() === 'all'
+                                ? g.done + ' / ' + g.planned
+                                : g.matching + ' ' + filterShort()
+                            }}
+                          </span>
+                          <ui-icon name="chevronRight" />
+                          <span class="mini">
+                            <span class="bar bar--thin" aria-hidden="true">
+                              <i class="done" [style.width.%]="share(g.done, g.planned)"></i>
+                              <i class="late" [style.width.%]="share(g.late, g.planned)"></i>
+                            </span>
+                            @if (g.today) {
+                              <span class="tag tag--today">{{ g.today }} du jour</span>
+                            }
+                            @if (g.late) {
+                              <span class="tag tag--late">{{ g.late }} en retard</span>
+                            }
+                          </span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="empty">
+                    @if (cat.planned) {
+                      Aucune activité {{ filterText() }} dans cette catégorie.
+                    } @else {
+                      Aucune activité de ce type au planning de ce poste.
+                    }
+                  </p>
+                }
+              </section>
             }
           </div>
-        } @else {
-          <p class="muted">Aucune activité n’est prévue aujourd’hui.</p>
-        }
-      </ui-card>
-
-      <section class="pair">
-        <ui-card
-          heading="En retard"
-          [subheading]="dash().late + ' prévues avant aujourd’hui, pas faites'"
-        >
-          <ui-status-pill cardActions tone="red">
-            {{ dash().late }} · {{ dash().percent.late }} %
-          </ui-status-pill>
-          @if (dash().late) {
-            <table class="mini">
-              <thead>
-                <tr>
-                  <th scope="col">Activité</th>
-                  <th scope="col">Prévue le</th>
-                  <th scope="col">Retard</th>
-                  <th scope="col"><span class="sr">Action</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (a of lateShown(); track $index) {
-                  <tr>
-                    <td>
-                      <strong>{{ a.activity }}</strong>
-                      <div class="muted">{{ subText(a) }}</div>
-                    </td>
-                    <td class="num">{{ dateText(a) }}</td>
-                    <td>
-                      <ui-status-pill tone="red">{{ lateText(a) }}</ui-status-pill>
-                    </td>
-                    <td class="end">
-                      @if (a.realisationId) {
-                        <button ui-button type="button" (click)="open(a)">Voir</button>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-            @if (dash().late > shortList) {
-              <button class="more" type="button" (click)="showAllLate.set(!showAllLate())">
-                {{ showAllLate() ? 'Réduire' : 'Voir les ' + dash().late + ' en retard' }}
-              </button>
-            }
-          } @else {
-            <p class="muted">Aucune activité en retard.</p>
-          }
-        </ui-card>
-
-        <ui-card
-          heading="Restantes"
-          [subheading]="dash().remaining + ' à faire, les plus proches d’abord'"
-        >
-          <ui-status-pill cardActions tone="neutral">
-            {{ dash().remaining }} · {{ dash().percent.remaining }} %
-          </ui-status-pill>
-          @if (dash().remaining) {
-            <table class="mini">
-              <thead>
-                <tr>
-                  <th scope="col">Activité</th>
-                  <th scope="col">Prévue le</th>
-                  <th scope="col">Dans</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (a of restShown(); track $index) {
-                  <tr>
-                    <td>
-                      <strong>{{ a.activity }}</strong>
-                      <div class="muted">{{ subText(a) }}</div>
-                    </td>
-                    <td class="num">{{ dateText(a) }}</td>
-                    <td>
-                      <ui-status-pill tone="neutral">{{ dueOf(a) }}</ui-status-pill>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-            @if (dash().remaining > shortList) {
-              <button class="more" type="button" (click)="showAllRest.set(!showAllRest())">
-                {{ showAllRest() ? 'Réduire' : 'Voir les ' + dash().remaining + ' restantes' }}
-              </button>
-            }
-          } @else {
-            <p class="muted">Plus rien à faire sur cette année.</p>
-          }
-        </ui-card>
-      </section>
-
-      <ui-card
-        heading="Réalisées, avec leurs rapports"
-        [subheading]="dash().done + ' activités faites, les plus récentes d’abord'"
-      >
-        <ui-data-table
-          [columns]="doneColumns()"
-          [rows]="doneRows()"
-          caption="Activités réalisées"
-          [rowLabel]="rowLabel"
-          [columnFilters]="true"
-          [rowActions]="view"
-          actionsHeader="Détail"
-          searchPlaceholder="Rechercher une activité, un lieu, une plantation…"
-          emptyTitle="Rien de réalisé"
-          emptyDescription="Aucune activité de ce planning n’a encore été faite."
-        />
-      </ui-card>
-    }
-
-    <ng-template #view let-row>
-      @if (row.realisationId) {
-        <button
-          ui-button
-          type="button"
-          [attr.aria-label]="'Voir la réalisation : ' + rowLabel(row)"
-          (click)="open(row)"
-        >
-          Détails
-        </button>
+        </section>
       }
-    </ng-template>
+    }
   `,
   styleUrl: './realisation-dashboard.component.scss',
 })
 export class RealisationDashboard {
   /** Compte consulté ; absent : l'utilisateur connecté. */
   readonly accountId = input<string>();
+  readonly technician = input<TechnicianTracking>();
+  readonly previous = input<TechnicianTracking>();
+  readonly next = input<TechnicianTracking>();
+
+  readonly go = output<TechnicianTracking>();
 
   protected readonly store = inject(RealisationStore);
   protected readonly planning = inject(PlanningStore);
   private readonly dialog = inject(Dialog);
   private readonly injector = inject(Injector);
 
-  protected readonly radius = RADIUS;
-  protected readonly shortList = SHORT_LIST;
-  protected readonly showAllLate = signal(false);
-  protected readonly showAllRest = signal(false);
-
-  protected readonly placeText = placeText;
-  protected readonly proofText = proofText;
-  protected readonly dateText = dateText;
+  protected readonly skeletons = [0, 1, 2, 3];
+  protected readonly kpi = signal<KpiFilter>('all');
 
   private readonly today = todayIso(new Date());
   protected readonly dash = computed(() =>
     buildDashboard(this.store.tracking()?.activities ?? [], this.today),
   );
 
-  protected readonly todayLabel = computed(() => formatDate(this.today));
+  protected readonly categories = computed(() =>
+    groupByCategory(this.store.tracking()?.activities ?? [], this.kpi(), this.today),
+  );
 
-  protected readonly legend = computed(() => {
+  private readonly person = computed(() => this.technician() ?? this.store.tracking()?.account);
+
+  protected readonly name = computed(() => {
+    const p = this.person();
+    return p ? `${p.lastName} ${p.firstName}` : '…';
+  });
+
+  protected readonly initials = computed(() => {
+    const t = this.technician();
+    if (t) {
+      return initialsOf(t);
+    }
+    const p = this.person();
+    return p ? `${p.lastName.charAt(0)}${p.firstName.charAt(0)}`.toUpperCase() : '';
+  });
+
+  protected readonly poste = computed(() => {
+    const p = this.person();
+    return p
+      ? [POSTE_LABEL[p.profile as Poste] ?? p.profile, p.matricule].filter(Boolean).join(' · ')
+      : '';
+  });
+
+  protected readonly kpis = computed<readonly Kpi[]>(() => {
     const d = this.dash();
     return [
       {
-        id: 'done',
-        label: 'Réalisées',
-        count: d.done,
-        percent: d.percent.done,
-        color: 'var(--chart-green)',
+        key: 'all',
+        label: 'Activités au total',
+        value: d.planned,
+        hint: `Prévues sur l’année ${this.planning.year()}`,
+        icon: 'layers',
+        tone: 'green',
       },
       {
-        id: 'late',
-        label: 'En retard',
-        count: d.late,
-        percent: d.percent.late,
-        color: 'var(--red-700)',
+        key: 'today',
+        label: 'Tâches du jour',
+        value: d.today.length,
+        hint: formatDate(this.today),
+        icon: 'calendar',
+        tone: 'amber',
       },
       {
-        id: 'rest',
-        label: 'Restantes',
-        count: d.remaining,
-        percent: d.percent.remaining,
-        color: 'var(--green-300)',
-      },
-    ] as const;
-  });
-
-  protected readonly ringLabel = computed(() => {
-    const d = this.dash();
-    return `${d.percent.done} % réalisées, ${d.percent.late} % en retard, ${d.percent.remaining} % restantes`;
-  });
-
-  protected readonly arcs = computed(() => {
-    const total = this.dash().planned;
-    let consumed = 0;
-    return this.legend().map((row) => {
-      const fraction = total > 0 ? row.count / total : 0;
-      const length = fraction > 0 ? Math.max(0, fraction * CIRCUMFERENCE - GAP) : 0;
-      const arc = {
-        id: row.id,
-        color: row.color,
-        dash: `${length} ${CIRCUMFERENCE - length}`,
-        offset: -consumed,
-      };
-      consumed += fraction * CIRCUMFERENCE;
-      return arc;
-    });
-  });
-
-  protected readonly months = computed(() => {
-    const months = this.dash().months;
-    const peak = Math.max(1, ...months.map((m) => m.planned));
-    const current = this.today.startsWith(String(this.planning.year()))
-      ? Number(this.today.slice(5, 7))
-      : 0;
-    return months.map((m) => ({
-      month: m.month,
-      label: MONTHS_SHORT[m.month - 1] ?? '',
-      planHeight: (m.planned * 100) / peak,
-      doneHeight: (m.done * 100) / peak,
-      current: m.month === current,
-      planned: m.planned,
-      done: m.done,
-    }));
-  });
-
-  protected readonly monthsLabel = computed(
-    () =>
-      'Réalisées sur prévues par mois : ' +
-      this.months()
-        .map((m) => `${m.label} ${m.done} sur ${m.planned}`)
-        .join(', '),
-  );
-
-  protected readonly lateShown = computed(() =>
-    this.showAllLate() ? this.dash().lateList : this.dash().lateList.slice(0, SHORT_LIST),
-  );
-  protected readonly restShown = computed(() =>
-    this.showAllRest() ? this.dash().remainingList : this.dash().remainingList.slice(0, SHORT_LIST),
-  );
-
-  protected readonly doneRows = computed<readonly Row[]>(() =>
-    this.dash().doneList.map((a, i) => ({ ...a, id: keyOf(a, i) })),
-  );
-
-  protected readonly doneColumns = computed<readonly TableColumn<Row>[]>(() => {
-    const rows = this.doneRows();
-    return [
-      { id: 'date', header: 'Date', text: dateText, sub: dateNote, filter: 'text', nowrap: true },
-      {
-        id: 'activity',
-        header: 'Activité',
-        text: (r) => r.activity,
-        filter: distinct(rows.map((r) => r.activity)),
+        key: 'late',
+        label: 'Tâches en retard',
+        value: d.late,
+        hint: d.late ? 'À rattraper en priorité' : 'Rien en retard',
+        icon: 'alert',
+        tone: 'red',
       },
       {
-        id: 'place',
-        header: 'Lieu et plantation',
-        text: placeText,
-        sub: (r) => r.plantationName ?? '',
-        filter: 'text',
+        key: 'done',
+        label: 'Tâches terminées',
+        value: d.done,
+        hint: `${d.planned ? Math.round((d.done * 100) / d.planned) : 0} % du planning`,
+        icon: 'check',
+        tone: 'green',
       },
-      { id: 'proof', header: 'Reçu de la tablette', text: proofText },
-      {
-        id: 'anomaly',
-        header: 'Contrôle',
-        text: (r) => anomalyView(r).label,
-        pill: anomalyView,
-        filter: distinct(rows.map((r) => anomalyView(r).label)),
-      },
-      ...(rows.some((r) => r.reportStatus)
-        ? [
-            {
-              id: 'report',
-              header: 'Rapport',
-              text: (r: Row) => reportView(r).label,
-              pill: reportView,
-              filter: distinct(rows.map((r) => reportView(r).label)),
-            },
-          ]
-        : []),
     ];
   });
 
-  protected readonly rowLabel = (row: Row) => `${row.activity} du ${dateText(row)}`;
+  protected readonly barLabel = computed(() => {
+    const p = this.dash().percent;
+    return `${p.done} % réalisées, ${p.late} % en retard, ${p.remaining} % restantes`;
+  });
 
-  protected subText(a: TrackedActivity): string {
-    return [a.plantationName, placeText(a)].filter((part) => part && part !== '—').join(' · ');
-  }
+  protected readonly filterText = computed(() => {
+    const k = this.kpi();
+    return k === 'all' ? '' : FILTER_TEXT[k];
+  });
 
-  protected stateOf(a: TrackedActivity): { label: string; tone: Tone } {
-    return a.state === 'A_VENIR' ? { label: 'À faire', tone: 'neutral' } : STATE_VIEW[a.state];
-  }
+  protected readonly filterShort = computed(() => {
+    const k = this.kpi();
+    return k === 'today' ? 'du jour' : k === 'late' ? 'en retard' : 'terminées';
+  });
 
-  protected lateText(a: TrackedActivity): string {
-    const days = daysLate(a, this.today);
-    return `${days} jour${days > 1 ? 's' : ''}`;
-  }
+  protected readonly view = (code: string) =>
+    CATEGORY_VIEW[code] ?? { icon: 'clipboard' as IconName, tone: 'neutral' as Tone };
 
-  protected dueOf(a: TrackedActivity): string {
-    return dueText(a, this.today);
-  }
+  protected readonly categoryLabel = (code: string): string =>
+    ACTIVITY_CATEGORY_LABEL[code as ActivityCategory] ?? code;
 
-  protected kindLabel(kind: ActivityBreakdown): string {
-    return `${kind.label} : ${kind.done} réalisées, ${kind.late} en retard, ${kind.remaining} restantes sur ${kind.planned}`;
-  }
-
-  protected open(row: TrackedActivity): void {
-    const account = this.store.tracking()?.account;
-    this.dialog.open<unknown, RealisationDialogData>(RealisationDialog, {
-      data: {
-        activity: row,
-        who: account ? `${account.lastName} ${account.firstName}` : '',
-      },
-      injector: this.injector,
-      panelClass: 'ui-drawer-panel',
-      width: 'min(640px, 100vw)',
-      height: '100%',
-      maxHeight: '100vh',
-      backdropClass: 'ui-dialog-backdrop',
-    });
+  protected share(part: number, total: number): number {
+    return total ? (part * 100) / total : 0;
   }
 
   constructor() {
@@ -554,8 +393,7 @@ export class RealisationDashboard {
       this.planning.year();
       this.accountId();
       untracked(() => {
-        this.showAllLate.set(false);
-        this.showAllRest.set(false);
+        this.kpi.set('all');
         this.reload();
       });
     });
@@ -563,5 +401,39 @@ export class RealisationDashboard {
 
   protected reload(): void {
     this.store.load(this.planning.year(), this.accountId());
+  }
+
+  /** Un second clic sur l'indicateur actif retire le filtre. */
+  protected toggle(key: KpiFilter): void {
+    this.kpi.set(this.kpi() === key && key !== 'all' ? 'all' : key);
+  }
+
+  protected openGroup(group: ActivityGroup): void {
+    this.dialog.open<unknown, RealisationActivityPanelData>(RealisationActivityPanel, {
+      data: {
+        group,
+        who: this.name(),
+        categoryLabel: this.categoryLabel(group.category),
+        today: this.today,
+        filter: this.kpi(),
+      },
+      injector: this.injector,
+      panelClass: 'ui-drawer-panel',
+      width: 'min(560px, 100vw)',
+      height: '100%',
+      maxHeight: '100vh',
+      backdropClass: 'ui-dialog-backdrop',
+    });
+  }
+
+  /** Ouvre l'activité nommée (résultat de la recherche de plan), sans filtre. */
+  openPlan(label: string): void {
+    const group = groupByCategory(this.store.tracking()?.activities ?? [], 'all', this.today)
+      .flatMap((c) => c.activities)
+      .find((g) => g.label === label);
+    if (group) {
+      this.kpi.set('all');
+      this.openGroup(group);
+    }
   }
 }

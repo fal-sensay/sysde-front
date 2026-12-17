@@ -34,6 +34,8 @@ const OPTIONS_WITH_SUBMIT: readonly OptionItem[] = [
   { id: 'submit', label: 'Soumettre', icon: 'send' },
 ];
 
+const STATUS_LABELS = ['À vérifier', 'Actif', 'Inactif', 'Soumis', 'À valider', 'Validé', 'Rejeté'];
+
 const ALERT_DURATION_MS = 8000;
 
 /**
@@ -52,6 +54,9 @@ const ALERT_DURATION_MS = 8000;
       [caption]="'Activités du planning ' + store.year()"
       [rowLabel]="rowLabel"
       [loading]="loading()"
+      [columnFilters]="true"
+      [solidFilters]="true"
+      [outlinedSearch]="true"
       searchPlaceholder="Rechercher une activité…"
       emptyTitle="Aucune activité"
       emptyDescription="Aucune activité n'est configurée pour votre poste."
@@ -81,18 +86,59 @@ export class ActivityPlan {
   protected readonly activities = this.store.activities;
   protected readonly rowLabel = (a: Activity) => a.label;
 
+  /** Nombre de dates programmées au planning pour chaque activité (une ligne = une date ou une période). */
+  private readonly counts = computed(() => {
+    const counts = new Map<string, number>();
+    for (const line of this.store.draft()) {
+      counts.set(line.activityId, (counts.get(line.activityId) ?? 0) + 1);
+    }
+    return counts;
+  });
+  private countOf(activity: Activity): number {
+    return this.counts().get(activity.id) ?? 0;
+  }
+
   protected readonly columns: readonly TableColumn<Activity>[] = [
-    { id: 'year', header: 'Année', text: () => String(this.store.year()), nowrap: true },
     {
-      id: 'activity',
-      header: 'Activité',
-      text: (a) => a.label,
+      id: 'year',
+      header: 'Année',
+      text: () => String(this.store.year()),
+      nowrap: true,
+      filter: 'text',
+      width: '90px',
     },
-    { id: 'category', header: 'Catégorie', text: (a) => this.store.categoryLabel(a.id) },
-    { id: 'frequency', header: 'Fréquence', text: (a) => frequencyLabel(a), nowrap: true },
+    { id: 'activity', header: 'Activité', text: (a) => a.label, filter: 'text' },
+    {
+      id: 'count',
+      header: 'Nombre',
+      text: (a) => String(this.countOf(a)),
+      value: (a) => this.countOf(a),
+      filter: 'number',
+      exact: true,
+      center: true,
+      nowrap: true,
+      width: '110px',
+    },
+    {
+      id: 'category',
+      header: 'Catégorie',
+      text: (a) => this.store.categoryLabel(a.id),
+      filter: ['Formation', 'Visite', 'Rencontre'],
+      width: '14%',
+    },
+    {
+      id: 'frequency',
+      header: 'Fréquence',
+      text: (a) => frequencyLabel(a),
+      nowrap: true,
+      filter: 'text',
+      width: '24%',
+    },
     {
       id: 'status',
       header: 'Statut',
+      filter: STATUS_LABELS,
+      width: '12%',
       text: (a) => this.view(a).label,
       pill: (a) => this.view(a),
     },

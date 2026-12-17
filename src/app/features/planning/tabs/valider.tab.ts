@@ -98,9 +98,24 @@ import { PlanReviewDialog } from './review.dialog';
     :host {
       display: block;
     }
+    ui-card {
+      animation: rise-in 0.5s var(--ease) backwards;
+    }
     .activities {
       display: block;
       margin-top: 24px;
+      animation-delay: 100ms;
+    }
+    @keyframes rise-in {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      ui-card {
+        animation: none;
+      }
     }
   `,
 })

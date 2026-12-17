@@ -75,145 +75,185 @@ interface PhotoView {
           <button ui-button type="button" (click)="load()">Réessayer</button>
         </div>
       } @else if (detail(); as d) {
-        <dl>
-          <dt>Lieu</dt>
-          <dd>{{ place }}</dd>
-          @if (data.activity.plantationName) {
-            <dt>Plantation</dt>
-            <dd>{{ data.activity.plantationName }}</dd>
-          }
-          <dt>Début</dt>
-          <dd>{{ dateTime(d.startedAt) }}</dd>
-          <dt>Fin</dt>
-          <dd>{{ d.endedAt ? dateTime(d.endedAt) : '—' }}</dd>
-          <dt>Durée</dt>
-          <dd>{{ duration() }}</dd>
-          <dt>Position</dt>
-          <dd>{{ position() }}</dd>
-          <dt>Reçue le</dt>
-          <dd>{{ dateTime(d.receivedAt) }}</dd>
-        </dl>
+        <section class="figures" aria-label="Chiffres clés">
+          <div class="figure">
+            <span class="label">Début</span>
+            <strong class="num">{{ dateTime(d.startedAt) }}</strong>
+          </div>
+          <div class="figure">
+            <span class="label">Fin</span>
+            <strong class="num">{{ d.endedAt ? dateTime(d.endedAt) : '—' }}</strong>
+          </div>
+        </section>
+
+        <section class="block" aria-label="Informations">
+          <h3>Informations</h3>
+          <dl>
+            <div>
+              <dt>Lieu</dt>
+              <dd>{{ place }}</dd>
+            </div>
+            @if (data.activity.plantationName) {
+              <div>
+                <dt>Plantation</dt>
+                <dd>{{ data.activity.plantationName }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Durée</dt>
+              <dd class="num">{{ duration() }}</dd>
+            </div>
+            <div>
+              <dt>Position</dt>
+              <dd class="num">{{ position() }}</dd>
+            </div>
+            <div>
+              <dt>Reçue le</dt>
+              <dd class="num">{{ dateTime(d.receivedAt) }}</dd>
+            </div>
+          </dl>
+        </section>
 
         @if (data.activity.reportStatus; as status) {
-          <h3>Rapport de visite</h3>
-          @if (status === 'AUCUN') {
-            <p class="muted">Aucun rapport reçu pour cette visite.</p>
-          } @else if (reportError()) {
-            <p class="muted" role="alert">{{ reportError() }}</p>
-          } @else if (report(); as r) {
-            <dl class="report">
-              <dt>Numéro</dt>
-              <dd>{{ r.number }}{{ r.version > 1 ? ' · version ' + r.version : '' }}</dd>
-              <dt>Établi le</dt>
-              <dd>{{ dateTime(r.establishedAt) }}</dd>
-              <dt>Planteur</dt>
-              <dd>{{ planter(r) }}</dd>
-              <dt>Visa du contrôleur</dt>
-              <dd>
-                @if (r.controllerSigned) {
-                  {{ visa(r) }}
-                } @else {
-                  <ui-status-pill tone="amber">{{ visa(r) }}</ui-status-pill>
+          <section class="block" aria-label="Rapport de visite">
+            <h3>Rapport de visite</h3>
+            @if (status === 'AUCUN') {
+              <p class="muted">Aucun rapport reçu pour cette visite.</p>
+            } @else if (reportError()) {
+              <p class="muted" role="alert">{{ reportError() }}</p>
+            } @else if (report(); as r) {
+              <dl>
+                <div>
+                  <dt>Numéro</dt>
+                  <dd class="num">
+                    {{ r.number }}{{ r.version > 1 ? ' · version ' + r.version : '' }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Établi le</dt>
+                  <dd class="num">{{ dateTime(r.establishedAt) }}</dd>
+                </div>
+                <div>
+                  <dt>Planteur</dt>
+                  <dd>{{ planter(r) }}</dd>
+                </div>
+                <div>
+                  <dt>Visa du contrôleur</dt>
+                  <dd>
+                    @if (r.controllerSigned) {
+                      {{ visa(r) }}
+                    } @else {
+                      <ui-status-pill tone="amber">{{ visa(r) }}</ui-status-pill>
+                    }
+                  </dd>
+                </div>
+                @if (r.content.nextVisitOn; as next) {
+                  <div>
+                    <dt>Prochaine visite</dt>
+                    <dd class="num">{{ date(next) }}</dd>
+                  </div>
                 }
-              </dd>
-              @if (r.content.nextVisitOn; as next) {
-                <dt>Prochaine visite</dt>
-                <dd>{{ date(next) }}</dd>
+              </dl>
+              @if (!r.hasPdf) {
+                <p class="muted">Le PDF n’est pas encore arrivé de la tablette.</p>
+              } @else if (pdfError()) {
+                <p class="muted" role="alert">{{ pdfError() }}</p>
+              } @else if (pdfUrl()) {
+                <div class="actions">
+                  <a ui-button variant="primary" [href]="pdfUrl()" target="_blank" rel="noopener">
+                    Voir le rapport
+                  </a>
+                  <a ui-button [href]="pdfUrl()" [download]="r.number + '-v' + r.version + '.pdf'">
+                    Télécharger
+                  </a>
+                </div>
+              } @else {
+                <p class="muted" aria-busy="true">Chargement du PDF…</p>
               }
-            </dl>
-            @if (!r.hasPdf) {
-              <p class="muted">Le PDF n’est pas encore arrivé de la tablette.</p>
-            } @else if (pdfError()) {
-              <p class="muted" role="alert">{{ pdfError() }}</p>
-            } @else if (pdfUrl()) {
-              <div class="actions">
-                <a ui-button variant="primary" [href]="pdfUrl()" target="_blank" rel="noopener">
-                  Voir le rapport
-                </a>
-                <a ui-button [href]="pdfUrl()" [download]="r.number + '-v' + r.version + '.pdf'">
-                  Télécharger
-                </a>
-              </div>
             } @else {
-              <p class="muted" aria-busy="true">Chargement du PDF…</p>
+              <p class="muted" aria-busy="true">Chargement du rapport…</p>
             }
-          } @else {
-            <p class="muted" aria-busy="true">Chargement du rapport…</p>
-          }
+          </section>
         }
 
-        <h3>Observations</h3>
-        <p class="text">{{ d.observations || 'Aucune observation.' }}</p>
-        @if (d.report) {
-          <h3>Rapport</h3>
-          <p class="text">{{ d.report }}</p>
-        }
+        <section class="block" aria-label="Observations">
+          <h3>Observations</h3>
+          <p class="text">{{ d.observations || 'Aucune observation.' }}</p>
+          @if (d.report) {
+            <h4>Rapport</h4>
+            <p class="text">{{ d.report }}</p>
+          }
+        </section>
 
         @if (participants().length) {
-          <h3>Participants ({{ participants().length }})</h3>
-          <ul class="people">
-            @for (p of participants(); track p.id) {
-              <li>
-                <div class="line">
-                  <strong>{{ p.name }}</strong>
-                  <span class="muted">{{ p.village }}</span>
-                </div>
-                <div class="line">
-                  @if (p.presence) {
-                    <ui-status-pill [tone]="p.absent ? 'red' : 'green'">{{
-                      p.presence
-                    }}</ui-status-pill>
-                  }
-                  @if (p.verdict) {
-                    <ui-status-pill [tone]="p.nonCompliant ? 'amber' : 'green'">{{
-                      p.verdict
-                    }}</ui-status-pill>
-                  }
-                </div>
-                @if (p.grades.length) {
-                  <p class="muted">
-                    @for (g of p.grades; track g.criterion; let last = $last) {
-                      {{ g.criterion }} : {{ g.level }}{{ last ? '' : ' · ' }}
+          <section class="block" aria-label="Participants">
+            <h3>Participants ({{ participants().length }})</h3>
+            <ul class="people">
+              @for (p of participants(); track p.id) {
+                <li>
+                  <div class="line head">
+                    <strong>{{ p.name }}</strong>
+                    <span class="muted">{{ p.village }}</span>
+                  </div>
+                  <div class="line">
+                    @if (p.presence) {
+                      <ui-status-pill [tone]="p.absent ? 'red' : 'green'">{{
+                        p.presence
+                      }}</ui-status-pill>
                     }
-                  </p>
-                }
-                @if (p.comment) {
-                  <p class="text">{{ p.comment }}</p>
-                }
-              </li>
-            }
-          </ul>
+                    @if (p.verdict) {
+                      <ui-status-pill [tone]="p.nonCompliant ? 'amber' : 'green'">{{
+                        p.verdict
+                      }}</ui-status-pill>
+                    }
+                  </div>
+                  @if (p.grades.length) {
+                    <p class="muted">
+                      @for (g of p.grades; track g.criterion; let last = $last) {
+                        {{ g.criterion }} : {{ g.level }}{{ last ? '' : ' · ' }}
+                      }
+                    </p>
+                  }
+                  @if (p.comment) {
+                    <p class="text">{{ p.comment }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
         }
 
-        <h3>Photos</h3>
-        @if (photosError()) {
-          <p class="muted">{{ photosError() }}</p>
-        } @else if (!photosLoaded()) {
-          <p class="muted" aria-busy="true">Chargement des photos…</p>
-        } @else if (!photos().length) {
-          <p class="muted">Aucune photo reçue.</p>
-        } @else {
-          <ul class="photos">
-            @for (photo of photos(); track photo.id; let i = $index) {
-              <li [class.large]="enlarged() === photo.id">
-                @if (photo.url) {
-                  <button
-                    type="button"
-                    [attr.aria-pressed]="enlarged() === photo.id"
-                    [attr.aria-label]="'Agrandir ou réduire la photo ' + (i + 1)"
-                    (click)="toggle(photo.id)"
-                  >
-                    <img [src]="photo.url" [alt]="'Photo ' + (i + 1) + ' de l’activité'" />
-                  </button>
-                } @else {
-                  <span class="muted">{{
-                    photo.failed ? 'Photo indisponible' : 'Chargement…'
-                  }}</span>
-                }
-              </li>
-            }
-          </ul>
-        }
+        <section class="block" aria-label="Photos">
+          <h3>Photos</h3>
+          @if (photosError()) {
+            <p class="muted">{{ photosError() }}</p>
+          } @else if (!photosLoaded()) {
+            <p class="muted" aria-busy="true">Chargement des photos…</p>
+          } @else if (!photos().length) {
+            <p class="muted">Aucune photo reçue.</p>
+          } @else {
+            <ul class="photos">
+              @for (photo of photos(); track photo.id; let i = $index) {
+                <li [class.large]="enlarged() === photo.id">
+                  @if (photo.url) {
+                    <button
+                      type="button"
+                      [attr.aria-pressed]="enlarged() === photo.id"
+                      [attr.aria-label]="'Agrandir ou réduire la photo ' + (i + 1)"
+                      (click)="toggle(photo.id)"
+                    >
+                      <img [src]="photo.url" [alt]="'Photo ' + (i + 1) + ' de l’activité'" />
+                    </button>
+                  } @else {
+                    <span class="muted">{{
+                      photo.failed ? 'Photo indisponible' : 'Chargement…'
+                    }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </section>
       } @else {
         <p class="muted" aria-busy="true">Chargement de la fiche…</p>
       }
@@ -242,27 +282,81 @@ interface PhotoView {
       margin-top: 16px;
       color: var(--red-700);
     }
-    dl {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      gap: 8px 20px;
-      margin: 16px 0 0;
-      font-size: 13px;
+    .pills {
+      margin-bottom: 4px;
+    }
+    .num {
       font-variant-numeric: tabular-nums;
     }
+    .label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-500);
+    }
+    .figures {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px 16px;
+      margin: 16px 0;
+      padding: 14px 18px;
+      border: 1px solid var(--green-100);
+      border-radius: var(--radius-xl);
+      background: var(--green-50);
+    }
+    .figure {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .figure strong {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .block {
+      margin-bottom: 16px;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      background: var(--paper);
+    }
+    h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    h4 {
+      margin: 14px 0 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    dl {
+      margin: 0;
+    }
+    dl > div {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--neutral-100);
+      font-size: 13px;
+    }
+    dl > div:last-child {
+      border-bottom: 0;
+    }
     dt {
+      flex: none;
       color: var(--ink-500);
     }
     dd {
       margin: 0;
-    }
-    h3 {
-      margin: 22px 0 8px;
-      font-size: 14px;
       font-weight: 600;
-    }
-    .report {
-      margin-top: 0;
+      text-align: right;
+      overflow-wrap: anywhere;
     }
     .actions {
       display: flex;
@@ -271,10 +365,16 @@ interface PhotoView {
       margin-top: 14px;
     }
     .text {
+      margin: 0;
       font-size: 13px;
+      line-height: 1.5;
       white-space: pre-line;
     }
+    .head {
+      justify-content: space-between;
+    }
     .muted {
+      margin: 0;
       font-size: 13px;
       color: var(--ink-500);
     }
@@ -292,7 +392,14 @@ interface PhotoView {
       flex-direction: column;
       gap: 6px;
       padding: 10px 0;
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--neutral-100);
+    }
+    .people li:first-child {
+      padding-top: 0;
+    }
+    .people li:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
     }
     .photos {
       display: grid;
