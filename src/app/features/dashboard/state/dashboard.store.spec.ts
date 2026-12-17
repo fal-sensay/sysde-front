@@ -98,7 +98,7 @@ describe('DashboardStore', () => {
     const store = setup(of(DEMO_DASHBOARD), 'cs');
     store.load();
     expect(store.profile().id).toBe('secteur');
-    expect(store.kpis()[0]?.label).toBe('Production du secteur');
+    expect(store.kpis().find((k) => k.id === 'production')?.label).toBe('Production du secteur');
   });
 
   describe('avec le back (production, planteurs et hectares non fournis)', () => {
@@ -174,6 +174,8 @@ describe('DashboardStore', () => {
       expect(planned?.values[10]).toBe(1);
       expect(done?.values[1]).toBe(2);
       expect(done?.values[10]).toBe(0);
+      // Indicateurs du chef secteur : taux, prévues, réalisées, en retard ; les visites du secteur n'y sont plus.
+      expect(store.kpis().map((k) => k.id)).toEqual(['rate', 'planned', 'done', 'late']);
       expect(store.planningProgressSubheading()).toBe('67 % du programme 2026 réalisé');
       // Avancement : 2 réalisées sur 3 prévues, une restante (somme 100).
       expect(store.planningProgress()).toEqual({

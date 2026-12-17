@@ -1,41 +1,62 @@
-<ui-page-header [title]="store.profile().title" [subtitle]="store.profile().subtitle">
-  @if (store.filtersByOperator()) {
-    <ui-period-select
-      label="Opérateur"
-      [options]="store.operatorOptions()"
-      [value]="store.operator()"
-      (valueChange)="store.setOperator($event)"
-    />
-  } @else if (store.filtersBySector()) {
-    <ui-period-select
-      label="Secteur"
-      [options]="store.sectorOptions()"
-      [value]="store.sector()"
-      (valueChange)="store.setSector($event)"
-    />
-  } @else if (!store.ownActivities()) {
-    <ui-period-select
-      label="Période du graphique"
-      [options]="periods"
-      [value]="store.period()"
-      (valueChange)="onPeriodChange($event)"
-    />
+<div class="top">
+  <ui-page-header [title]="store.profile().title" [subtitle]="store.profile().subtitle">
+    @if (store.filtersByOperator()) {
+      <ui-period-select
+        label="Opérateur"
+        [options]="store.operatorOptions()"
+        [value]="store.operator()"
+        (valueChange)="store.setOperator($event)"
+      />
+    } @else if (store.filtersBySector()) {
+      <ui-period-select
+        label="Secteur"
+        [options]="store.sectorOptions()"
+        [value]="store.sector()"
+        (valueChange)="store.setSector($event)"
+      />
+    } @else if (!store.ownActivities()) {
+      <ui-period-select
+        label="Période du graphique"
+        [options]="periods"
+        [value]="store.period()"
+        (valueChange)="onPeriodChange($event)"
+      />
+    }
+    @if (currentUser.canTask()) {
+      <a ui-button variant="primary" routerLink="/taches">
+        <ui-icon name="plus" />
+        Voir les tâches
+      </a>
+    }
+  </ui-page-header>
+  @switch (store.status()) {
+    @case ('loading') {
+      <div class="kpis" aria-busy="true" aria-label="Chargement des indicateurs">
+        @for (i of skeletons; track i) {
+          <ui-card><ui-skeleton height="112px" /></ui-card>
+        }
+      </div>
+    }
+    @case ('ready') {
+      <section class="kpis" aria-label="Indicateurs clés">
+        @for (kpi of store.kpis(); track kpi.id) {
+          <ui-kpi-card
+            [label]="kpi.label"
+            [value]="kpi.value"
+            [delta]="kpi.delta"
+            [icon]="kpi.icon"
+            [tone]="kpi.tone"
+            [trend]="kpi.trend"
+            [hint]="kpi.hint"
+          />
+        }
+      </section>
+    }
   }
-  @if (currentUser.canTask()) {
-    <a ui-button variant="primary" routerLink="/taches">
-      <ui-icon name="plus" />
-      Voir les tâches
-    </a>
-  }
-</ui-page-header>
+</div>
 
 @switch (store.status()) {
   @case ('loading') {
-    <div class="kpis" aria-busy="true" aria-label="Chargement des indicateurs">
-      @for (i of skeletons; track i) {
-        <ui-card><ui-skeleton height="112px" /></ui-card>
-      }
-    </div>
     <div class="lower">
       <ui-card><ui-skeleton height="340px" /></ui-card>
       <ui-card><ui-skeleton height="340px" /></ui-card>
@@ -59,20 +80,6 @@
   }
 
   @case ('ready') {
-    <section class="kpis" aria-label="Indicateurs clés">
-      @for (kpi of store.kpis(); track kpi.id) {
-        <ui-kpi-card
-          [label]="kpi.label"
-          [value]="kpi.value"
-          [delta]="kpi.delta"
-          [icon]="kpi.icon"
-          [tone]="kpi.tone"
-          [trend]="kpi.trend"
-          [hint]="kpi.hint"
-        />
-      }
-    </section>
-
     <div class="lower">
       <div class="main">
         <ui-card [heading]="store.chartHeading()" [subheading]="store.chartSubheading()">

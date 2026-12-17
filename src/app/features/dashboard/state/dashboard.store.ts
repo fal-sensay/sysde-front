@@ -95,6 +95,8 @@ export class DashboardStore {
   private readonly _ownMonths = signal<readonly MonthCount[] | null>(null);
   private readonly _toReview = signal<readonly AnnualPlan[]>([]);
   private readonly _team = signal<readonly TechnicianTracking[]>([]);
+  /** Activités prévues en retard, par mois de début (janvier à décembre). */
+  private readonly _ownLate = signal<readonly number[]>([]);
   private readonly _ownProgress = signal<{ planned: number; percent: ShareOfThree } | null>(null);
   /** Opérateurs techniques proposés à l'administrateur ; liste de repli tant que le référentiel n'est pas chargé. */
   private readonly _operators = signal<readonly string[]>(FILTER_OPERATORS);
@@ -200,8 +202,79 @@ export class DashboardStore {
       planters: 'PLANTEURS',
       hectares: 'HECTARES',
     };
-    return all.filter((k) => !unavailable.has(hidden[k.id] ?? ''));
+    const shown = all.filter((k) => !unavailable.has(hidden[k.id] ?? ''));
+    return this.sectorPlantations()
+      ? [...this.sectorKpis(), ...shown.filter((k) => k.id !== 'visits')]
+      : shown;
   });
+
+  /**
+   * Chef secteur : quatre indicateurs de son planning, à la place des visites du secteur, tirés de son planning de l'année, mois par
+   * mois (janvier au mois en cours) : taux de réalisation cumulé, activités prévues, réalisées et en retard (cumul). Chacun a
+   * sa variation sur le mois précédent et sa tendance, comme les visites.
+   */
+  private sectorKpis(): readonly KpiView[] {
+    const upToNow = (this._ownMonths() ?? []).slice(0, this.clock.now().getMonth() + 1);
+    if (upToNow.length === 0) {
+      return [];
+    }
+    const planned = upToNow.map((m) => m.planned);
+    const done = upToNow.map((m) => m.done);
+    let plannedSum = 0;
+    let doneSum = 0;
+    const rate = upToNow.map((m) => {
+      plannedSum += m.planned;
+      doneSum += m.done;
+      return share(doneSum, plannedSum);
+    });
+    // Retards cumulés : à chaque mois, toutes les activités en retard commencées jusque-là.
+    let lateSum = 0;
+    const lateCumul = this._ownLate()
+      .slice(0, upToNow.length)
+      .map((n) => (lateSum += n));
+    return [
+      {
+        id: 'rate',
+        label: 'Taux de réalisation',
+        value: formatPercentRounded(latest(rate)),
+        delta: variation(rate),
+        icon: 'clipboard',
+        tone: 'green',
+        trend: rate,
+        hint: 'Cumul depuis janvier',
+      },
+      {
+        id: 'planned',
+        label: 'Activités prévues',
+        value: formatInteger(latest(planned)),
+        delta: variation(planned),
+        icon: 'calendar',
+        tone: 'green',
+        trend: planned,
+        hint: 'Au planning du mois',
+      },
+      {
+        id: 'done',
+        label: 'Activités réalisées',
+        value: formatInteger(latest(done)),
+        delta: variation(done),
+        icon: 'check',
+        tone: 'green',
+        trend: done,
+        hint: 'Réalisées ce mois-ci',
+      },
+      {
+        id: 'late',
+        label: 'Activités en retard',
+        value: formatInteger(latest(lateCumul)),
+        delta: variation(lateCumul),
+        icon: 'alert',
+        tone: 'green',
+        trend: lateCumul,
+        hint: 'Cumul depuis janvier',
+      },
+    ];
+  }
 
   /** Production fournie ? Sinon le graphique montre les visites par mois. */
   readonly hasProduction = computed(
@@ -365,10 +438,20 @@ export class DashboardStore {
         next: (tracking) => {
           const board = buildDashboard(tracking.activities, today);
           this._ownMonths.set(board.months);
+          this._ownLate.set(
+            Array.from(
+              { length: 12 },
+              (_, i) =>
+                board.lateList.filter(
+                  (a) => Number((a.plannedOn ?? a.doneOn ?? '').slice(5, 7)) === i + 1,
+                ).length,
+            ),
+          );
           this._ownProgress.set({ planned: board.planned, percent: board.percent });
         },
         error: () => {
           this._ownMonths.set(null);
+          this._ownLate.set([]);
           this._ownProgress.set(null);
         },
       });

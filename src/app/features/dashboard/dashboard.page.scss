@@ -6,6 +6,24 @@
   gap: 24px;
 }
 
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+
+  // Large écran : le titre et les indicateurs restent figés sous la barre d'outils quand on défile ; le fond opaque
+  // cache ce qui passe dessous, et la marge négative garde l'espacement d'origine. Sur petit écran (2 ou 1 colonne)
+  // ils défilent, car ils seraient trop hauts.
+  @media (min-width: calc(#{m.$bp-xl} + 1px)) {
+    position: sticky;
+    top: var(--app-bar-height, 63px);
+    z-index: 10;
+    margin-block: -12px;
+    padding-block: 12px;
+    background: var(--canvas);
+  }
+}
+
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
