@@ -1,0 +1,281 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--canvas);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-md);
+  background: var(--action-from);
+  background: linear-gradient(135deg, var(--action-from), var(--action-to));
+  color: #fff;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.who h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.who p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-500);
+}
+
+.step {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ib {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink-500);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--green-100);
+    color: var(--green-ink);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--green-700);
+    outline-offset: 2px;
+  }
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px;
+  overflow-y: auto;
+}
+
+.intro {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-500);
+}
+
+.grp {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
+
+.grp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.seg {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+
+  button {
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--ink-500);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.on {
+      background: var(--green-700);
+      color: #fff;
+    }
+
+    &.late.on {
+      background: var(--red-700);
+    }
+  }
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 -18px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: -1px;
+    padding: 10px 7px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--ink-500);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--green-ink);
+    }
+
+    &.on {
+      border-bottom-color: var(--green-700);
+      color: var(--green-ink);
+    }
+
+    &.off {
+      opacity: 0.45;
+    }
+  }
+
+  .c {
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--green-100);
+    color: var(--green-ink);
+    font-size: 11.5px;
+
+    &.r {
+      background: var(--red-100);
+      color: var(--red-700);
+    }
+  }
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.dt {
+  width: 46px;
+  padding: 4px 0;
+  border-radius: var(--radius-sm);
+  background: var(--green-100);
+  color: var(--green-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+
+  &.r {
+    background: var(--red-100);
+    color: var(--red-700);
+  }
+
+  small {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 600;
+  }
+}
+
+.tx {
+  flex: 1;
+  min-width: 0;
+
+  b {
+    display: block;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 12.5px;
+    color: var(--ink-500);
+  }
+}
+
+.ret {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--red-700);
+}
+
+.see {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--green-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 0;
+  font-size: 13px;
+  color: var(--ink-500);
+}

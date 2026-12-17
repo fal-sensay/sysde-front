@@ -10,7 +10,15 @@ export interface TextStyle {
   readonly align?: 'left' | 'center' | 'right';
 }
 
+import type { TtfFont } from './pdf-ttf';
+
 const ENCODER = new TextEncoder();
+
+/** Polices TrueType incorporées au document (à la place d'Helvetica). */
+export interface PdfFonts {
+  readonly regular: TtfFont;
+  readonly bold: TtfFont;
+}
 
 // ------------------------------------------------------------------ largeurs des caractères (Helvetica, millièmes d'em)
 
@@ -122,7 +130,50 @@ export class PdfPage {
   constructor(
     readonly width: number,
     readonly height: number,
+    private readonly fonts?: PdfFonts,
   ) {}
+
+  /** Largeur d'un texte en points, avec la police du document. */
+  measure(text: string, size: number, bold = false): number {
+    if (!this.fonts) {
+      return textWidth(text, size, bold);
+    }
+    return (bold ? this.fonts.bold : this.fonts.regular).measure(text, size);
+  }
+
+  /** Tronque un texte avec « … » pour qu'il tienne dans `width`. */
+  fit(text: string, width: number, size: number, bold = false): string {
+    if (this.measure(text, size, bold) <= width) {
+      return text;
+    }
+    let cut = text;
+    while (cut.length > 1 && this.measure(`${cut}…`, size, bold) > width) {
+      cut = cut.slice(0, -1);
+    }
+    return `${cut.trimEnd()}…`;
+  }
+
+  /** Coupe un texte en lignes d'au plus `width` points (au plus `max` lignes, la dernière terminée par « … » si besoin). */
+  wrap(text: string, width: number, size: number, max: number, bold = false): string[] {
+    const lines: string[] = [];
+    let line = '';
+    const words = text.split(/\s+/).filter(Boolean);
+    for (const [i, word] of words.entries()) {
+      const next = line ? `${line} ${word}` : word;
+      if (this.measure(next, size, bold) <= width || !line) {
+        line = next;
+      } else if (lines.length === max - 1) {
+        return [...lines, this.fit([line, ...words.slice(i)].join(' '), width, size, bold)];
+      } else {
+        lines.push(line);
+        line = word;
+      }
+    }
+    if (line) {
+      lines.push(this.fit(line, width, size, bold));
+    }
+    return lines;
+  }
 
   /** Ordonnée PDF (origine en bas) d'une ordonnée depuis le haut. */
   private y(top: number): number {
@@ -229,10 +280,13 @@ export class PdfPage {
   /** Texte dont `top` est la ligne de base ; `align` positionne le texte par rapport à `x`. */
   text(x: number, top: number, text: string, style: TextStyle = {}): void {
     const size = style.size ?? 10;
-    const width = textWidth(text, size, style.bold);
+    const width = this.measure(text, size, style.bold);
     const at = style.align === 'right' ? x - width : style.align === 'center' ? x - width / 2 : x;
+    const shown = this.fonts
+      ? `<${(style.bold ? this.fonts.bold : this.fonts.regular).encode(text)}>`
+      : literal(winAnsi(text));
     this.ops.push(
-      `BT\n${rgb(style.color ?? '#0e1a14')} rg\n/${style.bold ? 'F2' : 'F1'} ${num(size)} Tf\n${num(at)} ${num(this.y(top))} Td\n${literal(winAnsi(text))} Tj\nET`,
+      `BT\n${rgb(style.color ?? '#0e1a14')} rg\n/${style.bold ? 'F2' : 'F1'} ${num(size)} Tf\n${num(at)} ${num(this.y(top))} Td\n${shown} Tj\nET`,
     );
   }
 
@@ -246,10 +300,13 @@ export class PdfPage {
 export class PdfDocument {
   private readonly pages: PdfPage[] = [];
 
-  constructor(private readonly title = '') {}
+  constructor(
+    private readonly title = '',
+    private readonly fonts?: PdfFonts,
+  ) {}
 
   addPage(width = 595.28, height = 841.89): PdfPage {
-    const page = new PdfPage(width, height);
+    const page = new PdfPage(width, height, this.fonts);
     this.pages.push(page);
     return page;
   }
@@ -277,11 +334,27 @@ export class PdfDocument {
       2,
       `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${this.pages.length} >>`,
     );
-    object(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-    object(
-      4,
-      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-    );
+    const embedded = this.fonts ? ([this.fonts.regular, this.fonts.bold] as const) : undefined;
+    // Objets des polices incorporées : après les pages, quatre par police (CID, descripteur, fichier, copie du texte).
+    const fontBase = 6 + this.pages.length * 2;
+    if (embedded) {
+      embedded.forEach((font, i) => {
+        const base = fontBase + i * 4;
+        object(
+          3 + i,
+          `<< /Type /Font /Subtype /Type0 /BaseFont /${font.name} /Encoding /Identity-H /DescendantFonts [${base} 0 R] /ToUnicode ${base + 3} 0 R >>`,
+        );
+      });
+    } else {
+      object(
+        3,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      );
+      object(
+        4,
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+      );
+    }
     object(5, `<< /Title ${literal(winAnsi(this.title))} /Producer (SysDE) >>`);
     this.pages.forEach((page, i) => {
       const id = pageIds[i] ?? 0;
@@ -294,7 +367,29 @@ export class PdfDocument {
       object(id + 1, `<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
     });
 
-    const count = 6 + this.pages.length * 2;
+    embedded?.forEach((font, i) => {
+      const base = fontBase + i * 4;
+      const widths = font.widths.join(' ');
+      object(
+        base,
+        `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${font.name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${base + 1} 0 R /DW 600 /W [0 [${widths}]] /CIDToGIDMap /Identity >>`,
+      );
+      object(
+        base + 1,
+        `<< /Type /FontDescriptor /FontName /${font.name} /Flags 32 /FontBBox [${font.bbox.map(Math.round).join(' ')}] /ItalicAngle 0 /Ascent ${font.ascent} /Descent ${font.descent} /CapHeight 700 /StemV 80 /FontFile2 ${base + 2} 0 R >>`,
+      );
+      offsets[base + 2] = length;
+      push(
+        ascii(
+          `${base + 2} 0 obj\n<< /Length ${font.data.length} /Length1 ${font.data.length} >>\nstream\n`,
+        ),
+      );
+      push(font.data);
+      push(ascii('\nendstream\nendobj\n'));
+      object(base + 3, toUnicode(font));
+    });
+
+    const count = 6 + this.pages.length * 2 + (embedded ? 8 : 0);
     const xref = length;
     let table = `xref\n0 ${count}\n0000000000 65535 f \n`;
     for (let id = 1; id < count; id++) {
@@ -311,6 +406,37 @@ export class PdfDocument {
     }
     return out;
   }
+}
+
+/** Table de copie du texte : glyphe utilisé → caractère Unicode. */
+function toUnicode(font: TtfFont): string {
+  const hex = (n: number): string => n.toString(16).padStart(4, '0');
+  const lines = [...font.used].map(([gid, code]) => {
+    const point = code - 0x10000;
+    const text =
+      code > 0xffff ? hex(0xd800 + (point >> 10)) + hex(0xdc00 + (point & 0x3ff)) : hex(code);
+    return `<${hex(gid)}> <${text}>`;
+  });
+  const chunks: string[] = [];
+  for (let i = 0; i < lines.length; i += 100) {
+    const part = lines.slice(i, i + 100);
+    chunks.push(`${part.length} beginbfchar\n${part.join('\n')}\nendbfchar`);
+  }
+  const body = [
+    '/CIDInit /ProcSet findresource begin',
+    '12 dict begin',
+    'begincmap',
+    '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def',
+    '/CMapName /Adobe-Identity-UCS def',
+    '/CMapType 2 def',
+    '1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange',
+    ...chunks,
+    'endcmap',
+    'CMapName currentdict /CMap defineresource pop',
+    'end',
+    'end',
+  ].join('\n');
+  return `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
 }
 
 export const PDF_MIME = 'application/pdf';

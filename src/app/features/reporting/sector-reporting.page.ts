@@ -1,249 +1,448 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+  type TemplateRef,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { forkJoin, map, of, switchMap } from 'rxjs';
 
+import { CurrentUser } from '@core/auth/current-user';
 import { toApiError } from '@core/http/api-error';
 import { ToastService } from '@core/notifications/toast.service';
-import { todayIso } from '@shared/util/dates';
-import { ButtonComponent } from '@shared/ui/button/button.component';
+import type { Tone } from '@shared/models/tone';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { DataTableComponent, type TableColumn } from '@shared/ui/data-table/data-table.component';
-import { IconComponent } from '@shared/ui/icon/icon.component';
+import { IconTileComponent } from '@shared/ui/icon-tile/icon-tile.component';
+import type { IconName } from '@shared/ui/icon/icon.registry';
+import {
+  OptionsMenuComponent,
+  type OptionItem,
+} from '@shared/ui/options-menu/options-menu.component';
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { PeriodSelectComponent } from '@shared/ui/period-select/period-select.component';
-import { StatusPillComponent } from '@shared/ui/status-pill/status-pill.component';
+import { PDF_MIME } from '@shared/util/pdf';
+import { loadMontserrat } from '@shared/util/pdf-fonts/montserrat';
+import { todayIso } from '@shared/util/dates';
+import { downloadBytes } from '@shared/util/xlsx';
 import { formatDate, formatPercentRounded } from '@shared/util/format';
 
-import {
-  byCategory,
-  byCollaborator,
-  countAnomaly,
-  inMonth,
-  monthlySeries,
-  pointsBetween,
-  previousMonth,
-  progressOf,
-  summarize,
-  type CollaboratorRow,
-} from './data/sector-report.calculations';
-import { ReportingApi, monthsUntil } from './data/reporting.api';
-import {
-  ANOMALY_LABEL,
-  CATEGORY_LABEL,
-  PROGRESS_LABEL,
-  PROGRESS_TONE,
-  type SectorReportData,
-} from './data/sector-report.models';
+import { RealisationApi } from '../planning/data/realisation.api';
+import { percentSplit } from '../planning/data/realisation.dashboard';
+import { POSTE_LABEL, ACTIVITY_CATEGORY_LABEL } from '../settings/data/settings.constants';
+import type { ActivityCategory, Poste } from '../settings/data/settings.models';
 import { toCsv } from './data/reporting.calculations';
+import {
+  STATUS_LABEL,
+  byCategory,
+  byLateness,
+  overview,
+  rowOf,
+  type CollaboratorRow,
+  type Follow,
+} from './data/sector-realisation';
+import { buildSectorPdf } from './data/sector-realisation.pdf';
+import {
+  SectorCollaboratorPanel,
+  type SectorCollaboratorPanelData,
+} from './ui/sector-collaborator.panel';
 
-const MONTH_NAMES = [
-  'Janvier',
-  'Février',
-  'Mars',
-  'Avril',
-  'Mai',
-  'Juin',
-  'Juillet',
-  'Août',
-  'Septembre',
-  'Octobre',
-  'Novembre',
-  'Décembre',
-];
-const SHORT = [
-  'Jan',
-  'Fév',
-  'Mar',
-  'Avr',
-  'Mai',
-  'Juin',
-  'Juil',
-  'Août',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Déc',
-];
-const EMPTY: SectorReportData = {
-  today: todayIso(new Date()),
-  collaborators: [],
-  activities: [],
-  sync: { lastSync: '—', total: 0, upToDate: 0, stale: [] },
+const ALL = 'ALL';
+
+const CATEGORY_ICON: Readonly<Record<string, { readonly icon: IconName; readonly tone: Tone }>> = {
+  FORMATION: { icon: 'clipboard', tone: 'violet' },
+  VISITE: { icon: 'leaf', tone: 'green' },
+  RENCONTRE: { icon: 'users', tone: 'neutral' },
 };
-const ALL_POSTES = 'ALL';
 
-const monthName = (month: string): string => MONTH_NAMES[Number(month.slice(5)) - 1]!;
+const MENU: readonly OptionItem[] = [
+  { id: 'detail', label: 'Voir le détail', icon: 'eye' },
+  { id: 'planning', label: 'Ouvrir son planning', icon: 'calendar' },
+];
 
-interface Todo {
-  readonly tone: 'red' | 'amber';
-  readonly text: string;
-}
+const EXPORTS: readonly OptionItem[] = [
+  { id: 'csv', label: 'Exporter en CSV', icon: 'download' },
+  { id: 'pdf', label: 'Exporter en PDF', icon: 'download' },
+];
 
-/** Synthèse du reporting du chef secteur : activités de ses collaborateurs remontées du mobile. */
+const posteLabel = (code: string): string => POSTE_LABEL[code as Poste] ?? code;
+
+/**
+ * Reporting du chef secteur : ce que ses collaborateurs ont remonté de la tablette, comparé à leur planning de l'année
+ * (`GET /realisations/suivi`). Filtres Poste puis Collaborateur, quatre chiffres, trois cartes de catégorie, tableau par
+ * collaborateur et, en cliquant une ligne, détail par activité dans un panneau latéral.
+ */
 @Component({
   selector: 'sysde-sector-reporting-page',
   imports: [
-    ButtonComponent,
     CardComponent,
     DataTableComponent,
-    IconComponent,
+    IconTileComponent,
+    OptionsMenuComponent,
     PageHeaderComponent,
     PeriodSelectComponent,
-    StatusPillComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './sector-reporting.page.html',
   styleUrl: './sector-reporting.page.scss',
+  host: { '[style.--block-h.px]': 'blockHeight()' },
 })
 export class SectorReportingPage {
-  private readonly api = inject(ReportingApi);
+  private readonly api = inject(RealisationApi);
   private readonly toast = inject(ToastService);
-  private readonly report = signal<SectorReportData>(EMPTY);
-  private readonly today = computed(() => this.report().today);
-  private readonly year = computed(() => this.today().slice(0, 4));
-  private readonly months = computed(() => monthsUntil(this.today()));
+  private readonly dialog = inject(Dialog);
+  private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+  private readonly currentUser = inject(CurrentUser);
+
+  protected readonly today = todayIso(new Date());
+  protected readonly year = Number(this.today.slice(0, 4));
+  private readonly all = signal<readonly Follow[]>([]);
 
   protected readonly loading = signal(true);
-  protected readonly month = signal(this.today().slice(0, 7));
-  protected readonly poste = signal(ALL_POSTES);
-  protected readonly sync = computed(() => this.report().sync);
-  protected readonly todayLabel = computed(() => formatDate(this.today()).slice(0, 5));
+  protected readonly failed = signal(false);
+  protected readonly poste = signal(ALL);
+  protected readonly collaborator = signal(ALL);
 
-  protected readonly monthOptions = computed(() =>
-    [...this.months()]
-      .reverse()
-      .map((m) => ({ value: m, label: `${monthName(m)} ${this.year()}` })),
-  );
   protected readonly posteOptions = computed(() => [
-    { value: ALL_POSTES, label: 'Tous les postes' },
-    ...[...new Set(this.report().collaborators.map((c) => c.poste))].map((p) => ({
-      value: p,
-      label: p,
+    { value: ALL, label: 'Tous les postes' },
+    ...[...new Set(this.all().map((f) => f.tech.profile))].map((code) => ({
+      value: code,
+      label: posteLabel(code),
     })),
   ]);
+  /** Le collaborateur se choisit parmi ceux du poste : tant qu'aucun poste n'est choisi, la liste est fermée. */
+  protected readonly collaboratorOptions = computed(() =>
+    this.poste() === ALL
+      ? [{ value: ALL, label: 'Choisir d’abord un poste' }]
+      : [
+          { value: ALL, label: 'Tous les collaborateurs' },
+          ...this.all()
+            .filter((f) => f.tech.profile === this.poste())
+            .map((f) => ({
+              value: f.tech.accountId,
+              label: `${f.tech.lastName} ${f.tech.firstName}`.trim(),
+            })),
+        ],
+  );
 
-  constructor() {
-    this.api.sector().subscribe({
-      next: (report) => {
-        this.report.set(report);
-        this.month.set(report.today.slice(0, 7));
-        this.loading.set(false);
-      },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.toast.show(toApiError(error).message, 'error');
-      },
-    });
-  }
-
-  private readonly team = computed(() =>
-    this.report().collaborators.filter(
-      (c) => this.poste() === ALL_POSTES || c.poste === this.poste(),
+  /** Ce que filtrent le poste et le collaborateur : les chiffres, les cartes et le tableau suivent la même sélection. */
+  private readonly scope = computed(() =>
+    this.all().filter(
+      (f) =>
+        (this.poste() === ALL || f.tech.profile === this.poste()) &&
+        (this.collaborator() === ALL || f.tech.accountId === this.collaborator()),
     ),
   );
-  private readonly scoped = computed(() => {
-    const ids = new Set(this.team().map((c) => c.id));
-    return this.report().activities.filter((a) => ids.has(a.userId));
-  });
-  private readonly current = computed(() => inMonth(this.scoped(), this.month()));
 
-  protected readonly periodLabel = computed(() => `${monthName(this.month())} ${this.year()}`);
-  protected readonly summary = computed(() => summarize(this.current(), this.today()));
-  protected readonly rows = computed(() =>
-    byCollaborator(this.team(), this.current(), this.scoped()),
-  );
+  protected readonly lead = computed(() => {
+    const who =
+      this.collaborator() !== ALL
+        ? (this.collaboratorOptions().find((o) => o.value === this.collaborator())?.label ?? '')
+        : this.poste() !== ALL
+          ? `des collaborateurs du poste « ${posteLabel(this.poste())} »`
+          : 'de votre équipe';
+    return `Avancement du planning ${this.year} ${this.collaborator() !== ALL ? 'de ' : ''}${who}.`;
+  });
+
+  private readonly totals = computed(() => overview(this.scope(), this.today));
+  protected readonly stats = computed(() => {
+    const t = this.totals();
+    const doneShare = t.planned ? formatPercentRounded(t.done / t.planned) : '0 %';
+    return [
+      {
+        label: 'Activités au total',
+        value: t.planned,
+        hint: `Prévues sur l’année ${this.year}`,
+        icon: 'clipboard' as IconName,
+        tone: 'green' as Tone,
+        accent: '',
+      },
+      {
+        label: 'Tâches du jour',
+        value: t.today,
+        hint: this.todayLabel(),
+        icon: 'calendar' as IconName,
+        tone: 'amber' as Tone,
+        accent: '',
+      },
+      {
+        label: 'Tâches en retard',
+        value: t.late,
+        hint: 'À rattraper en priorité',
+        icon: 'alert' as IconName,
+        tone: 'red' as Tone,
+        accent: 'red',
+      },
+      {
+        label: 'Tâches terminées',
+        value: t.done,
+        hint: `${doneShare} du planning`,
+        icon: 'check' as IconName,
+        tone: 'green' as Tone,
+        accent: 'green',
+      },
+    ];
+  });
+
   protected readonly categories = computed(() =>
-    byCategory(this.current()).map((c) => ({
-      ...c,
-      label: CATEGORY_LABEL[c.category],
-      tone: progressOf(c.rate),
-    })),
+    byCategory(this.scope(), this.today).map((c) => {
+      const share = percentSplit(c.done, c.late, c.remaining);
+      return {
+        code: c.code,
+        label: ACTIVITY_CATEGORY_LABEL[c.code as ActivityCategory] ?? c.code,
+        view: CATEGORY_ICON[c.code] ?? { icon: 'clipboard' as IconName, tone: 'neutral' as Tone },
+        planned: c.planned,
+        parts: [
+          { label: 'Réalisées', n: c.done, pct: share.done, kind: 'done' },
+          { label: 'En retard', n: c.late, pct: share.late, kind: 'late' },
+          { label: 'Restantes', n: c.remaining, pct: share.remaining, kind: 'rest' },
+        ],
+      };
+    }),
   );
 
-  /** Évolution du taux par rapport au mois précédent, en points. */
-  protected readonly delta = computed(() => {
-    const prev = previousMonth(this.month());
-    if (!prev) return null;
-    const before = inMonth(this.scoped(), prev);
-    if (before.length === 0) return null;
-    return {
-      points: pointsBetween(this.summary().rate, summarize(before, this.today()).rate),
-      previous: monthName(prev).toLowerCase(),
-    };
-  });
+  private readonly followsSorted = computed(() =>
+    [...this.scope()].sort((a, b) =>
+      byLateness(rowOf(a, this.today, posteLabel), rowOf(b, this.today, posteLabel)),
+    ),
+  );
+  protected readonly rows = computed(() =>
+    this.followsSorted().map((f) => rowOf(f, this.today, posteLabel)),
+  );
+  protected readonly count = computed(
+    () =>
+      `${this.rows().length} collaborateur${this.rows().length > 1 ? 's' : ''} · les plus en retard en premier`,
+  );
 
-  protected readonly todos = computed<readonly Todo[]>(() => {
-    const list: Todo[] = [];
-    const s = this.summary();
-    if (s.late > 0) {
-      const worst = this.rows().filter((r) => r.progress === 'en-retard').length;
-      list.push({
-        tone: 'red',
-        text: `${s.late} activités en retard${worst ? `, dont ${worst} collaborateur${worst > 1 ? 's' : ''} en retard` : ''}`,
-      });
-    }
-    for (const kind of ['sans-geo', 'courte', 'hors-secteur', 'doublon'] as const) {
-      const n = countAnomaly(this.current(), kind);
-      if (n > 0) list.push({ tone: 'amber', text: `${n} × ${ANOMALY_LABEL[kind].toLowerCase()}` });
-    }
-    return list;
-  });
+  private readonly block = viewChild<ElementRef<HTMLElement>>('block');
+  /** Hauteur du bloc figé (titre, filtres, chiffres) : l'en-tête du tableau se fige juste dessous. */
+  protected readonly blockHeight = signal(0);
+  private readonly lateCell = viewChild<TemplateRef<{ $implicit: CollaboratorRow }>>('lateCell');
+  private readonly rateCell = viewChild<TemplateRef<{ $implicit: CollaboratorRow }>>('rateCell');
 
-  /** Histogramme prévu / réalisé : coordonnées calculées dans un repère de 640 × 220. */
-  protected readonly chart = computed(() => {
-    const series = monthlySeries(
-      this.scoped(),
-      this.months().filter((m) => m <= this.month()),
-    );
-    const max = Math.max(1, ...series.map((s) => s.planned));
-    const top = 12;
-    const base = 190;
-    const step = 640 / Math.max(series.length, 1);
-    const scale = (n: number): number => ((base - top) * n) / max;
-    return series.map((s, i) => ({
-      label: SHORT[Number(s.month.slice(5)) - 1]!,
-      x: i * step + step / 2,
-      planned: { y: base - scale(s.planned), h: scale(s.planned) },
-      done: { y: base - scale(s.done), h: scale(s.done) },
-      title: `${monthName(s.month)} : ${s.done} réalisées sur ${s.planned} prévues`,
-    }));
-  });
-
-  protected readonly columns: readonly TableColumn<CollaboratorRow>[] = [
-    { id: 'name', header: 'Collaborateur', text: (r) => r.name, sub: (r) => r.poste },
-    { id: 'planned', header: 'Prévues', text: (r) => String(r.planned) },
-    { id: 'done', header: 'Réalisées', text: (r) => String(r.done) },
-    { id: 'rate', header: 'Taux', text: (r) => formatPercentRounded(r.rate) },
+  protected readonly columns = computed<readonly TableColumn<CollaboratorRow>[]>(() => [
+    {
+      id: 'name',
+      header: 'Collaborateur',
+      text: (r) => r.name,
+      sub: (r) => r.matricule,
+      filter: 'text',
+    },
+    {
+      id: 'poste',
+      header: 'Poste',
+      text: (r) => r.poste,
+      filter: [...new Set(this.rows().map((r) => r.poste))].sort((a, b) =>
+        a.localeCompare(b, 'fr'),
+      ),
+    },
+    {
+      id: 'planned',
+      header: 'Prévues',
+      text: (r) => String(r.planned),
+      value: (r) => r.planned,
+      filter: 'number',
+      width: '130px',
+      center: true,
+    },
+    {
+      id: 'done',
+      header: 'Réalisées',
+      text: (r) => String(r.done),
+      value: (r) => r.done,
+      filter: 'number',
+      width: '140px',
+      center: true,
+    },
+    {
+      id: 'late',
+      header: 'En retard',
+      text: (r) => String(r.late),
+      value: (r) => r.late,
+      filter: 'number',
+      width: '140px',
+      center: true,
+      template: this.lateCell(),
+    },
+    {
+      id: 'rate',
+      header: 'Taux',
+      text: (r) => formatPercentRounded(r.rate),
+      value: (r) => Math.round(r.rate * 100),
+      filter: 'number',
+      width: '170px',
+      template: this.rateCell(),
+    },
     {
       id: 'status',
       header: 'Statut',
-      text: (r) => PROGRESS_LABEL[r.progress],
-      pill: (r) => ({ label: PROGRESS_LABEL[r.progress], tone: PROGRESS_TONE[r.progress] }),
+      text: (r) => STATUS_LABEL[r.status],
+      pill: (r) => ({
+        label: STATUS_LABEL[r.status],
+        tone: r.status === 'A_JOUR' ? 'green' : 'red',
+      }),
+      filter: [STATUS_LABEL.A_JOUR, STATUS_LABEL.EN_RETARD],
     },
-    {
-      id: 'last',
-      header: 'Dernière activité',
-      text: (r) => (r.lastDoneOn ? formatDate(r.lastDoneOn) : '—'),
-    },
-  ];
+  ]);
   protected readonly rowLabel = (row: CollaboratorRow): string => row.name;
+  protected readonly menu = MENU;
+  protected readonly exports = EXPORTS;
   protected readonly pct = formatPercentRounded;
 
-  protected exportCsv(): void {
+  constructor() {
+    effect((onCleanup) => {
+      const el = this.block()?.nativeElement;
+      if (!el) {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.blockHeight.set(el.offsetHeight));
+      observer.observe(el);
+      onCleanup(() => observer.disconnect());
+    });
+    this.api
+      .team(this.year)
+      .pipe(
+        // Le chef secteur fait partie de la liste : ses propres activités se lisent sans identifiant.
+        switchMap((team) =>
+          team.length
+            ? forkJoin(
+                team.map((tech) =>
+                  this.api
+                    .tracking(this.year, tech.self ? undefined : tech.accountId)
+                    .pipe(map((t): Follow => ({ tech, activities: t.activities }))),
+                ),
+              )
+            : of<Follow[]>([]),
+        ),
+      )
+      .subscribe({
+        next: (follows) => {
+          this.all.set(follows);
+          this.loading.set(false);
+        },
+        error: (error: unknown) => {
+          this.loading.set(false);
+          this.failed.set(true);
+          this.toast.show(toApiError(error).message, 'error');
+        },
+      });
+  }
+
+  protected choosePoste(value: string): void {
+    this.poste.set(value);
+    this.collaborator.set(ALL);
+  }
+
+  protected todayLabel(): string {
+    const [y, m, d] = this.today.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  protected barWidth(pct: number): string {
+    return `${pct}%`;
+  }
+
+  protected choose(row: CollaboratorRow, action: string): void {
+    if (action === 'planning') {
+      void this.router.navigate(['/planning/realisation', row.id]);
+      return;
+    }
+    this.openDetail(row);
+  }
+
+  protected openDetail(row: CollaboratorRow): void {
+    const follows = this.followsSorted();
+    this.dialog.open<unknown, SectorCollaboratorPanelData>(SectorCollaboratorPanel, {
+      data: {
+        follows,
+        index: Math.max(
+          0,
+          follows.findIndex((f) => f.tech.accountId === row.id),
+        ),
+        today: this.today,
+        posteLabel,
+      },
+      injector: this.injector,
+      panelClass: 'ui-drawer-panel',
+      width: 'min(520px, 100vw)',
+      height: '100%',
+      maxHeight: '100vh',
+      backdropClass: 'ui-dialog-backdrop',
+    });
+  }
+
+  /** Le chef secteur choisit le format ; l'export reprend les lignes affichées (recherche et filtres du tableau compris). */
+  protected export(format: string, rows: readonly CollaboratorRow[]): void {
+    if (format === 'pdf') {
+      void this.exportPdf(rows);
+    } else {
+      this.exportCsv(rows);
+    }
+  }
+
+  private async exportPdf(rows: readonly CollaboratorRow[]): Promise<void> {
+    const user = this.currentUser.user();
+    const poste = this.poste() === ALL ? 'Tous les postes' : posteLabel(this.poste());
+    const who = this.collaboratorOptions().find((o) => o.value === this.collaborator())?.label;
+    const fonts = await loadMontserrat();
+    const bytes = buildSectorPdf(
+      {
+        totals: this.totals(),
+        categories: byCategory(this.scope(), this.today).map((c) => ({
+          ...c,
+          label: ACTIVITY_CATEGORY_LABEL[c.code as ActivityCategory] ?? c.code,
+        })),
+        rows,
+      },
+      {
+        sector: this.currentUser.sectorLabel(),
+        operator: user.operator.acronym,
+        scope: this.collaborator() !== ALL && who ? `${poste} · ${who}` : poste,
+        year: this.year,
+        generatedOn: formatDate(this.today),
+        todayLabel: this.todayLabel(),
+      },
+      fonts,
+    );
+    downloadBytes(bytes, `reporting-secteur-${this.today}.pdf`, PDF_MIME);
+    this.toast.show('Le PDF est prêt.', 'success');
+  }
+
+  private exportCsv(rows: readonly CollaboratorRow[]): void {
     const csv = toCsv(
-      ['Collaborateur', 'Poste', 'Prévues', 'Réalisées', 'Taux', 'Statut', 'Dernière activité'],
-      this.rows().map((r) => [
+      [
+        'Collaborateur',
+        'Matricule',
+        'Poste',
+        'Prévues',
+        'Réalisées',
+        'En retard',
+        'Taux',
+        'Statut',
+      ],
+      rows.map((r) => [
         r.name,
+        r.matricule,
         r.poste,
         String(r.planned),
         String(r.done),
+        String(r.late),
         formatPercentRounded(r.rate),
-        PROGRESS_LABEL[r.progress],
-        r.lastDoneOn ?? '',
+        STATUS_LABEL[r.status],
       ]),
     );
     const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `reporting-secteur-${this.month()}.csv`;
+    link.download = `reporting-secteur-${this.today}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }

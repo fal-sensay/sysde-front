@@ -1,5 +1,7 @@
 import type { ReportRow, ReportStatus } from './reporting.models';
 
+export { toCsv } from '@shared/util/csv';
+
 export interface ReportTotals {
   readonly planters: number;
   readonly hectares: number;
@@ -23,10 +25,4 @@ export function totalsOf(rows: readonly ReportRow[]): ReportTotals {
       planters === 0 ? 0 : rows.reduce((sum, r) => sum + r.visitRate * r.planters, 0) / planters,
     byStatus,
   };
-}
-
-/** Contenu CSV (séparateur « ; », lisible directement par Excel en français). */
-export function toCsv(header: readonly string[], lines: readonly (readonly string[])[]): string {
-  const cell = (v: string): string => `"${v.replaceAll('"', '""')}"`;
-  return [header, ...lines].map((l) => l.map(cell).join(';')).join('\r\n');
 }
