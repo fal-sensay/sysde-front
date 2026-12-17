@@ -88,6 +88,78 @@
   margin: 0 auto;
 }
 
+// Réduire / agrandir la barre latérale : bouton à icône seule, tout à gauche de la barre d'outils.
+.collapse-toggle {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-right: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink-700);
+  cursor: pointer;
+  transition:
+    background var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+
+  &:hover {
+    background: var(--green-50);
+    color: var(--green-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--spark-green);
+    outline-offset: 2px;
+  }
+}
+
+// Acronyme de l'opérateur, séparé du nom par un fin trait vertical.
+.operator {
+  padding-right: 14px;
+  border-right: 1px solid var(--line);
+  color: var(--green-ink);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 32px;
+}
+
+// Nom et poste de l'utilisateur connecté, séparés par un fin trait.
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: 260px;
+  margin-right: 22px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.who__name,
+.who__role {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who__name {
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-900);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.who__role {
+  padding-top: 3px;
+  text-align: center;
+  color: var(--ink-500);
+  font-size: 12px;
+}
+
 .topbar,
 .topbar-notice,
 .scrim {

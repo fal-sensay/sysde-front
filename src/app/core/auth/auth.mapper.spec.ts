@@ -17,6 +17,15 @@ const BASE: LoginResponseDto = {
 };
 
 describe('toSession', () => {
+  it('reprend le lot et la section du moniteur', () => {
+    const { user } = toSession({
+      ...BASE,
+      user: { ...BASE.user, profile: 'MO', lot: { number: 2 }, section: { name: 'Section A' } },
+    });
+    expect(user.lot).toEqual({ number: 2 });
+    expect(user.section).toEqual({ name: 'Section A' });
+  });
+
   it('traduit un chef secteur : poste, opérateur et secteur', () => {
     const { token, user } = toSession(BASE);
     expect(token).toBe('jeton');

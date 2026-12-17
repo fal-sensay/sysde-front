@@ -3,13 +3,16 @@
   <span class="brand-name">Sys<b>DE</b></span>
 </div>
 
-<section class="org" [attr.aria-hidden]="collapsed() || null" aria-label="Organisation et profil">
-  <div class="org-head">
-    <strong>{{ currentUser.user().operator.acronym }}</strong>
-    <span class="org-sub">{{ currentUser.sectorLabel() || currentUser.user().operator.name }}</span>
-  </div>
-  <span class="org-role">{{ currentUser.user().role }}</span>
-</section>
+@if (assignment().length > 0) {
+  <section class="org" [attr.aria-hidden]="collapsed() || null" aria-label="Rattachement">
+    @for (row of assignment(); track row.label) {
+      <div class="org-row">
+        <span class="org-label">{{ row.label }}</span>
+        <strong class="org-value">{{ row.value }}</strong>
+      </div>
+    }
+  </section>
+}
 
 <p class="eyebrow" id="nav-title">Menu</p>
 <nav class="nav" aria-labelledby="nav-title">
@@ -39,12 +42,10 @@
 
 <button
   type="button"
-  class="collapse-btn"
-  [attr.aria-label]="collapsed() ? 'Agrandir la barre latérale' : 'Réduire la barre latérale'"
-  [attr.aria-expanded]="!collapsed()"
-  [attr.title]="collapsed() ? 'Agrandir la barre latérale' : null"
-  (click)="toggled.emit()"
+  class="logout-btn"
+  [attr.title]="collapsed() ? 'Se déconnecter' : null"
+  (click)="logout()"
 >
-  <ui-icon [name]="collapsed() ? 'chevronsRight' : 'chevronsLeft'" />
-  <span class="nav-label">Réduire</span>
+  <ui-icon name="logout" />
+  <span class="nav-label">Se déconnecter</span>
 </button>

@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
+import { CurrentUser } from '@core/auth/current-user';
 import { IconComponent } from '@shared/ui/icon/icon.component';
 import { ThemeToggleComponent } from '@shared/ui/theme-toggle/theme-toggle.component';
 
@@ -37,6 +38,7 @@ function readCollapsed(): boolean {
   styleUrl: './shell.component.scss',
 })
 export class ShellComponent {
+  protected readonly currentUser = inject(CurrentUser);
   protected readonly drawerOpen = signal(false);
   protected readonly collapsed = signal(readCollapsed());
 
