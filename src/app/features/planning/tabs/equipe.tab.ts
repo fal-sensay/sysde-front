@@ -19,11 +19,12 @@ import { IconComponent } from '@shared/ui/icon/icon.component';
 import { PaginationComponent } from '@shared/ui/pagination/pagination.component';
 import { StatusPillComponent } from '@shared/ui/status-pill/status-pill.component';
 import { formatDate } from '@shared/util/format';
+import { readTableFile, TABLE_FILE_ERROR, TABLE_FILE_PATTERN } from '@shared/util/table-file';
 
 import { POSTE_LABEL } from '../../settings/data/settings.constants';
 import type { Poste } from '../../settings/data/settings.models';
 import { SettingsStore } from '../../settings/state/settings.store';
-import { downloadTeamTemplate, readPlanFile } from '../data/planning.excel';
+import { downloadTeamTemplate } from '../data/planning.files';
 import { parseTeamRows, rosterStatusOf, type RosterStatus } from '../data/planning.rules';
 import type { AnnualPlan } from '../data/planning.models';
 import { ROSTER_STATUS, ROSTER_STATUS_ORDER } from '../data/roster';
@@ -170,7 +171,7 @@ export class EquipeTab {
   protected async downloadTemplate(): Promise<void> {
     this.downloading.set(true);
     try {
-      await downloadTeamTemplate(this.mine.year(), this.store.members());
+      downloadTeamTemplate(this.mine.year(), this.store.members());
     } catch {
       this.toast.show("Le modèle n'a pas pu être généré. Réessayez.", 'error');
     } finally {
@@ -185,8 +186,8 @@ export class EquipeTab {
     if (!file) {
       return;
     }
-    if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      this.toast.show('Choisissez un fichier Excel au format .xlsx.', 'error');
+    if (!TABLE_FILE_PATTERN.test(file.name)) {
+      this.toast.show(TABLE_FILE_ERROR, 'error');
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -195,7 +196,7 @@ export class EquipeTab {
     }
     try {
       const result = parseTeamRows(
-        await readPlanFile(file),
+        await readTableFile(file),
         this.mine.year(),
         this.store.members(),
       );
@@ -229,7 +230,7 @@ export class EquipeTab {
         });
     } catch {
       this.toast.show(
-        "Ce fichier n'a pas pu être lu. Utilisez le modèle Excel de l'équipe au format .xlsx.",
+        "Ce fichier n'a pas pu être lu. Utilisez le modèle CSV de l'équipe.",
         'error',
       );
     }

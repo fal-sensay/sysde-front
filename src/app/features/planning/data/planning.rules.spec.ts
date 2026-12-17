@@ -112,13 +112,14 @@ describe('annualOverview', () => {
       [
         line(),
         line({ id: 'b' }),
-        line({ id: 'c', activityId: perUnit.id, place: 'Lot 1' }),
-        line({ id: 'd', activityId: perUnit.id, place: 'Lot 2' }),
+        line({ id: 'c', activityId: perUnit.id, plantation: 'Plantation A' }),
+        line({ id: 'd', activityId: perUnit.id, plantation: 'Plantation B' }),
+        line({ id: 'e', activityId: perUnit.id, plantation: 'Plantation B' }),
       ],
     );
     expect(rows.map((r) => [r.activity.id, r.planned, r.target])).toEqual([
       [fixed.id, 2, 2],
-      [perUnit.id, 2, 6],
+      [perUnit.id, 3, 6],
     ]);
   });
 });
@@ -339,30 +340,84 @@ describe('checkFrequency', () => {
     expect(bad.issues).toContain('0 séance programmée au 2e semestre pour 1 séance attendue.');
   });
 
-  it('contrôle la fréquence pour chaque unité (lot ou section du planning)', () => {
-    const perPlantation = { frequency: every(3, 'YEAR', 'PLANTATION'), durationDays: 1 };
+  it('sans « par », la fréquence vaut pour toute l’activité : 4 par an = 4 séances sur l’année, quel que soit le lieu', () => {
+    const conference = { frequency: every(4, 'YEAR'), durationDays: 1 };
     const at = (date: string, place: string) => ({ ...session(date), place });
-    const ok = checkFrequency(perPlantation, [
+    const ok = checkFrequency(conference, [
       at('2026-02-02', 'Lot 1'),
-      at('2026-06-02', 'Lot 1'),
-      at('2026-10-02', 'Lot 1'),
-      at('2026-03-02', 'Lot 2'),
-      at('2026-07-02', 'Lot 2'),
-      at('2026-11-02', 'Lot 2'),
+      at('2026-05-04', 'Lot 2'),
+      at('2026-08-03', 'Lot 3'),
+      at('2026-11-02', 'Lot 1'),
+    ]);
+    expect(ok).toMatchObject({ ok: true, expected: 4, actual: 4 });
+    const bad = checkFrequency(conference, [
+      at('2026-02-02', 'Lot 1'),
+      at('2026-05-04', 'Lot 2'),
+      at('2026-08-03', 'Lot 3'),
+    ]);
+    expect(bad.issues).toEqual(['3 séances programmées pour 4 séances attendues.']);
+  });
+
+  it('exige la fréquence pour chaque plantation : 3 par an et par plantation = 3 visites pour chacune', () => {
+    const perPlantation = { frequency: every(3, 'YEAR', 'PLANTATION'), durationDays: 1 };
+    const at = (date: string, plantation: string) => ({ ...session(date), plantation });
+    const ok = checkFrequency(perPlantation, [
+      at('2026-02-02', 'Plantation A'),
+      at('2026-06-02', 'Plantation A'),
+      at('2026-10-02', 'Plantation A'),
+      at('2026-03-02', 'Plantation B'),
+      at('2026-07-02', 'Plantation B'),
+      at('2026-11-02', 'Plantation B'),
     ]);
     expect(ok).toMatchObject({ ok: true, expected: null, actual: 6 });
     const bad = checkFrequency(perPlantation, [
-      at('2026-02-02', 'Lot 1'),
-      at('2026-06-02', 'Lot 1'),
-      at('2026-10-02', 'Lot 1'),
-      at('2026-03-02', 'Lot 2'),
+      at('2026-02-02', 'Plantation A'),
+      at('2026-06-02', 'Plantation A'),
+      at('2026-10-02', 'Plantation A'),
+      at('2026-03-02', 'Plantation B'),
     ]);
-    expect(bad.issues).toEqual(['Lot 2 : 1 séance programmée pour 3 séances attendues.']);
+    expect(bad.issues).toEqual(['Plantation B : 1 séance programmée pour 3 séances attendues.']);
   });
 
-  it('autorise deux unités différentes le même jour mais pas la même unité', () => {
+  it("ne confond pas deux plantations d'un même lot, ni ne compte une plantation par son lot", () => {
+    const perPlantation = { frequency: every(2, 'YEAR', 'PLANTATION'), durationDays: 1 };
+    // Même lot, deux plantations (une identifiée, l'autre par son nom) : chacune doit avoir ses 2 visites.
+    const result = checkFrequency(perPlantation, [
+      { ...session('2026-02-02'), plantation: 'Kouassi', plantationId: 'p-1' },
+      { ...session('2026-08-03'), plantation: 'Kouassi', plantationId: 'p-1' },
+      { ...session('2026-02-03'), plantation: 'Yao' },
+    ]);
+    expect(result.issues).toEqual(['Yao : 1 séance programmée pour 2 séances attendues.']);
+    // Une visite sans plantation ne compte pour aucune plantation.
+    const orphan = checkFrequency(perPlantation, [session('2026-02-02'), session('2026-08-03')]);
+    expect(orphan.ok).toBe(true);
+    expect(orphan.actual).toBe(2);
+  });
+
+  it('par groupe, le groupe est l’unité : chacun doit avoir ses séances, même dans un même lot', () => {
     const perGroup = { frequency: every(2, 'YEAR', 'GROUPE'), durationDays: 1 };
+    const result = checkFrequency(perGroup, [
+      { ...session('2026-02-02'), group: 'Alpha', groupId: 'g-1' },
+      { ...session('2026-08-03'), group: 'Alpha', groupId: 'g-1' },
+      { ...session('2026-02-03'), group: 'Beta' },
+    ]);
+    expect(result.issues).toEqual(['Groupe Beta : 1 séance programmée pour 2 séances attendues.']);
+  });
+
+  it('contrôle la fréquence pour chaque lot ou section quand elle est par saigneur, moniteur…', () => {
+    const perTapper = { frequency: every(2, 'YEAR', 'SAIGNEUR'), durationDays: 1 };
     const at = (date: string, place: string) => ({ ...session(date), place });
+    const bad = checkFrequency(perTapper, [
+      at('2026-02-02', 'Lot 1'),
+      at('2026-08-03', 'Lot 1'),
+      at('2026-03-02', 'Lot 2'),
+    ]);
+    expect(bad.issues).toEqual(['Lot 2 : 1 séance programmée pour 2 séances attendues.']);
+  });
+
+  it('autorise deux groupes différents le même jour mais pas le même groupe', () => {
+    const perGroup = { frequency: every(2, 'YEAR', 'GROUPE'), durationDays: 1 };
+    const at = (date: string, group: string) => ({ ...session(date), group });
     const same = checkFrequency(perGroup, [
       at('2026-02-02', 'Groupe 1'),
       at('2026-02-02', 'Groupe 2'),

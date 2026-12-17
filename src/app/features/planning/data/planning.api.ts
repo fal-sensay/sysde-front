@@ -215,6 +215,7 @@ export class HttpPlanningApi extends PlanningApi {
             lotId: result.place.lotId,
             ...(result.place.sectionId ? { sectionId: result.place.sectionId } : {}),
             ...(line.plantationId ? { plantationRef: line.plantationId } : {}),
+            ...(line.groupId ? { groupId: line.groupId } : {}),
             // Toujours envoyés : le back remplace les lignes en bloc, des invités absents seraient perdus.
             ...(line.invitees && line.invitees.length > 0
               ? { inviteeIds: line.invitees.map((i) => i.id) }

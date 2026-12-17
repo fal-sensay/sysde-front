@@ -18,13 +18,13 @@ export type ImportChoice = 'replace' | 'append';
 
 const MAX_SHOWN = 30;
 
-/** Aperçu d'un fichier Excel avant import : tout ou rien, les erreurs sont listées. */
+/** Aperçu d'un fichier avant import : tout ou rien, les erreurs sont listées. */
 @Component({
   selector: 'sysde-plan-import-dialog',
   imports: [ButtonComponent, DialogShellComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-dialog-shell title="Importer un fichier Excel" [subtitle]="data.fileName">
+    <ui-dialog-shell title="Importer un fichier" [subtitle]="data.fileName">
       @if (errors().length === 0) {
         <p class="ui-form__note">
           {{ summary().count }} activité{{ summary().count > 1 ? 's' : '' }} prête{{

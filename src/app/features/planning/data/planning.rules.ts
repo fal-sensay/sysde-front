@@ -144,9 +144,39 @@ export function objectives(
 }
 
 /**
+ * L'unité d'une séance selon le « par » de la fréquence : la plantation visitée ou le groupe animé (son identifiant, à défaut
+ * son nom), sinon le lot ou la section. `label` est ce que les messages affichent. Vide sans « par ».
+ */
+function unitOf(
+  frequency: ActivityFrequency | null,
+  line: PlanLineInput,
+): { readonly key: string; readonly label: string } {
+  if (!frequency?.unit) {
+    return { key: '', label: '' };
+  }
+  if (frequency.unit === 'PLANTATION') {
+    const name = line.plantation?.trim() ?? '';
+    return line.plantationId || name
+      ? { key: line.plantationId ?? normalizeText(name), label: name || 'Plantation' }
+      : { key: '', label: 'Sans plantation' };
+  }
+  if (frequency.unit === 'GROUPE') {
+    const name = line.group?.trim() ?? '';
+    return line.groupId || name
+      ? {
+          key: line.groupId ?? normalizeText(name),
+          label: `Groupe ${name || line.groupId!.slice(0, 8)}`,
+        }
+      : { key: '', label: 'Sans groupe' };
+  }
+  const place = line.place.trim();
+  return { key: place, label: place };
+}
+
+/**
  * Objectif de chaque activité qui a une fréquence, y compris « par plantation / saigneur… » :
- * dans ce cas l'objectif est celui d'une unité multiplié par le nombre d'unités (lots ou
- * sections) déjà présentes dans le planning pour cette activité, avec au moins une.
+ * dans ce cas l'objectif est celui d'une unité multiplié par le nombre d'unités (plantations, ou lots
+ * ou sections) déjà présentes dans le planning pour cette activité, avec au moins une.
  */
 export function annualOverview(
   activities: readonly Activity[],
@@ -159,7 +189,9 @@ export function annualOverview(
     }
     const own = lines.filter((l) => l.activityId === activity.id);
     const perUnit = frequency.count * periodInfo(frequency.period).perYear;
-    const units = frequency.unit ? Math.max(1, new Set(own.map((l) => l.place.trim())).size) : 1;
+    const units = frequency.unit
+      ? Math.max(1, new Set(own.map((l) => unitOf(frequency, l).key)).size)
+      : 1;
     return [{ activity, planned: own.length, target: perUnit * units }];
   });
 }
@@ -216,10 +248,11 @@ function periodsOf(period: FrequencyPeriod): { label: string; months: readonly n
 /**
  * Vérifie les dates programmées d'une activité :
  * 1. pour chaque période de la fréquence (année, semestre ou mois), le nombre de séances est celui
- *    demandé ; quand la fréquence est « par plantation / saigneur… », chaque lot ou section
- *    distinct du planning (colonne « Lot / section ») doit atteindre ce nombre ;
+ *    demandé ; quand la fréquence est « par plantation » ou « par groupe », chaque plantation ou groupe cité dans
+ *    le planning doit atteindre ce nombre sur toute l'année (3 par an et par plantation : 3 visites pour chacune) ;
+ *    « par saigneur… » : chaque lot ou section distinct (colonne « Lot / section ») ;
  * 2. chaque séance dure le nombre de jours prévu pour l'activité ;
- * 3. deux séances d'un même lot ou section ne se chevauchent pas.
+ * 3. deux séances d'une même unité ne se chevauchent pas.
  * Les unités qui n'apparaissent pas du tout dans le planning ne peuvent pas être détectées.
  */
 export function checkFrequency(
@@ -233,12 +266,14 @@ export function checkFrequency(
   if (frequency && sorted.length === 0) {
     issues.push("Aucune séance n'est programmée.");
   } else if (frequency) {
-    const groups = new Map<string, PlanLineInput[]>();
+    const groups = new Map<string, { label: string; lines: PlanLineInput[] }>();
     for (const line of sorted) {
-      const key = frequency.unit ? line.place.trim() : '';
-      groups.set(key, [...(groups.get(key) ?? []), line]);
+      const unit = unitOf(frequency, line);
+      const group = groups.get(unit.key) ?? { label: unit.label, lines: [] };
+      group.lines.push(line);
+      groups.set(unit.key, group);
     }
-    for (const [place, group] of groups) {
+    for (const { label: place, lines: group } of groups.values()) {
       for (const { label, months } of periodsOf(frequency.period)) {
         const n = group.filter((l) => months.includes(Number(l.date.slice(5, 7)))).length;
         if (n !== frequency.count) {
@@ -260,7 +295,7 @@ export function checkFrequency(
   }
   const lastOf = new Map<string, PlanLineInput>();
   for (const line of sorted) {
-    const key = frequency?.unit ? line.place.trim() : '';
+    const key = unitOf(frequency ?? null, line).key;
     const previous = lastOf.get(key);
     if (previous && line.date <= previous.endDate) {
       issues.push(
@@ -394,22 +429,33 @@ export interface ImportError {
   readonly message: string;
 }
 
+/** D'où vient une ligne importée : feuille du classeur et ligne dans cette feuille. */
+export interface LineSource {
+  readonly sheet: string;
+  readonly row: number;
+}
+
 export interface ImportResult {
   readonly lines: readonly PlanLineInput[];
   readonly errors: readonly ImportError[];
+  /** Origine de chaque ligne (même ordre que `lines`) ; absente d'un CSV. */
+  readonly sources?: readonly (LineSource | undefined)[];
 }
 
-/** Colonnes du fichier d'import (ni la plantation ni les invités n'y figurent). */
-type ImportKey = Exclude<keyof PlanLineInput, 'plantation' | 'plantationId' | 'invitees'>;
+/** Colonnes du fichier d'import (ni la plantation, ni le groupe, ni les invités n'y figurent). */
+type ImportKey = Exclude<
+  keyof PlanLineInput,
+  'plantation' | 'plantationId' | 'group' | 'groupId' | 'invitees'
+>;
 
-const HEADER_ALIASES: Readonly<Record<ImportKey, readonly string[]>> = {
+export const HEADER_ALIASES: Readonly<Record<ImportKey, readonly string[]>> = {
   date: ['date debut', 'date', 'debut', 'jour'],
   endDate: ['date fin', 'fin'],
   activityId: ['activite', 'type d activite', 'type activite'],
   place: ['lot / section', 'lot/section', 'lot', 'section', 'lieu', 'lot section'],
 };
 
-function isBlank(cell: unknown): boolean {
+export function isBlank(cell: unknown): boolean {
   return cell === null || cell === undefined || (typeof cell === 'string' && cell.trim() === '');
 }
 
@@ -442,7 +488,7 @@ function activityIdOf(cell: unknown, activities: readonly Activity[]): string | 
 }
 
 /**
- * Transforme les lignes d'une feuille Excel en lignes de planning. La première ligne non vide
+ * Transforme les lignes d'un fichier (CSV ou feuille Excel) en lignes de planning. La première ligne non vide
  * est l'en-tête (l'ordre des colonnes importe peu). Tout ou rien : l'appelant n'importe que si
  * `errors` est vide.
  */
@@ -450,6 +496,8 @@ export function parsePlanRows(
   rows: readonly (readonly unknown[])[],
   year: number,
   activities: readonly Activity[],
+  /** Activité de la feuille : prise quand la cellule Activité d'une ligne est vide. */
+  sheetActivity?: Activity,
 ): ImportResult {
   const allowed = new Set(activities.map((a) => a.id));
   const headerIndex = rows.findIndex((row) => row.some((cell) => !isBlank(cell)));
@@ -472,7 +520,7 @@ export function parsePlanRows(
       errors: [
         {
           row: headerIndex + 1,
-          message: `Colonne manquante : ${missing.join(', ')}. Utilisez le modèle Excel.`,
+          message: `Colonne manquante : ${missing.join(', ')}. Utilisez le modèle.`,
         },
       ],
     };
@@ -501,7 +549,11 @@ export function parsePlanRows(
     const date = parseDateCell(cells[columns.date]);
     const endCell = columns.endDate >= 0 ? cells[columns.endDate] : null;
     const endDate = isBlank(endCell) ? null : parseDateCell(endCell);
-    const activityId = activityIdOf(cells[columns.activityId], activities);
+    const activityCell = cells[columns.activityId];
+    const activityId =
+      isBlank(activityCell) && sheetActivity
+        ? sheetActivity.id
+        : activityIdOf(activityCell, activities);
     const place = String(cells[columns.place] ?? '').trim();
     if (date === null) {
       errors.push({ row, message: "La date n'est pas valide (jj/mm/aaaa)." });
@@ -550,7 +602,7 @@ export function parsePlanRows(
   return { lines, errors };
 }
 
-/** Lignes du modèle Excel : en-tête et, si le poste a des activités, deux exemples. */
+/** Lignes du modèle CSV : en-tête et, si le poste a des activités, deux exemples. */
 export function templateRows(year: number, activities: readonly Activity[]): (string | number)[][] {
   const first = activities[0];
   const second = activities[1] ?? first;
@@ -622,7 +674,7 @@ export function parseTeamRows(
     return {
       people: [],
       unknown: [],
-      fileError: 'Colonne manquante : Matricule. Utilisez le modèle Excel de l’équipe.',
+      fileError: 'Colonne manquante : Matricule. Utilisez le modèle CSV de l’équipe.',
       totalRows: 0,
     };
   }
@@ -669,7 +721,7 @@ export function parseTeamRows(
   };
 }
 
-/** Modèle Excel de l'équipe : en-tête avec Matricule et un exemple par collaborateur type. */
+/** Modèle CSV de l'équipe : en-tête avec Matricule et un exemple par collaborateur type. */
 export function teamTemplateRows(
   year: number,
   members: readonly TeamMember[],

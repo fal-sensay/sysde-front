@@ -29,7 +29,7 @@
         [loading]="downloading()"
         (click)="downloadTemplate()"
       >
-        <ui-icon name="download" /> Modèle Excel
+        <ui-icon name="download" /> Modèle CSV
       </button>
       <button
         ui-button
@@ -44,8 +44,8 @@
         #file
         type="file"
         class="file"
-        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        aria-label="Choisir un fichier Excel d'équipe"
+        accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        aria-label="Choisir un fichier CSV d'équipe"
         tabindex="-1"
         (change)="onFile($event)"
       />

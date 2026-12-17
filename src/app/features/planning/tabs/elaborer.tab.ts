@@ -9,17 +9,24 @@ import {
 } from '@angular/core';
 
 import { CurrentUser } from '@core/auth/current-user';
+import { APP_CONFIG } from '@core/config/app-config';
 import { ToastService } from '@core/notifications/toast.service';
+import { firstValueFrom } from 'rxjs';
 import { formatDate } from '@shared/util/format';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { EmptyStateComponent } from '@shared/ui/empty-state/empty-state.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
 import { StatusPillComponent } from '@shared/ui/status-pill/status-pill.component';
+import { TABLE_FILE_ERROR, TABLE_FILE_PATTERN } from '@shared/util/table-file';
 
-import { downloadPlanTemplate, readPlanFile } from '../data/planning.excel';
+import { downloadPlanTemplate, readPlanFile } from '../data/planning.files';
 import type { PlanLine } from '../data/planning.models';
-import { parsePlanRows, planStatusView } from '../data/planning.rules';
+import { PlantationChoices } from '../data/planning.plantations';
+import { splitPlace } from '../data/planning.places';
+import type { ImportResult } from '../data/planning.rules';
+import { normalizeText, planStatusView } from '../data/planning.rules';
+import { parsePlanSheets } from '../data/planning.sheets';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { PlanningStore } from '../state/planning.store';
 import { PlanImportDialog, type ImportChoice } from './import.dialog';
@@ -38,7 +45,7 @@ const DRAWER = {
   backdropClass: 'ui-dialog-backdrop',
 } as const;
 
-/** Élaboration du planning annuel : saisie ligne par ligne ou import d'un fichier Excel. */
+/** Élaboration du planning annuel : saisie ligne par ligne ou import d'un fichier Excel (ou CSV). */
 @Component({
   selector: 'sysde-elaborer-tab',
   imports: [
@@ -247,16 +254,6 @@ const DRAWER = {
               ui-button
               variant="secondary"
               type="button"
-              [disabled]="store.activities().length === 0"
-              (click)="verifyPlan()"
-            >
-              <ui-icon name="check" />
-              {{ store.proxy() ? 'Vérifier ce planning' : 'Vérifier mon planning' }}
-            </button>
-            <button
-              ui-button
-              variant="secondary"
-              type="button"
               [loading]="downloading()"
               (click)="downloadTemplate()"
             >
@@ -266,11 +263,22 @@ const DRAWER = {
               ui-button
               variant="secondary"
               type="button"
+              [disabled]="store.activities().length === 0"
+              (click)="verifyPlan()"
+            >
+              <ui-icon name="check" />
+              {{ store.proxy() ? 'Vérifier ce planning' : 'Vérifier mon planning' }}
+            </button>
+            <button
+              ui-button
+              variant="primary"
+              type="button"
               [disabled]="!store.editable() || store.activities().length === 0"
               [attr.title]="store.editable() ? null : 'Le planning n’est plus modifiable.'"
               (click)="file.click()"
             >
-              <ui-icon name="upload" /> Importer un fichier
+              <ui-icon name="upload" />
+              {{ store.proxy() ? 'Importer un planning' : 'Importer mon planning' }}
             </button>
           </div>
         </div>
@@ -297,8 +305,8 @@ const DRAWER = {
           #file
           type="file"
           class="file"
-          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          aria-label="Choisir un fichier Excel de planning"
+          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          aria-label="Choisir un fichier de planning (Excel ou CSV)"
           tabindex="-1"
           (change)="onFile($event)"
         />
@@ -308,6 +316,27 @@ const DRAWER = {
   styles: `
     :host {
       display: block;
+    }
+    /* Apparition douce au chargement (comme le Reporting) : la carte, puis la barre d'outils. */
+    ui-card {
+      animation: rise-in 0.5s var(--ease) backwards;
+    }
+    .toolbar,
+    .notice {
+      animation: rise-in 0.5s var(--ease) 120ms backwards;
+    }
+    @keyframes rise-in {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      ui-card,
+      .toolbar,
+      .notice {
+        animation: none;
+      }
     }
     .bar {
       display: flex;
@@ -399,6 +428,8 @@ export class ElaborerTab {
   private readonly injector = inject(Injector);
   private readonly toast = inject(ToastService);
   private readonly currentUser = inject(CurrentUser);
+  private readonly demo = inject(APP_CONFIG).useDemoData;
+  private readonly plantations = inject(PlantationChoices);
   /** Le titulaire du planning affiché est chef secteur (soi-même ou, pour la secrétaire, lui). */
   protected readonly isSectorHead = this.store.ownerIsSectorHead;
   protected readonly formatDate = formatDate;
@@ -466,12 +497,64 @@ export class ElaborerTab {
   protected async downloadTemplate(): Promise<void> {
     this.downloading.set(true);
     try {
-      await downloadPlanTemplate(this.store.year(), this.store.activities());
+      downloadPlanTemplate(this.store.year(), this.store.activities());
     } catch {
       this.toast.show("Le modèle n'a pas pu être généré. Réessayez.", 'error');
     } finally {
       this.downloading.set(false);
     }
+  }
+
+  /**
+   * Back réel : une visite cite l'identifiant de la plantation, pas son nom. On retrouve chaque plantation du fichier
+   * dans la liste de son lot (numéro de lot du lieu, ou lot du titulaire) ; celles qu'on ne retrouve pas sont des erreurs.
+   * Démonstration : le nom en texte libre suffit.
+   */
+  private async withPlantationIds(result: ImportResult): Promise<ImportResult> {
+    if (this.demo || result.errors.length > 0 || !result.lines.some((l) => l.plantation)) {
+      return result;
+    }
+    const ownLot = this.store.proxy() ? undefined : this.currentUser.user().lot?.number;
+    const byLot = new Map<number, readonly { id: string; name: string; label: string }[]>();
+    const errors = [...result.errors];
+    const lines = [];
+    for (const [index, line] of result.lines.entries()) {
+      const source = result.sources?.[index];
+      const at = { row: source?.row ?? 0 };
+      const where = source ? `Feuille « ${source.sheet} » : ` : '';
+      if (!line.plantation) {
+        lines.push(line);
+        continue;
+      }
+      const lot = splitPlace(line.place).lotNumber ?? ownLot;
+      if (lot === undefined) {
+        errors.push({
+          ...at,
+          message: `${where}indiquez le lot (« Lot 3 ») pour retrouver la plantation « ${line.plantation} ».`,
+        });
+        continue;
+      }
+      if (!byLot.has(lot)) {
+        byLot.set(lot, await firstValueFrom(this.plantations.forLot(lot)));
+      }
+      const wanted = normalizeText(line.plantation);
+      const found = byLot
+        .get(lot)!
+        .find(
+          (c) =>
+            normalizeText(c.name) === wanted ||
+            normalizeText(c.label.split(' · ')[0] ?? '') === wanted,
+        );
+      if (found) {
+        lines.push({ ...line, plantation: found.name, plantationId: found.id });
+      } else {
+        errors.push({
+          ...at,
+          message: `${where}la plantation « ${line.plantation} » n'existe pas dans le lot ${lot}.`,
+        });
+      }
+    }
+    return { lines, errors, sources: result.sources };
   }
 
   protected async onFile(event: Event): Promise<void> {
@@ -481,8 +564,8 @@ export class ElaborerTab {
     if (!file) {
       return;
     }
-    if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      this.toast.show('Choisissez un fichier Excel au format .xlsx.', 'error');
+    if (!TABLE_FILE_PATTERN.test(file.name)) {
+      this.toast.show(TABLE_FILE_ERROR, 'error');
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -490,8 +573,10 @@ export class ElaborerTab {
       return;
     }
     try {
-      const rows = await readPlanFile(file);
-      const result = parsePlanRows(rows, this.store.year(), this.store.activities());
+      const sheets = await readPlanFile(file);
+      const result = await this.withPlantationIds(
+        parsePlanSheets(sheets, this.store.year(), this.store.activities()),
+      );
       this.dialog
         .open<ImportChoice>(PlanImportDialog, {
           ...DRAWER,
@@ -508,10 +593,7 @@ export class ElaborerTab {
           }
         });
     } catch {
-      this.toast.show(
-        "Ce fichier n'a pas pu être lu. Utilisez le modèle Excel au format .xlsx.",
-        'error',
-      );
+      this.toast.show("Ce fichier n'a pas pu être lu. Utilisez le modèle Excel.", 'error');
     }
   }
 }

@@ -69,7 +69,8 @@ export function xmlText(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function sheetName(name: string): string {
+/** Nom d'onglet valide pour un libellé : caractères interdits remplacés, 31 caractères au plus. */
+export function sheetName(name: string): string {
   return (
     name
       .replace(/[[\]:*?/\\]/g, ' ')

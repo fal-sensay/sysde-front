@@ -16,8 +16,9 @@ import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { DataTableComponent, type TableColumn } from '@shared/ui/data-table/data-table.component';
 import { IconComponent } from '@shared/ui/icon/icon.component';
+import { readTableFile, TABLE_FILE_ERROR, TABLE_FILE_PATTERN } from '@shared/util/table-file';
 
-import { downloadGroupTemplate } from '../data/groups.excel';
+import { downloadGroupTemplate } from '../data/groups.files';
 import { parseGroupRows, type GroupImportItem } from '../data/groups.import';
 import type { Group } from '../data/settings.models';
 import { monitorsOf } from '../data/settings.rules';
@@ -69,7 +70,7 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
             [loading]="downloading()"
             (click)="downloadTemplate()"
           >
-            <ui-icon name="download" /> Modèle Excel
+            <ui-icon name="download" /> Modèle CSV
           </button>
           <button
             ui-button
@@ -84,8 +85,8 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
             #file
             type="file"
             class="file"
-            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            aria-label="Choisir un fichier Excel de groupes"
+            accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            aria-label="Choisir un fichier CSV de groupes"
             tabindex="-1"
             (change)="onFile($event)"
           />
@@ -163,7 +164,7 @@ export class GroupsSection {
     this.downloading.set(true);
     try {
       const lots = ownLots(this.store, this.currentUser);
-      await downloadGroupTemplate(lots, this.store.sections.items(), this.monitors());
+      downloadGroupTemplate(lots, this.store.sections.items(), this.monitors());
     } catch {
       this.toast.show("Le modèle n'a pas pu être généré. Réessayez.", 'error');
     } finally {
@@ -178,8 +179,8 @@ export class GroupsSection {
     if (!file) {
       return;
     }
-    if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      this.toast.show('Choisissez un fichier Excel au format .xlsx.', 'error');
+    if (!TABLE_FILE_PATTERN.test(file.name)) {
+      this.toast.show(TABLE_FILE_ERROR, 'error');
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
@@ -187,9 +188,8 @@ export class GroupsSection {
       return;
     }
     try {
-      const { readPlanFile } = await import('../../planning/data/planning.excel');
       const result = parseGroupRows(
-        await readPlanFile(file),
+        await readTableFile(file),
         ownLots(this.store, this.currentUser),
         this.store.sections.items(),
         this.monitors(),
@@ -210,10 +210,7 @@ export class GroupsSection {
           }
         });
     } catch {
-      this.toast.show(
-        "Ce fichier n'a pas pu être lu. Utilisez le modèle Excel au format .xlsx.",
-        'error',
-      );
+      this.toast.show("Ce fichier n'a pas pu être lu. Utilisez le modèle CSV.", 'error');
     }
   }
 

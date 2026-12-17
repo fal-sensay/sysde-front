@@ -29,6 +29,8 @@ export interface PlanLineDto {
   /** Identifiant (uuid) de la plantation visitée et son nom. */
   readonly plantationRef?: string;
   readonly plantationName?: string;
+  /** Groupe de vulgarisation animé (identifiant). */
+  readonly groupId?: string;
   readonly invitees?: readonly InviteeDto[];
 }
 
@@ -48,6 +50,7 @@ export interface PlanLineInputDto {
   readonly lotId?: string;
   readonly sectionId?: string;
   readonly plantationRef?: string;
+  readonly groupId?: string;
   /** Identifiants des participants invités (de l'opérateur du titulaire). */
   readonly inviteeIds?: readonly string[];
 }
@@ -121,6 +124,7 @@ export function toPlan(dto: AnnualPlanDto): AnnualPlan {
     ...(l.plantationRef
       ? { plantationId: l.plantationRef, plantation: l.plantationName ?? l.plantationRef }
       : {}),
+    ...(l.groupId ? { groupId: l.groupId } : {}),
     ...(l.invitees && l.invitees.length > 0 ? { invitees: l.invitees.map(toInvitee) } : {}),
   }));
   const rejection = toRejection(dto.rejection);
