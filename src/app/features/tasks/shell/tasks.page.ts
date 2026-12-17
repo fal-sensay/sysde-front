@@ -62,6 +62,35 @@ import { tasksTabsFor } from '../tasks.access';
     router-outlet {
       display: none;
     }
+
+    // Apparition en cascade au chargement (comme le Reporting) : titre, onglets, puis l'onglet ouvert.
+    ui-page-header,
+    ui-tab-nav,
+    ui-card,
+    :host ::ng-deep router-outlet ~ * {
+      animation: rise-in 0.5s var(--ease) backwards;
+    }
+    ui-tab-nav {
+      animation-delay: 80ms;
+    }
+    ui-card,
+    :host ::ng-deep router-outlet ~ * {
+      animation-delay: 160ms;
+    }
+    @keyframes rise-in {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      ui-page-header,
+      ui-tab-nav,
+      ui-card,
+      :host ::ng-deep router-outlet ~ * {
+        animation: none;
+      }
+    }
   `,
 })
 export class TasksPage {

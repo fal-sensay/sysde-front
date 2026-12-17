@@ -17,11 +17,34 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
+  // Apparition douce du cadre, puis des contrôles en cascade (comme les autres pages).
+  animation: map-in 0.5s var(--ease) backwards;
 
   @include m.max-width(m.$bp-md) {
     right: 16px;
     bottom: 12px;
     left: 16px;
+  }
+}
+
+@keyframes map-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes control-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes list-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
   }
 }
 
@@ -42,6 +65,7 @@
   flex-direction: column-reverse;
   align-items: flex-start;
   gap: 8px;
+  animation: control-in 0.5s var(--ease) 300ms backwards;
 }
 
 .switcher__toggle {
@@ -102,6 +126,8 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-pop);
+  transform-origin: bottom left;
+  animation: list-in var(--duration) var(--ease);
 }
 
 .option {
@@ -172,6 +198,11 @@
 
   .leaflet-top.leaflet-right .leaflet-control {
     margin: 16px 16px 0 0;
+    animation: control-in 0.5s var(--ease) 200ms backwards;
+  }
+
+  .leaflet-top.leaflet-left .leaflet-control {
+    animation: control-in 0.5s var(--ease) 100ms backwards;
   }
 
   .filter-control {
@@ -323,5 +354,15 @@
     color: var(--ink-700);
     font-family: var(--font);
     font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host,
+  .switcher,
+  .switcher__list,
+  :host ::ng-deep .leaflet-top.leaflet-left .leaflet-control,
+  :host ::ng-deep .leaflet-top.leaflet-right .leaflet-control {
+    animation: none;
   }
 }

@@ -95,7 +95,9 @@ export class UsersTab {
         return;
       }
       const active = query.filters['active'];
-      const poste = query.filters['poste'] as Poste | undefined;
+      const poste = (Object.keys(POSTE_LABEL) as Poste[]).find(
+        (p) => POSTE_LABEL[p] === query.filters['poste'],
+      );
       const matricule = query.filters['matricule'];
       const name = query.filters['name'];
       const email = query.filters['email'];
@@ -136,10 +138,9 @@ export class UsersTab {
     },
     {
       id: 'poste',
-      filter: ['SU'],
+      filter: [POSTE_LABEL.SU],
       header: 'Poste',
-      text: (u) => u.poste,
-      sub: (u) => POSTE_LABEL[u.poste],
+      text: (u) => POSTE_LABEL[u.poste],
     },
     {
       id: 'email',

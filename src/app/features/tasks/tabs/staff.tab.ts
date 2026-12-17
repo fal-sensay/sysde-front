@@ -32,6 +32,11 @@ import { StaffDialog } from './staff.dialog';
 import { STAFF_CONFIG, type StaffKind } from './staff.config';
 import { createStaffScope } from './staff.scope';
 
+/** Poste (code) correspondant à un libellé choisi dans le filtre de la colonne Poste. */
+function posteOfLabel(label: string | undefined): Poste | undefined {
+  return (Object.keys(POSTE_LABEL) as Poste[]).find((p) => POSTE_LABEL[p] === label);
+}
+
 /**
  * Liste du personnel d'un opérateur technique. Un même composant sert les trois onglets
  * (chef département, chef secteur, collaborateur) ; la catégorie vient des données de la route.
@@ -99,7 +104,7 @@ export class StaffTab {
       if (!query || (restricted() && !operator())) {
         return;
       }
-      const filteredPoste = query.filters['poste'] as Poste | undefined;
+      const filteredPoste = posteOfLabel(query.filters['poste']);
       const active = query.filters['active'];
       const filteredOperator = query.filters['operator'];
       const matricule = query.filters['matricule'];
@@ -143,15 +148,15 @@ export class StaffTab {
     const fixedScope = this.scope.isSectorHead();
     // Chef département et chef secteur : l'adresse a sa propre colonne (elle n'est plus sous le nom).
     const withEmail = this.kind() !== 'collaborateur';
-    const headSector = this.kind() === 'chef-secteur' || this.kind() === 'chef-departement';
+    const collaborator = this.kind() === 'collaborateur';
+    const narrow = this.kind() === 'chef-secteur' || this.kind() === 'chef-departement';
     const name: TableColumn<User> = {
       id: 'name',
       filter: 'text',
       header: 'Nom',
       text: (u) => `${u.lastName} ${u.firstName}`,
-      // Chef secteur et chef département : matricule et opérateur étroits, le nom prend la place.
-      ...(headSector ? { width: '30%' } : {}),
-      ...(this.kind() === 'collaborateur' ? { sub: (u: User) => u.email } : {}),
+      // Matricule, opérateur et lot étroits : le nom prend la place.
+      ...(narrow || collaborator ? { width: '30%' } : {}),
     };
     const email: TableColumn<User> = {
       id: 'email',
@@ -165,7 +170,7 @@ export class StaffTab {
       header: 'Matricule',
       text: (u) => u.matricule ?? '—',
       nowrap: true,
-      ...(headSector ? { width: '110px' } : {}),
+      ...(narrow ? { width: '110px' } : collaborator ? { width: '120px' } : {}),
     };
     const operator: TableColumn<User> = {
       id: 'operator',
@@ -181,10 +186,10 @@ export class StaffTab {
     };
     const poste: TableColumn<User> = {
       id: 'poste',
-      filter: postes,
+      width: '200px',
+      filter: postes.map((p) => POSTE_LABEL[p]),
       header: 'Poste',
-      text: (u) => u.poste,
-      sub: (u) => POSTE_LABEL[u.poste],
+      text: (u) => POSTE_LABEL[u.poste],
     };
     const sectorColumn: TableColumn<User> = {
       id: 'sector',
@@ -198,17 +203,20 @@ export class StaffTab {
       header: 'Lot',
       text: (u) => (u.lot === undefined ? '—' : `Lot ${u.lot}`),
       nowrap: true,
+      ...(collaborator ? { width: '90px' } : {}),
     };
     const section: TableColumn<User> = {
       id: 'section',
       filter: 'text',
       header: 'Section',
       text: (u) => u.section || '—',
+      width: '200px',
     };
     const active: TableColumn<User> = {
       id: 'active',
       filter: ['Actif', 'Inactif'],
       header: 'Statut',
+      width: '90px',
       text: (u) => (u.active ? 'Actif' : 'Inactif'),
       pill: (u) => ({ label: u.active ? 'Actif' : 'Inactif', tone: ACTIVE_TONE[`${u.active}`] }),
     };

@@ -51,11 +51,19 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--paper);
-  // Même effet que les cartes de synthèse du tableau de bord : ombre douce, léger soulèvement au survol.
+  // Même effet que les cartes de synthèse du tableau de bord : ombre douce, léger soulèvement au survol,
+  // et apparition en cascade au chargement (comme le Reporting).
   box-shadow: var(--shadow-card);
+  animation: stat-in 0.5s var(--ease) backwards;
   transition:
     transform var(--duration) var(--ease),
     box-shadow var(--duration) var(--ease);
+
+  @for $i from 2 through 4 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{($i - 1) * 80}ms;
+    }
+  }
 
   &:hover {
     transform: translateY(-2px);
@@ -63,11 +71,19 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    animation: none;
     transition: none;
 
     &:hover {
       transform: none;
     }
+  }
+}
+
+@keyframes stat-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
   }
 }
 

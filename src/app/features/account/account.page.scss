@@ -306,3 +306,40 @@ form {
 .logout {
   margin-top: 18px;
 }
+
+// Apparition en cascade au chargement (comme le Reporting) : titre, identité, mot de passe, puis le reste.
+ui-page-header,
+.hero,
+.password,
+.side > ui-card {
+  animation: rise-in 0.5s var(--ease) backwards;
+}
+
+.hero {
+  animation-delay: 80ms;
+}
+
+.password,
+.side > ui-card:nth-child(1) {
+  animation-delay: 160ms;
+}
+
+.side > ui-card:nth-child(2) {
+  animation-delay: 240ms;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ui-page-header,
+  .hero,
+  .password,
+  .side > ui-card {
+    animation: none;
+  }
+}
