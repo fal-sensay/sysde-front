@@ -40,9 +40,13 @@ const POSITIONS: ConnectedPosition[] = [
       #origin="cdkOverlayOrigin"
       aria-haspopup="menu"
       [attr.aria-expanded]="open()"
+      [class.trigger--primary]="variant() === 'primary'"
       [attr.aria-label]="ariaLabel() || label()"
       (click)="open.set(!open())"
     >
+      @if (icon(); as name) {
+        <ui-icon [name]="name" />
+      }
       {{ label() }}
       <ui-icon name="chevronDown" />
     </button>
@@ -100,6 +104,23 @@ const POSITIONS: ConnectedPosition[] = [
       outline: 2px solid var(--spark-green);
       outline-offset: 1px;
     }
+    .trigger--primary {
+      height: 42px;
+      padding: 0 14px 0 16px;
+      font-size: 14px;
+      gap: 8px;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--action-from), var(--action-to));
+      color: var(--on-action);
+      box-shadow: var(--shadow-cta);
+      --ui-icon-size: 16px;
+    }
+    .trigger--primary:hover {
+      background: linear-gradient(135deg, var(--action-from), var(--action-to));
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
     .item {
       display: inline-flex;
       align-items: center;
@@ -113,6 +134,10 @@ export class OptionsMenuComponent {
   readonly label = input('Options');
   /** Intitulé accessible du bouton, par exemple « Options de Conférence thématique ». */
   readonly ariaLabel = input('');
+  /** `primary` : bouton principal vert (action phare d'une barre d'outils). */
+  readonly variant = input<'default' | 'primary'>('default');
+  /** Icône avant le libellé (facultative). */
+  readonly icon = input<IconName | null>(null);
   readonly chosen = output<string>();
 
   protected readonly open = signal(false);

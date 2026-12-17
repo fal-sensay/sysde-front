@@ -137,11 +137,26 @@ thead tr.filters {
     font-weight: 600;
     text-align: center;
   }
+
+  // Sans comparateur : une seule case, centrée comme les valeurs de la colonne.
+  &.numfilter--exact {
+    grid-template-columns: minmax(0, 72px);
+    justify-content: center;
+
+    .ui-input {
+      text-align: center;
+    }
+  }
 }
 
 td.none {
   padding: 28px 16px;
   color: var(--ink-500);
+  text-align: center;
+}
+
+th.center,
+td.center {
   text-align: center;
 }
 

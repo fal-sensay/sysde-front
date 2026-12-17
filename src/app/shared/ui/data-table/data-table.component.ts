@@ -29,6 +29,8 @@ export interface TableColumn<T> {
   /** Affiche la cellule sous forme de pastille (remplace `text` à l'écran). */
   /** Garde le texte de la cellule sur une seule ligne (matricule, numéro…). */
   readonly nowrap?: boolean;
+  /** Centre l'en-tête et les valeurs de la colonne (chiffres). */
+  readonly center?: boolean;
   /** Largeur indicative de la colonne (ex. `'110px'`, `'35%'`) ; sinon le navigateur répartit. */
   readonly width?: string;
   /**
@@ -38,6 +40,8 @@ export interface TableColumn<T> {
   readonly filter?: 'text' | 'number' | readonly string[];
   /** Valeur numérique de la ligne, pour un filtre `'number'` (comparaison >, <, >=, <=, =). */
   readonly value?: (row: T) => number;
+  /** Filtre `'number'` sans comparateur : la valeur saisie doit être égale à celle de la ligne. */
+  readonly exact?: boolean;
   readonly pill?: (row: T) => { readonly label: string; readonly tone: Tone };
   /** Rendu libre de la cellule (puces, logo…) ; `text` sert alors à la recherche et au filtre. */
   readonly template?: TemplateRef<{ $implicit: T }>;
@@ -267,14 +271,14 @@ export class DataTableComponent<T extends { readonly id: string }> {
   protected readonly numberValue = signal<Readonly<Record<string, string>>>({});
   protected readonly numberOperators = NUMBER_OPERATORS;
 
-  protected onNumberFilter(id: string, part: 'op' | 'value', event: Event): void {
+  protected onNumberFilter(id: string, part: 'op' | 'value', event: Event, exact = false): void {
     const raw = (event.target as HTMLInputElement | HTMLSelectElement).value;
     if (part === 'op') {
       this.numberOperator.update((c) => ({ ...c, [id]: raw as NumberOperator }));
     } else {
       this.numberValue.update((c) => ({ ...c, [id]: raw }));
     }
-    const op = this.numberOperator()[id] ?? '>=';
+    const op = exact ? '=' : (this.numberOperator()[id] ?? '>=');
     const value = (this.numberValue()[id] ?? '').trim();
     this.columnQuery.update((c) => ({ ...c, [id]: value === '' ? '' : `${op}${value}` }));
     this.requestedPage.set(0);
