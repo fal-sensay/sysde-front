@@ -85,3 +85,41 @@ svg {
 .sr-only {
   @include m.sr-only;
 }
+
+// Apparition : les courbes se tracent de gauche à droite, les aires et la grille se fondent.
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+:host(.is-animated) {
+  .line {
+    stroke-dasharray: 1;
+    animation: draw-line 1.1s var(--ease) 0.15s backwards;
+  }
+
+  .area {
+    animation: fade-in 0.9s var(--ease) 0.5s backwards;
+  }
+
+  .grid,
+  .axis {
+    animation: fade-in 0.5s var(--ease) backwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .line,
+    .area,
+    .grid,
+    .axis {
+      animation: none;
+    }
+  }
+}

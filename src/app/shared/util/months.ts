@@ -46,3 +46,8 @@ export function monthShortLabel(month: string): string {
   const { year, index } = parse(month);
   return `${SHORT[index] ?? ''} ${String(year).slice(-2)}`;
 }
+
+/** « 2026-09 » → « Sep » (sans l'année) */
+export function monthShortName(month: string): string {
+  return SHORT[parse(month).index] ?? '';
+}

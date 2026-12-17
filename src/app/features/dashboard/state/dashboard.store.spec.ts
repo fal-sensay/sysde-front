@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { Observable } from 'rxjs';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import { signal, type Provider } from '@angular/core';
 import { SettingsApi } from '../../settings/data/settings.api';
@@ -8,6 +7,9 @@ import { CurrentUser } from '@core/auth/current-user';
 import { Clock } from '@core/time/clock';
 import { ApiError } from '@core/http/api-error';
 
+import { PlanningApi } from '../../planning/data/planning.api';
+import { RealisationApi } from '../../planning/data/realisation.api';
+import { PlantationsApi } from '../../plantations/data/plantations.api';
 import { DashboardApi } from '../data/dashboard.api';
 import { DEMO_DASHBOARD } from '../data/dashboard.demo';
 import { toDashboardData } from '../data/dashboard.mapper';
@@ -43,6 +45,12 @@ function setup(
         },
       },
       { provide: Clock, useValue: { now: () => new Date(2026, 9, 15) } },
+      {
+        provide: RealisationApi,
+        useValue: { tracking: () => of({ activities: [] }), team: () => of([]) },
+      },
+      { provide: PlanningApi, useValue: { toReview: () => of([]) } },
+      { provide: PlantationsApi, useValue: { list: () => of([]) } },
       ...extraProviders,
     ],
   });
@@ -127,6 +135,73 @@ describe('DashboardStore', () => {
       store.setPeriod('3m');
       expect(store.chartLabels()).toHaveLength(3);
       expect(store.chartSeries()[1]?.values).toEqual([8, 8, 8]);
+    });
+
+    it("chef secteur : le graphique montre les activités de son planning, prévues et réalisées, sur l'année", () => {
+      const activity = (state: string, plannedOn: string) => ({
+        spontaneous: false,
+        activityId: 'a',
+        activity: 'Visite de plantation',
+        category: 'VISITE',
+        plannedOn,
+        state,
+        hasPosition: false,
+        photoCount: 0,
+        presentCount: 0,
+      });
+      const tracking = {
+        account: {},
+        year: 2026,
+        activities: [
+          activity('REALISEE', '2026-02-10'),
+          activity('REALISEE', '2026-02-20'),
+          activity('A_VENIR', '2026-11-05'),
+        ],
+      };
+      const store = setup(of(FROM_BACK), 'cs', [
+        {
+          provide: RealisationApi,
+          useValue: { tracking: () => of(tracking), team: () => of([]) },
+        },
+      ]);
+      store.load();
+      expect(store.ownActivities()).toBe(true);
+      expect(store.chartHeading()).toBe('Activités par mois');
+      expect(store.chartSubheading()).toBe('Activités prévues et réalisées au planning 2026');
+      expect(store.chartLabels()).toHaveLength(12);
+      const [planned, done] = store.chartSeries();
+      expect(planned?.values[1]).toBe(2);
+      expect(planned?.values[10]).toBe(1);
+      expect(done?.values[1]).toBe(2);
+      expect(done?.values[10]).toBe(0);
+      expect(store.planningProgressSubheading()).toBe('67 % du programme 2026 réalisé');
+      // Avancement : 2 réalisées sur 3 prévues, une restante (somme 100).
+      expect(store.planningProgress()).toEqual({
+        planned: 3,
+        percent: { done: 67, late: 0, remaining: 33 },
+      });
+    });
+
+    it('relit les chiffres au retour du focus, sans repasser par le chargement, et pas deux fois de suite', () => {
+      let calls = 0;
+      let now = new Date(2026, 9, 15, 10, 0, 0);
+      const store = setup(
+        new Observable<DashboardData>((subscriber) => {
+          calls++;
+          subscriber.next(FROM_BACK);
+          subscriber.complete();
+        }),
+        'admin',
+        [{ provide: Clock, useValue: { now: () => now } }],
+      );
+      store.load();
+      expect(calls).toBe(1);
+      store.refresh(); // trop tôt : ignoré
+      expect(calls).toBe(1);
+      now = new Date(2026, 9, 15, 10, 1, 0);
+      store.refresh();
+      expect(calls).toBe(2);
+      expect(store.status()).toBe('ready');
     });
 
     it('découpe les visites du mois : réalisées, à faire, en retard', () => {

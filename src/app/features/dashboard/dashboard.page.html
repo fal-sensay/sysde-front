@@ -13,7 +13,7 @@
       [value]="store.sector()"
       (valueChange)="store.setSector($event)"
     />
-  } @else {
+  } @else if (!store.ownActivities()) {
     <ui-period-select
       label="Période du graphique"
       [options]="periods"
@@ -74,40 +74,101 @@
     </section>
 
     <div class="lower">
-      <ui-card [heading]="store.chartHeading()" [subheading]="store.chartSubheading()">
-        <ui-area-chart
-          [ariaLabel]="store.chartAriaLabel()"
-          [unit]="store.chartUnit()"
-          [labels]="store.chartLabels()"
-          [series]="store.chartSeries()"
-        />
-      </ui-card>
+      <div class="main">
+        <ui-card [heading]="store.chartHeading()" [subheading]="store.chartSubheading()">
+          <ui-area-chart
+            animated
+            [ariaLabel]="store.chartAriaLabel()"
+            [unit]="store.chartUnit()"
+            [labels]="store.chartLabels()"
+            [series]="store.chartSeries()"
+          />
+          <ul class="chart-legend" aria-label="Légende du graphique">
+            @for (serie of store.chartSeries(); track serie.name) {
+              <li>
+                <span class="chart-legend__swatch" [style.background]="colorOf(serie.tone)"></span>
+                {{ serie.name }}
+              </li>
+            }
+          </ul>
+        </ui-card>
+
+        @if (store.sectorPlantations()) {
+          <div class="pair">
+            <ui-card
+              heading="Plannings à valider"
+              [subheading]="store.reviewTotal() + ' en attente de décision'"
+            >
+              <a
+                cardActions
+                ui-button
+                variant="ghost"
+                class="card-link"
+                routerLink="/planning/validation"
+                >Voir tout</a
+              >
+              <sysde-sector-review [rows]="store.reviewRows().slice(0, 5)" />
+            </ui-card>
+            <ui-card
+              heading="Retards par collaborateur"
+              subheading="Activités en retard au planning"
+            >
+              <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+                >Voir tout</a
+              >
+              <sysde-sector-lateness [rows]="store.lateRows().slice(0, 5)" />
+            </ui-card>
+          </div>
+        }
+      </div>
 
       <div class="side">
-        <ui-card
-          [heading]="store.profile().visitsHeading"
-          [subheading]="formatPercentRounded(store.visitCompletion()) + ' du programme réalisé'"
-        >
-          <ui-donut
-            ariaLabel="Répartition des visites du mois : réalisées, planifiées et en retard"
-            caption="visites"
-            [slices]="store.visitSlices()"
-          />
-        </ui-card>
-
-        <ui-card heading="Échéances" [subheading]="store.profile().deadlinesSubheading">
-          @for (item of store.deadlines(); track item.id) {
-            <ui-deadline-item
-              [title]="item.title"
-              [meta]="item.meta"
-              [date]="item.date"
-              [daysLeft]="item.daysLeft"
-              [icon]="item.icon"
+        @if (store.sectorPlantations()) {
+          <ui-card
+            heading="Avancement du planning"
+            [subheading]="store.planningProgressSubheading()"
+          >
+            <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+              >Voir tout</a
+            >
+            <sysde-planning-progress
+              [percent]="store.planningProgress()?.percent ?? { done: 0, late: 0, remaining: 0 }"
+              [planned]="store.planningProgress()?.planned ?? 0"
             />
-          } @empty {
-            <ui-empty-state icon="check" title="Aucune échéance" />
-          }
-        </ui-card>
+          </ui-card>
+
+          <ui-card heading="Plantations du secteur" subheading="Superficie par lot (ha)">
+            <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
+              >Voir tout</a
+            >
+            <sysde-sector-plantations [lots]="store.lotAreas()" [totals]="store.areaTotals()" />
+          </ui-card>
+        } @else {
+          <ui-card
+            [heading]="store.profile().visitsHeading"
+            [subheading]="formatPercentRounded(store.visitCompletion()) + ' du programme réalisé'"
+          >
+            <ui-donut
+              ariaLabel="Répartition des visites du mois : réalisées, planifiées et en retard"
+              caption="visites"
+              [slices]="store.visitSlices()"
+            />
+          </ui-card>
+
+          <ui-card heading="Échéances" [subheading]="store.profile().deadlinesSubheading">
+            @for (item of store.deadlines(); track item.id) {
+              <ui-deadline-item
+                [title]="item.title"
+                [meta]="item.meta"
+                [date]="item.date"
+                [daysLeft]="item.daysLeft"
+                [icon]="item.icon"
+              />
+            } @empty {
+              <ui-empty-state icon="check" title="Aucune échéance" />
+            }
+          </ui-card>
+        }
       </div>
     </div>
   }

@@ -31,8 +31,142 @@
   }
 }
 
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+// Chef secteur : la colonne de gauche s'étire à la hauteur de celle de droite, et ses deux cartes du bas
+// occupent le reste, pour que leurs bas soient alignés avec celui de la dernière carte de droite.
+.lower:has(.pair) {
+  align-items: stretch;
+
+  // Et si la colonne de gauche est la plus haute (largeur d'écran, noms longs), c'est la dernière carte de droite qui grandit.
+  .side > :last-child {
+    flex: 1;
+  }
+}
+
+// Les deux cartes du chef secteur sous le graphique : deux colonnes égales.
+.pair {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+
+  @include m.max-width(m.$bp-md) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .side {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+// Apparition en cascade au chargement (comme le Reporting) : titre, indicateurs, puis les blocs du dessous.
+// Les squelettes de chargement ne s'animent pas : l'effet joue une seule fois, quand les données arrivent.
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+ui-page-header {
+  animation: rise-in 0.5s var(--ease) backwards;
+}
+
+.kpis:not([aria-busy]) > * {
+  animation: rise-in 0.5s var(--ease) backwards;
+
+  @for $i from 1 through 4 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{80 + ($i - 1) * 80}ms;
+    }
+  }
+}
+
+.lower:not(:has(ui-skeleton)) > * {
+  animation: rise-in 0.5s var(--ease) 320ms backwards;
+
+  &:nth-child(2) {
+    animation-delay: 400ms;
+  }
+}
+
+.lower:not(:has(ui-skeleton)) ~ .lower > * {
+  animation-delay: 480ms;
+
+  &:nth-child(2) {
+    animation-delay: 560ms;
+  }
+}
+
+.side > *:nth-child(2) {
+  animation: rise-in 0.5s var(--ease) 480ms backwards;
+}
+
+.pair > * {
+  animation: rise-in 0.5s var(--ease) 560ms backwards;
+
+  &:nth-child(2) {
+    animation-delay: 640ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ui-page-header,
+  .kpis > *,
+  .lower > *,
+  .side > *,
+  .pair > *,
+  .chart-legend {
+    animation: none !important;
+  }
+}
+
+// Légende du graphique en aires : la couleur de chaque série.
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  justify-content: flex-start;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-700);
+  animation: rise-in 0.5s var(--ease) 0.9s backwards;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.chart-legend__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+// Lien d'action en haut à droite d'une carte étroite : plus compact, et à droite du titre plutôt que dessous.
+a.card-link[ui-button] {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green-ink);
+  white-space: nowrap;
+}
+
+.side ui-card ::ng-deep .ui-card__head,
+.pair ui-card ::ng-deep .ui-card__head {
+  flex-wrap: nowrap;
 }

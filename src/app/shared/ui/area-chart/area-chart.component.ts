@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  booleanAttribute,
   Component,
   ElementRef,
   computed,
@@ -41,6 +42,7 @@ const DEFAULT_HEIGHT = 300;
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'ui-area-chart',
+    '[class.is-animated]': 'animated()',
     role: 'group',
     tabindex: '0',
     '[attr.aria-label]': 'ariaLabel()',
@@ -89,9 +91,13 @@ const DEFAULT_HEIGHT = 300;
 
         @for (shape of shapes(); track shape.name; let first = $first) {
           @if (first) {
-            <path [attr.d]="shape.area" [attr.fill]="'url(#' + shape.gradientId + ')'" />
+            <path
+              class="area"
+              [attr.d]="shape.area"
+              [attr.fill]="'url(#' + shape.gradientId + ')'"
+            />
           }
-          <path class="line" [attr.d]="shape.line" [attr.stroke]="shape.color" />
+          <path class="line" pathLength="1" [attr.d]="shape.line" [attr.stroke]="shape.color" />
         }
 
         @if (singlePoint(); as one) {
@@ -126,31 +132,34 @@ const DEFAULT_HEIGHT = 300;
       }
     }
 
-    <table class="sr-only">
-      <caption>
-        {{
-          ariaLabel()
-        }}
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Période</th>
-          @for (s of series(); track s.name) {
-            <th scope="col">{{ s.name }}</th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (label of labels(); track $index; let row = $index) {
+    <!-- Le tableau d'accessibilité est dans un bloc coupé : un tableau ignore sa hauteur de 1 px et allongeait la page. -->
+    <div class="sr-only">
+      <table>
+        <caption>
+          {{
+            ariaLabel()
+          }}
+        </caption>
+        <thead>
           <tr>
-            <th scope="row">{{ details()[row] ?? label }}</th>
+            <th scope="col">Période</th>
             @for (s of series(); track s.name) {
-              <td>{{ format(s.values[row]) }}</td>
+              <th scope="col">{{ s.name }}</th>
             }
           </tr>
-        }
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          @for (label of labels(); track $index; let row = $index) {
+            <tr>
+              <th scope="row">{{ details()[row] ?? label }}</th>
+              @for (s of series(); track s.name) {
+                <td>{{ format(s.values[row]) }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
   `,
   styleUrl: './area-chart.component.scss',
 })
@@ -162,6 +171,8 @@ export class AreaChartComponent {
   readonly ariaLabel = input.required<string>();
   /** Unité ajoutée aux valeurs de l'infobulle (ex. « t »). */
   readonly unit = input('');
+  /** Tracé progressif des courbes et apparition des aires à l'affichage (coupé si le mouvement est réduit). */
+  readonly animated = input(false, { transform: booleanAttribute });
   /** Valeur minimale du haut de l'axe : évite des graduations décimales pour de petits effectifs. */
   readonly minTop = input(0);
   /** Nombre d'intervalles de l'axe vertical (4 par défaut) ; il y a une ligne de plus que d'intervalles, celle du zéro. */

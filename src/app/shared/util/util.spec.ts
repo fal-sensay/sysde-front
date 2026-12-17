@@ -1,6 +1,6 @@
 import { areaPath, monotonePath } from './curves';
 import { formatDate, formatInteger, formatPercent, formatPercentRounded } from './format';
-import { monthLabel, monthShortLabel } from './months';
+import { monthLabel, monthShortLabel, monthShortName } from './months';
 import { niceScale } from './scale';
 
 describe('niceScale', () => {
@@ -54,5 +54,6 @@ describe('months', () => {
   it('libelle les mois', () => {
     expect(monthLabel('2026-09')).toBe('Septembre 2026');
     expect(monthShortLabel('2026-02')).toBe('Fév 26');
+    expect(monthShortName('2026-02')).toBe('Fév');
   });
 });

@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { CurrentUser } from '@core/auth/current-user';
@@ -9,8 +9,19 @@ import type { AreaSeries } from '@shared/ui/area-chart/area-chart.component';
 import type { DonutSlice } from '@shared/ui/donut/donut.component';
 import type { IconName } from '@shared/ui/icon/icon.registry';
 import { formatInteger, formatPercentRounded } from '@shared/util/format';
-import { monthShortLabel } from '@shared/util/months';
+import { SHORT_MONTHS, monthShortLabel, monthShortName } from '@shared/util/months';
 
+import type { Plantation } from '../../plantations/data/plantations.models';
+import { PlantationsApi } from '../../plantations/data/plantations.api';
+import { PlanningApi } from '../../planning/data/planning.api';
+import type { AnnualPlan } from '../../planning/data/planning.models';
+import { RealisationApi } from '../../planning/data/realisation.api';
+import type { TechnicianTracking } from '../../planning/data/realisation.models';
+import {
+  buildDashboard,
+  type MonthCount,
+  type ShareOfThree,
+} from '../../planning/data/realisation.dashboard';
 import { SettingsApi } from '../../settings/data/settings.api';
 import { DashboardApi } from '../data/dashboard.api';
 import {
@@ -21,6 +32,8 @@ import {
   profileFor,
   type DashboardScope,
 } from '../data/dashboard.profile';
+import { lateRows, reviewRows, type LateRow, type ReviewRow } from '../data/dashboard.sector';
+import { areaByLot, totalArea, type LotArea } from '../data/dashboard.plantations';
 import { daysUntil, lastMonths, latest, share, variation } from '../data/dashboard.calculations';
 import {
   DEFAULT_PERIOD,
@@ -65,6 +78,7 @@ export class DashboardStore {
   private readonly clock = inject(Clock);
   private readonly currentUser = inject(CurrentUser);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   /** Référentiel des opérateurs, pour le filtre de l'administrateur (facultatif : absent, la liste de repli sert). */
   private readonly settings = inject(SettingsApi, { optional: true });
 
@@ -75,6 +89,13 @@ export class DashboardStore {
   private readonly _sector = signal(ALL_SECTORS);
   private readonly _sectors = signal<readonly { code: string; name: string }[]>([]);
   private readonly _period = signal<PeriodId>(DEFAULT_PERIOD);
+  /** Activités du planning du chef secteur, mois par mois (prévues et réalisées) ; nul tant qu'elles ne sont pas lues. */
+  /** Plantations du secteur (chef secteur), pour la carte « Plantations du secteur » ; vide tant qu'elles ne sont pas lues. */
+  private readonly _plantations = signal<readonly Plantation[]>([]);
+  private readonly _ownMonths = signal<readonly MonthCount[] | null>(null);
+  private readonly _toReview = signal<readonly AnnualPlan[]>([]);
+  private readonly _team = signal<readonly TechnicianTracking[]>([]);
+  private readonly _ownProgress = signal<{ planned: number; percent: ShareOfThree } | null>(null);
   /** Opérateurs techniques proposés à l'administrateur ; liste de repli tant que le référentiel n'est pas chargé. */
   private readonly _operators = signal<readonly string[]>(FILTER_OPERATORS);
 
@@ -186,28 +207,77 @@ export class DashboardStore {
   readonly hasProduction = computed(
     () => !(this._data()?.unavailable ?? []).includes('PRODUCTION'),
   );
-  readonly chartHeading = computed(() =>
-    this.hasProduction() ? this.profile().chartHeading : 'Visites par mois',
-  );
-  readonly chartSubheading = computed(() =>
-    this.hasProduction()
-      ? this.profile().chartSubheading
-      : 'Visites validées, prévues et réalisées, sur les derniers mois',
-  );
-  readonly chartAriaLabel = computed(() =>
-    this.hasProduction()
-      ? "Production mensuelle de caoutchouc sec comparée à l'objectif"
-      : 'Visites prévues et réalisées par mois',
-  );
-  readonly chartUnit = computed(() => (this.hasProduction() ? 't' : 'visites'));
+  /**
+   * Chef secteur sans production : le graphique montre les activités de son propre planning, prévues et réalisées, sur
+   * toute l'année (janvier à décembre), et non les visites du secteur ; la période ne s'applique pas.
+   */
+  /** Le chef secteur voit, à la place de l'anneau des visites, la superficie de son secteur par lot. */
+  readonly sectorPlantations = computed(() => this.profile().id === 'secteur');
+  /** Avancement du planning du chef secteur (réalisées, en retard, restantes, en %), à la place des échéances. */
+  readonly planningProgress = computed(() => this._ownProgress());
+  readonly planningProgressSubheading = computed(() => {
+    const year = this.clock.now().getFullYear();
+    const progress = this._ownProgress();
+    return progress && progress.planned > 0
+      ? `${progress.percent.done} % du programme ${year} réalisé`
+      : `Aucune activité au programme ${year}`;
+  });
+  /** Plannings et activités en attente de la décision du chef secteur, par collaborateur. */
+  readonly reviewRows = computed<readonly ReviewRow[]>(() => reviewRows(this._toReview()));
+  readonly reviewTotal = computed(() => this.reviewRows().reduce((sum, row) => sum + row.count, 0));
+  /** Retards par collaborateur (les plus en retard d'abord). */
+  readonly lateRows = computed<readonly LateRow[]>(() => lateRows(this._team()));
+  readonly lotAreas = computed<readonly LotArea[]>(() => areaByLot(this._plantations()));
+  readonly areaTotals = computed(() => totalArea(this.lotAreas()));
 
-  readonly chartLabels = computed(() =>
-    this.hasProduction()
-      ? this.window().map((m) => monthShortLabel(m.month))
-      : this.visitWindow().map((m) => monthShortLabel(m.month)),
-  );
+  readonly ownActivities = computed(() => this.profile().id === 'secteur' && !this.hasProduction());
+  readonly chartHeading = computed(() => {
+    if (this.hasProduction()) {
+      return this.profile().chartHeading;
+    }
+    return this.ownActivities() ? 'Activités par mois' : 'Visites par mois';
+  });
+  readonly chartSubheading = computed(() => {
+    if (this.hasProduction()) {
+      return this.profile().chartSubheading;
+    }
+    return this.ownActivities()
+      ? `Activités prévues et réalisées au planning ${this.clock.now().getFullYear()}`
+      : 'Visites validées, prévues et réalisées, sur les derniers mois';
+  });
+  readonly chartAriaLabel = computed(() => {
+    if (this.hasProduction()) {
+      return "Production mensuelle de caoutchouc sec comparée à l'objectif";
+    }
+    return this.ownActivities()
+      ? 'Activités prévues et réalisées par mois'
+      : 'Visites prévues et réalisées par mois';
+  });
+  readonly chartUnit = computed(() => {
+    if (this.hasProduction()) {
+      return 't';
+    }
+    return this.ownActivities() ? 'activités' : 'visites';
+  });
+
+  readonly chartLabels = computed(() => {
+    if (this.hasProduction()) {
+      return this.window().map((m) => monthShortLabel(m.month));
+    }
+    return this.ownActivities()
+      ? SHORT_MONTHS
+      : this.visitWindow().map((m) => monthShortName(m.month));
+  });
 
   readonly chartSeries = computed<readonly AreaSeries[]>(() => {
+    if (this.ownActivities()) {
+      const months =
+        this._ownMonths() ?? SHORT_MONTHS.map((_, i) => ({ month: i + 1, planned: 0, done: 0 }));
+      return [
+        { name: 'Prévues', tone: 'violet', values: months.map((m) => m.planned) },
+        { name: 'Réalisées', tone: 'green', values: months.map((m) => m.done) },
+      ];
+    }
     if (!this.hasProduction()) {
       const visits = this.visitWindow();
       return [
@@ -273,7 +343,92 @@ export class DashboardStore {
     }
   }
 
+  /** Plantations du secteur du chef secteur (le serveur limite la liste à son périmètre). */
+  private loadPlantations(): void {
+    this.injector
+      .get(PlantationsApi)
+      .list()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (list) => this._plantations.set(list), error: () => undefined });
+  }
+
+  /** Planning du chef secteur : ses activités de l'année, prévues et réalisées par mois. */
+  private loadOwnMonths(): void {
+    const now = this.clock.now();
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    this.injector
+      .get(RealisationApi)
+      .tracking(now.getFullYear())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (tracking) => {
+          const board = buildDashboard(tracking.activities, today);
+          this._ownMonths.set(board.months);
+          this._ownProgress.set({ planned: board.planned, percent: board.percent });
+        },
+        error: () => {
+          this._ownMonths.set(null);
+          this._ownProgress.set(null);
+        },
+      });
+  }
+
+  /** Équipe du chef secteur : plannings à valider et retards de chaque collaborateur. */
+  private loadTeam(): void {
+    const year = this.clock.now().getFullYear();
+    this.injector
+      .get(PlanningApi)
+      .toReview(year)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (plans) => this._toReview.set(plans), error: () => undefined });
+    this.injector
+      .get(RealisationApi)
+      .team(year)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: (team) => this._team.set(team), error: () => undefined });
+  }
+
+  /** Délai minimal entre deux relectures silencieuses (un retour de focus ne doit pas multiplier les appels). */
+  private static readonly REFRESH_MIN_MS = 5000;
+  private lastLoadAt = 0;
+
+  /**
+   * Relit les données sans repasser par l'état « chargement » (pas de squelettes qui clignotent) : appelée quand la
+   * fenêtre reprend le focus. Un échec garde l'affichage actuel. Sans effet pendant un chargement ou juste après un autre.
+   */
+  refresh(): void {
+    const now = this.clock.now().getTime();
+    if (this._status() !== 'ready' || now - this.lastLoadAt < DashboardStore.REFRESH_MIN_MS) {
+      return;
+    }
+    this.lastLoadAt = now;
+    if (this.profile().id === 'secteur') {
+      this.loadOwnMonths();
+      this.loadPlantations();
+      this.loadTeam();
+    }
+    this.api
+      .load(this.scope())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (data) => {
+          this._data.set(data);
+          if (data.sectors) {
+            this._sectors.set(data.sectors);
+          }
+        },
+        error: () => undefined,
+      });
+  }
+
   load(): void {
+    this.lastLoadAt = this.clock.now().getTime();
+    if (this.profile().id === 'secteur') {
+      this.loadOwnMonths();
+      this.loadPlantations();
+      this.loadTeam();
+    }
     this._status.set('loading');
     this.api
       .load(this.scope())
