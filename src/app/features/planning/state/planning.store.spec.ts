@@ -198,8 +198,16 @@ describe("soumission d'une seule activité", () => {
     expect(mine.plan()?.status).toBe('SOUMIS');
     expect(mine.canReopen()).toBe(false);
 
+    // Une seule ligne sur tout le poste : des fréquences ne sont pas respectées, le chef secteur ne peut pas valider.
+    expect(review.approvalBlocker(mine.plan()!, null)).toContain('Validation impossible');
     review.decide(mine.plan()!, { approve: true }, () => undefined);
     await wait();
+    expect(review.deciding()).toBe(false);
+    mine.load();
+    await wait();
+    expect(mine.plan()?.status).toBe('SOUMIS');
+    // Validation directe par l'API (le garde-fou est dans le store) pour tester la réouverture.
+    await firstValueFrom(TestBed.inject(PlanningApi).decide(mine.plan()!.id, { approve: true }));
     mine.load();
     await wait();
     expect(mine.plan()?.status).toBe('VALIDE');

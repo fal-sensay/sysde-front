@@ -283,9 +283,37 @@ export class ReviewStore {
     );
   }
 
+  /**
+   * Raison pour laquelle un planning (ou une activité soumise seule) ne peut pas être validé : une activité dont les dates
+   * ne respectent pas la fréquence. `null` si rien ne s'y oppose. Le chef secteur rejette alors avec un motif.
+   */
+  approvalBlocker(plan: AnnualPlan, activityId: string | null): string | null {
+    const item: ReviewItem = activityId
+      ? { id: `${plan.id}|${activityId}`, kind: 'ACTIVITY', plan, activityId }
+      : { id: plan.id, kind: 'PLAN', plan };
+    const failed = this.assess(item).activities.filter((a) => !a.ok);
+    const first = failed[0];
+    if (!first) {
+      return null;
+    }
+    const more = failed.length - 1;
+    return (
+      `Validation impossible : « ${first.label} » ne respecte pas la fréquence (${first.issues[0] ?? 'dates incohérentes'})` +
+      (more > 0
+        ? `, ainsi que ${more} autre${more > 1 ? 's' : ''} activité${more > 1 ? 's' : ''}`
+        : '') +
+      '. Rejetez avec un motif pour que le collaborateur corrige.'
+    );
+  }
+
   /** Valide ou rejette ; `onDone` est appelé en cas de succès (fermeture du panneau). */
   decide(plan: AnnualPlan, decision: PlanDecision, onDone: () => void): void {
     if (this.deciding()) {
+      return;
+    }
+    const blocker = decision.approve ? this.approvalBlocker(plan, null) : null;
+    if (blocker) {
+      this.toast.show(blocker, 'warning', 8000);
       return;
     }
     this.deciding.set(true);
@@ -317,6 +345,11 @@ export class ReviewStore {
     if (this.deciding()) {
       return;
     }
+    const blocker = decision.approve ? this.approvalBlocker(plan, activityId) : null;
+    if (blocker) {
+      this.toast.show(blocker, 'warning', 8000);
+      return;
+    }
     this.deciding.set(true);
     this.api.decideActivity(plan.id, activityId, decision).subscribe({
       next: (updated) => {
@@ -337,8 +370,20 @@ export class ReviewStore {
   }
 
   /** Valide plusieurs éléments d'un coup ; `onDone` est appelé quand tous ont répondu. */
-  approveMany(items: readonly ReviewItem[], onDone: () => void): void {
-    if (this.deciding() || items.length === 0) {
+  approveMany(requested: readonly ReviewItem[], onDone: () => void): void {
+    if (this.deciding() || requested.length === 0) {
+      return;
+    }
+    // Un élément avec anomalie ne se valide pas, même en lot : il est écarté et signalé.
+    const items = requested.filter((i) => !this.approvalBlocker(i.plan, i.activityId ?? null));
+    if (items.length < requested.length) {
+      this.toast.show(
+        `${requested.length - items.length} élément${requested.length - items.length > 1 ? 's' : ''} non validé${requested.length - items.length > 1 ? 's' : ''} : anomalie de fréquence.`,
+        'warning',
+        8000,
+      );
+    }
+    if (items.length === 0) {
       return;
     }
     this.deciding.set(true);

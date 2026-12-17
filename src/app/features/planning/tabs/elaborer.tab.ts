@@ -159,6 +159,25 @@ const DRAWER = {
                 chef secteur ne l'a pas décidé ; une fois validé, vous pourrez le rouvrir.
               }
             </p>
+            @if (store.anomalies().length > 0) {
+              <p>
+                <strong
+                  >{{ store.anomalies().length }} activité{{
+                    store.anomalies().length > 1 ? 's ne respectent' : ' ne respecte'
+                  }}
+                  pas la fréquence :</strong
+                >
+                @for (item of store.anomalies(); track item.label; let last = $last) {
+                  {{ item.label }} ({{ item.issue }}){{ last ? '.' : ' ;' }}
+                }
+                Vous pouvez soumettre quand même, mais
+                {{
+                  isSectorHead()
+                    ? 'pensez à les corriger.'
+                    : 'le chef secteur ne pourra pas valider tant que ces dates ne sont pas corrigées.'
+                }}
+              </p>
+            }
             <div class="bar">
               <button ui-button variant="secondary" type="button" (click)="confirming.set(false)">
                 Retour

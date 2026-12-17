@@ -131,6 +131,17 @@ export class PlanningStore {
   }
 
   readonly summary = computed(() => summarize(this.draft()));
+  /**
+   * Activités du poste dont les dates ne respectent pas la fréquence, d'après le brouillon. Elles n'empêchent pas la
+   * soumission du planning entier : la confirmation les rappelle, et le chef secteur ne pourra pas valider tant qu'elles
+   * subsistent.
+   */
+  readonly anomalies = computed(() =>
+    this.activities().flatMap((a) => {
+      const check = checkFrequency(a, this.datesOf(a.id));
+      return check.ok ? [] : [{ label: a.label, issue: check.issues[0] ?? '' }];
+    }),
+  );
   /** Séances prévues face aux objectifs annuels des activités du poste. */
   readonly objectives = computed(() => objectives(this.activities(), this.draft()));
   /** Toutes les activités à fréquence, avec leur état (bilan annuel de l'Élaboration). */
