@@ -65,6 +65,16 @@ const MIN_REASON = 5;
         } @else {
           <p class="ui-form__note">Les dates sont cohérentes avec la fréquence demandée.</p>
         }
+        @if (check().warnings.length > 0) {
+          <div class="notice" role="status">
+            <strong>À noter (n'empêche pas la validation)</strong>
+            <ul>
+              @for (warning of check().warnings; track warning) {
+                <li>{{ warning }}</li>
+              }
+            </ul>
+          </div>
+        }
 
         <sysde-plan-calendar
           [year]="year()"
@@ -219,7 +229,7 @@ export class ActivityReviewDialog {
     const activity = this.activity();
     return activity
       ? checkFrequency(activity, this.lines())
-      : { ok: true, expected: null, actual: 0, issues: [] as string[] };
+      : { ok: true, expected: null, actual: 0, issues: [] as string[], warnings: [] as string[] };
   });
   protected readonly subtitle = computed(() => {
     const plan = this.plan();

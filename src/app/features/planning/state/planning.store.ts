@@ -136,6 +136,15 @@ export class PlanningStore {
    * soumission du planning entier : la confirmation les rappelle, et le chef secteur ne pourra pas valider tant qu'elles
    * subsistent.
    */
+  /** À noter sans bloquer : mois sans séance d'une fréquence mensuelle (voir `FrequencyCheck.warnings`). */
+  readonly notes = computed(() =>
+    this.activities().flatMap((a) => {
+      const check = checkFrequency(a, this.datesOf(a.id));
+      return check.warnings.length > 0
+        ? [{ label: a.label, count: check.warnings.length, first: check.warnings[0] ?? '' }]
+        : [];
+    }),
+  );
   readonly anomalies = computed(() =>
     this.activities().flatMap((a) => {
       const check = checkFrequency(a, this.datesOf(a.id));

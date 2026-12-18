@@ -53,6 +53,7 @@ interface ActivityCard {
   readonly frequency: string;
   readonly ok: boolean;
   readonly issues: readonly string[];
+  readonly warnings: readonly string[];
   readonly sessions: number;
   readonly months: readonly MonthCell[];
 }
@@ -236,6 +237,7 @@ export class ReviewDesk {
       frequency: activity ? frequencyLabel(activity) : '',
       ok: a.ok,
       issues: a.issues,
+      warnings: a.warnings,
       sessions: a.lines.length,
       months: counts.map((count) => ({
         count,

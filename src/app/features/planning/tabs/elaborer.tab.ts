@@ -159,6 +159,17 @@ const DRAWER = {
                 chef secteur ne l'a pas décidé ; une fois validé, vous pourrez le rouvrir.
               }
             </p>
+            @if (store.notes().length > 0) {
+              <p>
+                <strong>À noter, sans empêcher la validation :</strong>
+                @for (item of store.notes(); track item.label; let last = $last) {
+                  {{ item.label }} ({{ item.first
+                  }}{{ item.count > 1 ? ' et ' + (item.count - 1) + ' autre(s)' : '' }}){{
+                    last ? '.' : ' ;'
+                  }}
+                }
+              </p>
+            }
             @if (store.anomalies().length > 0) {
               <p>
                 <strong

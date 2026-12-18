@@ -206,6 +206,11 @@ export interface FrequencyCheck {
   readonly actual: number;
   /** Ce qui n'est pas cohérent, en français ; vide si `ok`. */
   readonly issues: readonly string[];
+  /**
+   * À noter sans bloquer : pour une fréquence mensuelle, un mois qui compte moins de séances que prévu (ou aucune), car
+   * un mois peut rester sans activité. N'empêche ni la soumission ni la validation.
+   */
+  readonly warnings: readonly string[];
 }
 
 export { frequencyLabel };
@@ -261,10 +266,12 @@ export function checkFrequency(
 ): FrequencyCheck {
   const sorted = [...lines].sort((a, b) => a.date.localeCompare(b.date));
   const issues: string[] = [];
+  const warnings: string[] = [];
   const frequency = activity.frequency;
+  const monthly = frequency?.period === 'MONTH';
 
   if (frequency && sorted.length === 0) {
-    issues.push("Aucune séance n'est programmée.");
+    (monthly ? warnings : issues).push("Aucune séance n'est programmée.");
   } else if (frequency) {
     const groups = new Map<string, { label: string; lines: PlanLineInput[] }>();
     for (const line of sorted) {
@@ -277,7 +284,8 @@ export function checkFrequency(
       for (const { label, months } of periodsOf(frequency.period)) {
         const n = group.filter((l) => months.includes(Number(l.date.slice(5, 7)))).length;
         if (n !== frequency.count) {
-          issues.push(
+          // Mensuel : un mois en deçà de la fréquence (même vide) est signalé sans bloquer ; un excès reste une anomalie.
+          (monthly && n < frequency.count ? warnings : issues).push(
             `${place ? `${place} : ` : ''}${plural(n, 'séance')} programmée${n > 1 ? 's' : ''}` +
               `${label ? ` ${label}` : ''} pour ${plural(frequency.count, 'séance')} attendue${frequency.count > 1 ? 's' : ''}.`,
           );
@@ -311,6 +319,7 @@ export function checkFrequency(
     expected: annualTotal(frequency),
     actual: sorted.length,
     issues,
+    warnings,
   };
 }
 
@@ -319,6 +328,15 @@ export function checkMessage(
   activity: Pick<Activity, 'label' | 'frequency'>,
   check: FrequencyCheck,
 ): { readonly tone: 'info' | 'warning'; readonly text: string } {
+  if (check.ok && check.warnings.length > 0) {
+    const extra = check.warnings.length - 1;
+    return {
+      tone: 'warning',
+      text:
+        `Les dates de « ${activity.label} » sont cohérentes, mais à noter : ${check.warnings[0]}` +
+        (extra > 0 ? ` (et ${plural(extra, 'autre point')})` : ''),
+    };
+  }
   if (check.ok) {
     return {
       tone: 'info',

@@ -210,6 +210,14 @@
                   et {{ card.issues.length - 3 }} autres anomalies (voir « Détail complet »).
                 </p>
               }
+              @for (warning of card.warnings.slice(0, 2); track warning) {
+                <p class="note">À noter : {{ warning }}</p>
+              }
+              @if (card.warnings.length > 2) {
+                <p class="note">
+                  et {{ card.warnings.length - 2 }} autres points à noter (voir « Détail complet »).
+                </p>
+              }
             </article>
           } @empty {
             <p class="none">Aucune date programmée.</p>

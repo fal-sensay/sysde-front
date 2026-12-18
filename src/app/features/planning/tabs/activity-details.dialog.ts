@@ -64,6 +64,16 @@ export interface ActivityDetailsData {
             </ul>
           </div>
         }
+        @if (check.warnings.length > 0) {
+          <div class="notice" role="status">
+            <strong>À noter (n'empêche pas la validation)</strong>
+            <ul>
+              @for (warning of check.warnings; track warning) {
+                <li>{{ warning }}</li>
+              }
+            </ul>
+          </div>
+        }
       }
 
       <sysde-plan-calendar

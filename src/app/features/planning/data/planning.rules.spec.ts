@@ -245,6 +245,23 @@ describe('checkFrequency', () => {
   });
   const quarterly = { frequency: every(4, 'YEAR'), durationDays: 1 };
 
+  it('une fréquence mensuelle signale un mois sans séance sans bloquer, mais refuse un excès', () => {
+    const monthly = { frequency: every(1, 'MONTH'), durationDays: 1 };
+    const one = checkFrequency(monthly, [session('2026-03-05')]);
+    expect(one.ok).toBe(true);
+    expect(one.issues).toEqual([]);
+    expect(one.warnings).toHaveLength(11);
+    expect(one.warnings[0]).toContain('en janvier');
+    const none = checkFrequency(monthly, []);
+    expect(none.ok).toBe(true);
+    expect(none.warnings).toEqual(["Aucune séance n'est programmée."]);
+    const excess = checkFrequency(monthly, [session('2026-03-05'), session('2026-03-20')]);
+    expect(excess.ok).toBe(false);
+    expect(excess.issues[0]).toContain('en mars');
+    // annuelle : toujours bloquant, aucun avertissement
+    expect(checkFrequency(quarterly, []).warnings).toEqual([]);
+  });
+
   it('accepte le bon nombre de séances de la bonne durée', () => {
     const check = checkFrequency(quarterly, [
       session('2026-02-02'),
@@ -252,7 +269,7 @@ describe('checkFrequency', () => {
       session('2026-08-03'),
       session('2026-11-02'),
     ]);
-    expect(check).toMatchObject({ ok: true, expected: 4, actual: 4, issues: [] });
+    expect(check).toMatchObject({ ok: true, expected: 4, actual: 4, issues: [], warnings: [] });
   });
 
   it('signale un nombre de séances différent de la fréquence', () => {
@@ -284,14 +301,20 @@ describe('checkFrequency', () => {
       frequency: every(4, 'YEAR'),
       durationDays: 1,
     };
-    const good = checkMessage(activity, { ok: true, expected: 4, actual: 4, issues: [] });
+    const good = checkMessage(activity, {
+      ok: true,
+      expected: 4,
+      actual: 4,
+      issues: [],
+      warnings: [],
+    });
     expect(good.tone).toBe('info');
     expect(good.text).toContain('cohérentes avec la fréquence demandée (4 par an)');
     const bad = checkMessage(activity, checkFrequency(activity, []));
     expect(bad.tone).toBe('warning');
     expect(bad.text).toContain('ne sont pas cohérentes');
     const all = checkAllMessage([
-      { activity, check: { ok: true, expected: 4, actual: 4, issues: [] } },
+      { activity, check: { ok: true, expected: 4, actual: 4, issues: [], warnings: [] } },
       { activity: { label: 'Voyage' }, check: checkFrequency(activity, []) },
     ]);
     expect(all).toMatchObject({ tone: 'warning' });
@@ -326,8 +349,10 @@ describe('checkFrequency', () => {
       monthly,
       all.filter((_, i) => i !== 3),
     );
-    expect(missing.ok).toBe(false);
-    expect(missing.issues[0]).toBe('0 séance programmée en avril pour 1 séance attendue.');
+    // un mois sans séance se signale sans bloquer
+    expect(missing.ok).toBe(true);
+    expect(missing.issues).toEqual([]);
+    expect(missing.warnings).toEqual(['0 séance programmée en avril pour 1 séance attendue.']);
     const double = checkFrequency(monthly, [...all, session('2026-06-20')]);
     expect(double.issues[0]).toContain('2 séances programmées en juin pour 1 séance attendue');
   });

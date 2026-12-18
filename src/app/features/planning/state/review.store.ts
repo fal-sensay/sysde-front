@@ -51,6 +51,8 @@ export interface ActivityAssessment {
   readonly lines: AnnualPlan['lines'];
   readonly ok: boolean;
   readonly issues: readonly string[];
+  /** À noter sans bloquer (mois sans séance d'une fréquence mensuelle). */
+  readonly warnings: readonly string[];
   readonly expected: number | null;
 }
 
@@ -234,6 +236,7 @@ export class ReviewStore {
           lines,
           ok: check.ok,
           issues: check.issues,
+          warnings: check.warnings ?? [],
           expected: check.expected,
         },
       ];

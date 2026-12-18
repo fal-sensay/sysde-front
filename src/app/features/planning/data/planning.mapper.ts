@@ -172,6 +172,7 @@ export interface FrequencyCheckDto {
   readonly expected?: number;
   readonly actual: number;
   readonly issues: readonly string[];
+  readonly warnings?: readonly string[];
 }
 
 /** Contrôles du back → un résultat par activité du front (identifiant « activité:PROFIL »). */
@@ -182,7 +183,13 @@ export function toChecks(
   return new Map(
     dtos.map((d) => [
       frontActivityId(d.activityId, profile),
-      { ok: d.ok, expected: d.expected ?? null, actual: d.actual, issues: d.issues },
+      {
+        ok: d.ok,
+        expected: d.expected ?? null,
+        actual: d.actual,
+        issues: d.issues,
+        warnings: d.warnings ?? [],
+      },
     ]),
   );
 }

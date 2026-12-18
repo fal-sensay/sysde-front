@@ -166,8 +166,20 @@ describe('HttpPlanningApi', () => {
       { activityId: 'a1', label: 'Visite', ok: false, expected: 36, actual: 1, issues: ['x'] },
       { activityId: 'a2', label: 'Groupe', ok: true, actual: 4, issues: [] },
     ]);
-    expect(checks!.get('a1:MO')).toEqual({ ok: false, expected: 36, actual: 1, issues: ['x'] });
-    expect(checks!.get('a2:MO')).toEqual({ ok: true, expected: null, actual: 4, issues: [] });
+    expect(checks!.get('a1:MO')).toEqual({
+      ok: false,
+      expected: 36,
+      actual: 1,
+      issues: ['x'],
+      warnings: [],
+    });
+    expect(checks!.get('a2:MO')).toEqual({
+      ok: true,
+      expected: null,
+      actual: 4,
+      issues: [],
+      warnings: [],
+    });
     http.verify();
   });
 
