@@ -266,17 +266,17 @@ const DRAWER = {
           <div class="seg" role="group" aria-label="Affichage du planning">
             <button
               type="button"
-              [attr.aria-pressed]="display() === 'activities'"
-              (click)="display.set('activities')"
-            >
-              Activités
-            </button>
-            <button
-              type="button"
               [attr.aria-pressed]="display() === 'calendar'"
               (click)="display.set('calendar')"
             >
               Calendrier
+            </button>
+            <button
+              type="button"
+              [attr.aria-pressed]="display() === 'activities'"
+              (click)="display.set('activities')"
+            >
+              Activités
             </button>
           </div>
           <div class="bar">
@@ -463,7 +463,7 @@ export class ElaborerTab {
   /** Le titulaire du planning affiché est chef secteur (soi-même ou, pour la secrétaire, lui). */
   protected readonly isSectorHead = this.store.ownerIsSectorHead;
   protected readonly formatDate = formatDate;
-  protected readonly display = signal<'activities' | 'calendar'>('activities');
+  protected readonly display = signal<'activities' | 'calendar'>('calendar');
   protected readonly confirming = signal(false);
   protected readonly reopening = signal(false);
   protected readonly downloading = signal(false);
