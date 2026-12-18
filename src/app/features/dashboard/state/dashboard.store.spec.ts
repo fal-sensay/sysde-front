@@ -137,6 +137,16 @@ describe('DashboardStore', () => {
       expect(store.chartSeries()[1]?.values).toEqual([8, 8, 8]);
     });
 
+    it('chef de département : le graphique sans production s’intitule « Activités par mois »', () => {
+      const store = setup(of(FROM_BACK), 'cd');
+      store.load();
+      expect(store.profile().id).toBe('operateur');
+      expect(store.hasProduction()).toBe(false);
+      expect(store.chartHeading()).toBe('Activités par mois');
+      expect(store.chartUnit()).toBe('activités');
+      expect(store.chartAriaLabel()).toBe('Activités prévues et réalisées par mois');
+    });
+
     it("chef secteur : le graphique montre les activités de son planning, prévues et réalisées, sur l'année", () => {
       const activity = (state: string, plannedOn: string) => ({
         spontaneous: false,

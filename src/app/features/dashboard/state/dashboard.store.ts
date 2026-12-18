@@ -304,15 +304,24 @@ export class DashboardStore {
   readonly areaTotals = computed(() => totalArea(this.lotAreas()));
 
   readonly ownActivities = computed(() => this.profile().id === 'secteur' && !this.hasProduction());
+  /** Chef de département sans production : le graphique s'intitule « Activités par mois » (ses données restent celles du tableau de bord). */
+  private readonly departmentActivities = computed(
+    () => this.profile().id === 'operateur' && !this.hasProduction(),
+  );
   readonly chartHeading = computed(() => {
     if (this.hasProduction()) {
       return this.profile().chartHeading;
     }
-    return this.ownActivities() ? 'Activités par mois' : 'Visites par mois';
+    return this.ownActivities() || this.departmentActivities()
+      ? 'Activités par mois'
+      : 'Visites par mois';
   });
   readonly chartSubheading = computed(() => {
     if (this.hasProduction()) {
       return this.profile().chartSubheading;
+    }
+    if (this.departmentActivities()) {
+      return 'Activités validées, prévues et réalisées, sur les derniers mois';
     }
     return this.ownActivities()
       ? `Activités prévues et réalisées au planning ${this.clock.now().getFullYear()}`
@@ -322,7 +331,7 @@ export class DashboardStore {
     if (this.hasProduction()) {
       return "Production mensuelle de caoutchouc sec comparée à l'objectif";
     }
-    return this.ownActivities()
+    return this.ownActivities() || this.departmentActivities()
       ? 'Activités prévues et réalisées par mois'
       : 'Visites prévues et réalisées par mois';
   });
@@ -330,7 +339,7 @@ export class DashboardStore {
     if (this.hasProduction()) {
       return 't';
     }
-    return this.ownActivities() ? 'activités' : 'visites';
+    return this.ownActivities() || this.departmentActivities() ? 'activités' : 'visites';
   });
 
   readonly chartLabels = computed(() => {
