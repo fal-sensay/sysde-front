@@ -44,8 +44,8 @@ export function card(
   sub: string,
 ): void {
   page.rect(x, y, w, h, { fill: '#ffffff', stroke: LINE, lineWidth: 0.8, radius: 8 });
-  page.text(x + 14, y + 22, fit(heading, w - 28, 12, true), { size: 12, bold: true });
-  page.text(x + 14, y + 35, fit(sub, w - 28, 8), { size: 8, color: MUTED });
+  page.text(x + 16, y + 24, page.fit(heading, w - 32, 12, true), { size: 12, bold: true });
+  page.text(x + 16, y + 38, page.fit(sub, w - 32, 8), { size: 8, color: MUTED });
 }
 
 /** Barre segmentée réalisées / en retard / restantes, aux extrémités arrondies. */

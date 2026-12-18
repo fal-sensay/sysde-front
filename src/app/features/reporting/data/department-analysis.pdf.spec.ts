@@ -32,13 +32,14 @@ describe('PDF du reporting', () => {
     const text = latin1(bytes);
     expect(text.startsWith('%PDF-1.4')).toBe(true);
     expect(text.trimEnd().endsWith('%%EOF')).toBe(true);
-    expect(text).toContain('/Count 1');
+    // Cinq postes sur des lignes aérées : le résumé tient sur la première page, lots et postes sur la seconde.
+    expect(text).toContain('/Count 2');
     for (const wanted of [
       'Taux de r\\351alisation',
-      'Par famille d\\222activit\\351',
+      'R\\351partition par cat\\351gorie',
       'Taux par lot',
-      'Par poste',
-      'Page 1 / 1',
+      'R\\351partition par poste',
+      'Page 2 / 2',
     ]) {
       expect(text).toContain(wanted);
     }

@@ -1,4 +1,4 @@
-import { PdfDocument, textWidth, type PdfPage } from '@shared/util/pdf';
+import { PdfDocument, type PdfFonts, type PdfPage } from '@shared/util/pdf';
 
 import type { AnalysisView, RateTone } from './department-analysis';
 
@@ -32,7 +32,6 @@ import {
   PAGE_W,
   RED,
   card,
-  fit,
   pageFooter,
   pageHeader,
   pct,
@@ -45,6 +44,8 @@ const TONE_COLOR: Readonly<Record<RateTone, string>> = {
   red: RED,
   neutral: MUTED,
 };
+
+const PAD = 16;
 
 function kpis(page: PdfPage, y: number, view: AnalysisView): number {
   const { total, split } = view;
@@ -59,15 +60,16 @@ function kpis(page: PdfPage, y: number, view: AnalysisView): number {
       color: INK,
     },
   ];
+  const h = 74;
   const w = (CONTENT_W - 3 * GAP) / 4;
   items.forEach((item, i) => {
     const x = MARGIN + i * (w + GAP);
-    page.rect(x, y, w, 66, { fill: '#ffffff', stroke: LINE, lineWidth: 0.8, radius: 8 });
-    page.text(x + 12, y + 20, item.label, { size: 9, color: MUTED });
-    page.text(x + 12, y + 46, String(item.value), { size: 24, bold: true, color: item.color });
-    page.text(x + 12, y + 59, item.hint, { size: 7.5, color: MUTED });
+    page.rect(x, y, w, h, { fill: '#ffffff', stroke: LINE, lineWidth: 0.8, radius: 8 });
+    page.text(x + PAD, y + 22, item.label, { size: 9, color: MUTED });
+    page.text(x + PAD, y + 50, String(item.value), { size: 24, bold: true, color: item.color });
+    page.text(x + PAD, y + 65, page.fit(item.hint, w - 2 * PAD, 7.5), { size: 7.5, color: MUTED });
   });
-  return y + 66;
+  return y + h;
 }
 
 function ringCard(
@@ -82,9 +84,9 @@ function ringCard(
 ): void {
   card(page, x, y, w, h, 'Taux de réalisation', scope);
   const cx = x + w / 2;
-  const cy = y + 106;
-  const outer = 54;
-  const inner = 38;
+  const cy = y + 120;
+  const outer = 56;
+  const inner = 41;
   const { total } = view;
   page.ringSegment(cx, cy, outer, inner, 0, 360, LINE);
   if (total.planned > 0) {
@@ -102,8 +104,8 @@ function ringCard(
       }
     }
   }
-  page.text(cx, cy + 6, pct(view.rate), { size: 22, bold: true, align: 'center' });
-  page.text(cx, cy + 19, 'réalisé', { size: 8, color: MUTED, align: 'center' });
+  page.text(cx, cy + 5, pct(view.rate), { size: 18, bold: true, align: 'center' });
+  page.text(cx, cy + 18, 'réalisé', { size: 7.5, color: MUTED, align: 'center' });
 
   const rows = [
     ['Réalisées', total.done, view.split.done, GREEN],
@@ -111,10 +113,14 @@ function ringCard(
     ['Restantes', total.remaining, view.split.remaining, MINT],
   ] as const;
   rows.forEach(([label, count, percent, color], i) => {
-    const ly = y + 176 + i * 15;
-    page.rect(x + 18, ly - 7, 8, 8, { fill: color, radius: 2 });
-    page.text(x + 32, ly, label, { size: 9 });
-    page.text(x + w - 16, ly, `${count} · ${percent} %`, { size: 9, bold: true, align: 'right' });
+    const ly = y + 204 + i * 20;
+    page.rect(x + PAD, ly - 7, 8, 8, { fill: color, radius: 2 });
+    page.text(x + PAD + 14, ly, label, { size: 8.5 });
+    page.text(x + w - PAD, ly, `${count} · ${percent} %`, {
+      size: 8.5,
+      bold: true,
+      align: 'right',
+    });
   });
   if (delta) {
     const down = delta.points < 0;
@@ -123,24 +129,9 @@ function ringCard(
       n === 0
         ? `Stable ${delta.text}`
         : `${down ? '-' : '+'}${n} point${n > 1 ? 's' : ''} ${delta.text}`;
-    // Deux lignes au plus : coupe à l'espace le plus proche de la largeur disponible.
-    const lines: string[] = [];
-    let rest = line;
-    while (rest && lines.length < 2) {
-      if (textWidth(rest, 7.5, true) <= w - 28 || lines.length === 1) {
-        lines.push(fit(rest, w - 28, 7.5, true));
-        rest = '';
-      } else {
-        let cut = rest.lastIndexOf(' ');
-        while (cut > 0 && textWidth(rest.slice(0, cut), 7.5, true) > w - 28) {
-          cut = rest.lastIndexOf(' ', cut - 1);
-        }
-        lines.push(rest.slice(0, cut > 0 ? cut : rest.length));
-        rest = cut > 0 ? rest.slice(cut + 1) : '';
-      }
-    }
-    lines.forEach((text, i) => {
-      page.text(x + 14, y + h - 22 + i * 10, text, {
+    // Deux lignes au plus, coupées à l'espace.
+    page.wrap(line, w - 2 * PAD, 7.5, 2, true).forEach((text, i) => {
+      page.text(x + PAD, y + h - 24 + i * 11, text, {
         size: 7.5,
         bold: true,
         color: down ? RED : GREEN,
@@ -148,6 +139,8 @@ function ringCard(
     });
   }
 }
+
+const FAMILY_ROW = 64;
 
 function familiesCard(
   page: PdfPage,
@@ -158,37 +151,48 @@ function familiesCard(
   view: AnalysisView,
   scope: string,
 ): void {
-  card(page, x, y, w, h, 'Par famille d’activité', `Réalisées, en retard et restantes · ${scope}`);
+  card(
+    page,
+    x,
+    y,
+    w,
+    h,
+    'Répartition par catégorie',
+    `Réalisées, en retard et restantes · ${scope}`,
+  );
+  const inner = w - 2 * PAD;
   view.families.forEach((f, i) => {
-    const top = y + 54 + i * 52;
-    page.text(x + 14, top + 10, f.label, { size: 10, bold: true });
-    page.text(x + 14, top + 22, `${f.planned} prévues`, { size: 8, color: MUTED });
-    const barX = x + 110;
-    const barW = w - 110 - 16;
-    stackedBar(page, barX, top + 2, barW, 12, f.done, f.late, f.remaining);
+    const top = y + 62 + i * FAMILY_ROW;
+    page.text(x + PAD, top + 8, f.label, { size: 10, bold: true });
+    page.text(x + w - PAD, top + 8, `${f.planned} prévue${f.planned > 1 ? 's' : ''}`, {
+      size: 8,
+      color: MUTED,
+      align: 'right',
+    });
+    stackedBar(page, x + PAD, top + 18, inner, 10, f.done, f.late, f.remaining);
     const cols = [
       `${f.done} réalisées · ${f.split.done} %`,
       `${f.late} en retard · ${f.split.late} %`,
       `${f.remaining} restantes · ${f.split.remaining} %`,
     ];
     cols.forEach((text, c) => {
-      page.text(barX + (c * barW) / 3, top + 29, fit(text, barW / 3 - 4, 7.5), {
+      page.text(x + PAD + (c * inner) / 3, top + 44, page.fit(text, inner / 3 - 6, 7.5), {
         size: 7.5,
         color: MUTED,
       });
     });
     if (i < view.families.length - 1) {
-      page.line(x + 14, top + 40, x + w - 14, top + 40, { color: LINE });
+      page.line(x + PAD, top + 54, x + w - PAD, top + 54, { color: LINE });
     }
   });
-  const ky = y + h - 12;
+  const ky = y + h - 16;
   [
     ['Réalisées', GREEN],
     ['En retard', RED],
     ['Restantes', MINT],
   ].forEach(([label, color], i) => {
-    page.rect(x + 14 + i * 74, ky - 7, 8, 8, { fill: color, radius: 2 });
-    page.text(x + 27 + i * 74, ky, label ?? '', { size: 8, color: MUTED });
+    page.rect(x + PAD + i * 80, ky - 7, 8, 8, { fill: color, radius: 2 });
+    page.text(x + PAD + 13 + i * 80, ky, label ?? '', { size: 8, color: MUTED });
   });
 }
 
@@ -200,13 +204,14 @@ function lotsCard(
   h: number,
   view: AnalysisView,
   scope: string,
-  rowH = 26,
+  rowH: number,
 ): void {
   card(page, x, y, w, h, view.unitKind === 'lot' ? 'Taux par lot' : 'Taux par secteur', scope);
-  const stacked = view.unitKind === 'sector';
-  const compact = !stacked && rowH < 18;
-  const textSize = compact ? 7.5 : 9;
-  const barH = compact ? 6 : 9;
+  // Beaucoup d'unités : le texte et la barre se resserrent un peu.
+  const compact = rowH < 30;
+  const textSize = compact ? 8 : 9;
+  const barH = compact ? 6 : 8;
+  const inner = w - 2 * PAD;
   const rows = [
     ...view.units.map((u) => ({
       label: u.label,
@@ -223,12 +228,12 @@ function lotsCard(
   ];
   rows.forEach((row, i) => {
     const last = i === rows.length - 1;
-    const top = y + 54 + i * rowH + (last ? 6 : 0);
+    const top = y + 62 + i * rowH + (last ? 8 : 0);
     if (last) {
-      page.line(x + 14, top - 10, x + w - 14, top - 10, { color: LINE });
+      page.line(x + PAD, top - rowH / 2 + 2, x + w - PAD, top - rowH / 2 + 2, { color: LINE });
     }
     if (row.on) {
-      page.rect(x + 8, top - rowH / 2 - 1, w - 16, rowH - 4, {
+      page.rect(x + 8, top - 13, w - 16, rowH - 2, {
         fill: '#f1faf4',
         stroke: MINT,
         lineWidth: 0.8,
@@ -236,39 +241,33 @@ function lotsCard(
       });
     }
     const color = row.tone === 'neutral' ? MUTED : TONE_COLOR[row.tone];
-    // Secteurs : le nom est long, il prend sa propre ligne au-dessus de la barre.
-    const barX = stacked ? x + 16 : x + 54;
-    const barW = stacked ? w - 32 - 40 : w - 54 - 46;
-    const barTop = stacked ? top + 6 : top - barH / 2 + 0.5;
-    page.text(
-      x + 16,
-      top + (stacked ? -2 : 3),
-      fit(row.label, w - 32 - (stacked ? 0 : 40), textSize, true),
-      {
-        size: textSize,
-        bold: true,
-      },
-    );
-    page.rect(barX, barTop, barW, barH, { fill: LINE, radius: barH / 2 });
-    if (row.rate !== null && row.rate > 0) {
-      page.rect(barX, barTop, Math.max(barH, barW * row.rate), barH, {
-        fill: TONE_COLOR[row.tone],
-        radius: barH / 2,
-      });
-    }
-    page.text(x + w - 16, stacked ? barTop + barH - 1 : top + 3, pct(row.rate), {
+    // Le nom et le taux sur une ligne, la barre dessous sur toute la largeur : même gabarit pour les lots et les secteurs.
+    page.text(x + PAD, top, page.fit(row.label, inner - 38, textSize, true), {
+      size: textSize,
+      bold: true,
+    });
+    page.text(x + w - PAD, top, pct(row.rate), {
       size: textSize,
       bold: true,
       align: 'right',
       color,
     });
+    page.rect(x + PAD, top + 5, inner, barH, { fill: LINE, radius: barH / 2 });
+    if (row.rate !== null && row.rate > 0) {
+      page.rect(x + PAD, top + 5, Math.max(barH, inner * row.rate), barH, {
+        fill: TONE_COLOR[row.tone],
+        radius: barH / 2,
+      });
+    }
   });
   ['À jour : 90 % et plus', 'Léger retard : 75 % et plus', 'En retard : en dessous'].forEach(
     (t, i) => {
-      page.text(x + 14, y + h - 30 + i * 9, t, { size: 6.5, color: MUTED });
+      page.text(x + PAD, y + h - 32 + i * 10, page.fit(t, inner, 6.5), { size: 6.5, color: MUTED });
     },
   );
 }
+
+const POST_ROW = 58;
 
 function postsCard(
   page: PdfPage,
@@ -279,46 +278,54 @@ function postsCard(
   view: AnalysisView,
   scope: string,
 ): void {
-  card(page, x, y, w, h, 'Par poste', `Part de ses activités prévues · ${scope}`);
-  const labelW = 92;
-  // Bords droits des quatre colonnes de chiffres : prévues, restantes, en retard, réalisées.
-  const r4 = x + w - 14;
-  const r3 = r4 - 40;
-  const r2 = r3 - 46;
-  const r1 = r2 - 48;
-  const headY = y + 56;
-  page.text(x + 14, headY, 'POSTE', { size: 6.5, bold: true, color: MUTED });
-  page.text(x + 14 + labelW + 6, headY, 'RÉPARTITION', { size: 6.5, bold: true, color: MUTED });
-  page.text(r1, headY, 'RÉALISÉES', { size: 6.5, bold: true, color: MUTED, align: 'right' });
-  page.text(r2, headY, 'EN RETARD', { size: 6.5, bold: true, color: MUTED, align: 'right' });
-  page.text(r3, headY, 'RESTANTES', { size: 6.5, bold: true, color: MUTED, align: 'right' });
-  page.text(r4, headY, 'PRÉVUES', { size: 6.5, bold: true, color: MUTED, align: 'right' });
-  page.line(x + 14, headY + 6, x + w - 14, headY + 6, { color: LINE });
+  card(page, x, y, w, h, 'Répartition par poste', `Part de ses activités prévues · ${scope}`);
+  const inner = w - 2 * PAD;
+  // Même gabarit que les catégories : nom et total, barre sur toute la largeur, puis les trois parts.
   view.posts.forEach((p, i) => {
-    const top = headY + 24 + i * 28;
-    page.text(x + 14, top, fit(p.label, labelW, 8.5, true), { size: 8.5, bold: true });
-    const barX = x + 14 + labelW + 6;
-    stackedBar(page, barX, top - 8, Math.max(24, r1 - 44 - barX), 9, p.done, p.late, p.remaining);
-    page.text(r1, top, `${p.split.done} %`, { size: 9, bold: true, color: GREEN, align: 'right' });
-    page.text(r2, top, `${p.split.late} %`, { size: 9, bold: true, color: RED, align: 'right' });
-    page.text(r3, top, `${p.split.remaining} %`, { size: 9, align: 'right' });
-    page.text(r4, top, String(p.planned), { size: 9, align: 'right' });
+    const top = y + 62 + i * POST_ROW;
+    page.text(x + PAD, top + 8, page.fit(p.label, inner - 70, 9.5, true), {
+      size: 9.5,
+      bold: true,
+    });
+    page.text(x + w - PAD, top + 8, `${p.planned} prévue${p.planned > 1 ? 's' : ''}`, {
+      size: 8,
+      color: MUTED,
+      align: 'right',
+    });
+    stackedBar(page, x + PAD, top + 17, inner, 9, p.done, p.late, p.remaining);
+    const cols = [
+      [`${p.done} réalisées · ${p.split.done} %`, MUTED],
+      [`${p.late} en retard · ${p.split.late} %`, MUTED],
+      [`${p.remaining} restantes · ${p.split.remaining} %`, MUTED],
+    ] as const;
+    cols.forEach(([text, color], c) => {
+      page.text(x + PAD + (c * inner) / 3, top + 40, page.fit(text, inner / 3 - 6, 7.5), {
+        size: 7.5,
+        color,
+      });
+    });
     if (i < view.posts.length - 1) {
-      page.line(x + 14, top + 9, x + w - 14, top + 9, { color: LINE });
+      page.line(x + PAD, top + 49, x + w - PAD, top + 49, { color: LINE });
     }
   });
-  page.text(x + 14, y + h - 12, 'Chaque ligne fait 100 % des activités prévues de ce poste.', {
-    size: 7,
-    color: MUTED,
-  });
+  page.text(
+    x + PAD,
+    y + h - 16,
+    page.fit('Chaque ligne fait 100 % des activités prévues de ce poste.', inner, 7),
+    { size: 7, color: MUTED },
+  );
 }
 
 /**
  * PDF du reporting d'un secteur : les mêmes cartes et graphiques que l'écran, tracés en vectoriel (anneau, barres, taux par lot).
  * Une page A4 ; une seconde si les lots ou les postes sont nombreux.
  */
-export function buildAnalysisPdf(view: AnalysisView, meta: AnalysisPdfMeta): Uint8Array {
-  const doc = new PdfDocument(`Reporting du département — ${meta.sector} — ${meta.period}`);
+export function buildAnalysisPdf(
+  view: AnalysisView,
+  meta: AnalysisPdfMeta,
+  fonts?: PdfFonts,
+): Uint8Array {
+  const doc = new PdfDocument(`Reporting du département — ${meta.sector} — ${meta.period}`, fonts);
   const pages: PdfPage[] = [];
   const newPage = (): PdfPage => {
     const page = doc.addPage(PAGE_W, PAGE_H);
@@ -343,32 +350,25 @@ export function buildAnalysisPdf(view: AnalysisView, meta: AnalysisPdfMeta): Uin
   } else {
     let y = kpis(page, 112, view) + GAP + 6;
 
-    const leftW = 160;
+    const leftW = 176;
     const rightW = CONTENT_W - leftW - GAP;
-    const upperH = Math.max(266, 60 + view.families.length * 52 + 20);
+    const upperH = Math.max(292, 62 + view.families.length * FAMILY_ROW + 36);
     ringCard(page, MARGIN, y, leftW, upperH, view, scope, meta.delta);
     familiesCard(page, MARGIN + leftW + GAP, y, rightW, upperH, view, scope);
     y += upperH + GAP;
 
-    // Beaucoup de lots : les lignes se resserrent pour que la carte tienne sur une page.
-    const unitH = view.unitKind === 'sector' ? 34 : 26;
-    const rowH = Math.min(
-      unitH,
-      Math.max(
-        view.unitKind === 'sector' ? 26 : 11,
-        (BOTTOM - 112 - 110) / (view.units.length + 1),
-      ),
-    );
+    // Beaucoup de lots ou de secteurs : les lignes se resserrent pour que la carte tienne sur une page.
+    const rowH = Math.min(36, Math.max(24, (BOTTOM - 112 - 130) / (view.units.length + 1)));
     const lowerH = Math.max(
-      60 + (view.units.length + 1) * rowH + 46,
-      64 + 24 + view.posts.length * 28 + 24,
-      150,
+      62 + (view.units.length + 1) * rowH + 8 + 46,
+      62 + view.posts.length * POST_ROW + 30,
+      170,
     );
     if (y + lowerH > BOTTOM) {
       page = newPage();
       y = 112;
     }
-    const lotsW = 150;
+    const lotsW = 180;
     lotsCard(page, MARGIN, y, lotsW, lowerH, view, scope, rowH);
     postsCard(page, MARGIN + lotsW + GAP, y, CONTENT_W - lotsW - GAP, lowerH, view, scope);
   }

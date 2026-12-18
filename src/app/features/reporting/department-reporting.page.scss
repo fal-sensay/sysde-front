@@ -1,7 +1,22 @@
+@use 'styles/mixins' as m;
+
 :host {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* Grand écran : le titre et ses filtres restent sous la barre d'outils quand on défile ; les quatre chiffres (dans le détail) se figent juste dessous. */
+.head {
+  @media (min-width: 1081px) {
+    position: sticky;
+    top: var(--app-bar-height, 63px);
+    z-index: 16;
+    margin-inline: calc(var(--page-pad) * -1);
+    margin-block: -12px;
+    padding: 12px var(--page-pad);
+    background: var(--canvas);
+  }
 }
 
 /* Les listes ont leur nom au-dessus, donc plus hautes que le titre : sans cela l'en-tête, aligné sur le bas, pousse le titre plus bas que sur les autres pages. */

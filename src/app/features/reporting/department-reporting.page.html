@@ -1,41 +1,43 @@
-<ui-page-header title="Reporting du département" [subtitle]="subtitle()" [actionsEnd]="true">
-  <ui-period-select
-    label="Période"
-    icon="calendar"
-    [labelled]="true"
-    [options]="monthOptions()"
-    [value]="month()"
-    (valueChange)="month.set($event)"
-  />
-  <ui-period-select
-    label="Secteur"
-    icon="map"
-    [labelled]="true"
-    [options]="sectorOptions()"
-    [value]="sector()"
-    (valueChange)="chooseSector($event)"
-  />
-  <ui-period-select
-    label="Lot"
-    icon="layers"
-    [labelled]="true"
-    [options]="lotOptions()"
-    [value]="lotValue()"
-    [disabled]="sector() === ALL"
-    placeholder="Lot : choisir un secteur"
-    (valueChange)="chooseLot($event)"
-  />
-  <button
-    ui-button
-    variant="primary"
-    type="button"
-    [disabled]="loading() || analysisLoading() || !analysisView()"
-    (click)="exportPdf()"
-  >
-    <ui-icon name="download" />
-    Exporter en PDF
-  </button>
-</ui-page-header>
+<div #head class="head">
+  <ui-page-header title="Reporting du département" [subtitle]="subtitle()" [actionsEnd]="true">
+    <ui-period-select
+      label="Période"
+      icon="calendar"
+      [labelled]="true"
+      [options]="monthOptions()"
+      [value]="month()"
+      (valueChange)="month.set($event)"
+    />
+    <ui-period-select
+      label="Secteur"
+      icon="map"
+      [labelled]="true"
+      [options]="sectorOptions()"
+      [value]="sector()"
+      (valueChange)="chooseSector($event)"
+    />
+    <ui-period-select
+      label="Lot"
+      icon="layers"
+      [labelled]="true"
+      [options]="lotOptions()"
+      [value]="lotValue()"
+      [disabled]="sector() === ALL"
+      placeholder="Lot : choisir un secteur"
+      (valueChange)="chooseLot($event)"
+    />
+    <button
+      ui-button
+      variant="primary"
+      type="button"
+      [disabled]="loading() || analysisLoading() || !analysisView()"
+      (click)="exportPdf()"
+    >
+      <ui-icon name="download" />
+      Exporter en PDF
+    </button>
+  </ui-page-header>
+</div>
 
 @if (analysisLoading() || loading()) {
   <p class="loading" role="status">Chargement des activités…</p>

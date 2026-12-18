@@ -5,6 +5,8 @@ import {
   effect,
   inject,
   signal,
+  viewChild,
+  type ElementRef,
 } from '@angular/core';
 
 import { forkJoin, map, of, type Observable } from 'rxjs';
@@ -20,6 +22,7 @@ import { PeriodSelectComponent } from '@shared/ui/period-select/period-select.co
 import { todayIso } from '@shared/util/dates';
 import { formatDate } from '@shared/util/format';
 import { PDF_MIME } from '@shared/util/pdf';
+import { loadMontserrat } from '@shared/util/pdf-fonts/montserrat';
 import { downloadBytes } from '@shared/util/xlsx';
 
 import {
@@ -83,6 +86,7 @@ interface SectorLoad {
     PeriodSelectComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[style.--head-h.px]': 'headHeight()' },
   templateUrl: './department-reporting.page.html',
   styleUrl: './department-reporting.page.scss',
 })
@@ -118,7 +122,20 @@ export class DepartmentReportingPage {
 
   protected readonly periodLabel = computed(() => `${monthName(this.month())} ${this.year()}`);
 
+  private readonly head = viewChild<ElementRef<HTMLElement>>('head');
+  /** Hauteur du bloc titre figé : les quatre chiffres se figent juste dessous. */
+  protected readonly headHeight = signal(0);
+
   constructor() {
+    effect((onCleanup) => {
+      const el = this.head()?.nativeElement;
+      if (!el) {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.headHeight.set(el.offsetHeight));
+      observer.observe(el);
+      onCleanup(() => observer.disconnect());
+    });
     // Les activités du secteur choisi, ou de tous les secteurs du département, pour le mois choisi et le précédent.
     effect((onCleanup) => {
       const choice = this.sector();
@@ -248,20 +265,25 @@ export class DepartmentReportingPage {
   }
 
   /** PDF de ce qui est affiché : le secteur choisi ou tout le département, cartes et graphiques tracés en vectoriel. */
-  protected exportPdf(): void {
+  protected async exportPdf(): Promise<void> {
     const view = this.analysisView();
     if (!view) {
       this.toast.show('Les activités ne sont pas encore chargées.', 'error');
       return;
     }
-    const bytes = buildAnalysisPdf(view, {
-      sector: this.sectorLabel(),
-      lotLabel: this.lotLabel(),
-      period: this.periodLabel(),
-      operator: this.currentUser.user().operator.acronym,
-      generatedOn: formatDate(todayIso(new Date())),
-      delta: this.analysisDelta(),
-    });
+    const fonts = await loadMontserrat();
+    const bytes = buildAnalysisPdf(
+      view,
+      {
+        sector: this.sectorLabel(),
+        lotLabel: this.lotLabel(),
+        period: this.periodLabel(),
+        operator: this.currentUser.user().operator.acronym,
+        generatedOn: formatDate(todayIso(new Date())),
+        delta: this.analysisDelta(),
+      },
+      fonts,
+    );
     const sector = this.selectedSector();
     const lot = this.lot() === null ? 'tous-lots' : `lot-${this.lot()}`;
     const name = sector
