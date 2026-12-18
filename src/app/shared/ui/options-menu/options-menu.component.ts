@@ -41,6 +41,8 @@ const POSITIONS: ConnectedPosition[] = [
       aria-haspopup="menu"
       [attr.aria-expanded]="open()"
       [class.trigger--primary]="variant() === 'primary'"
+      [class.trigger--secondary]="variant() === 'secondary'"
+      [disabled]="disabled()"
       [attr.aria-label]="ariaLabel() || label()"
       (click)="open.set(!open())"
     >
@@ -100,6 +102,10 @@ const POSITIONS: ConnectedPosition[] = [
       border-color: var(--green-300);
       background: var(--green-50);
     }
+    .trigger:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
     .trigger:focus-visible {
       outline: 2px solid var(--spark-green);
       outline-offset: 1px;
@@ -116,7 +122,21 @@ const POSITIONS: ConnectedPosition[] = [
       box-shadow: var(--shadow-cta);
       --ui-icon-size: 16px;
     }
-    .trigger--primary:hover {
+    /* Même gabarit que le bouton secondaire, pour se ranger à côté des autres boutons d’une barre d’outils. */
+    .trigger--secondary {
+      height: 42px;
+      padding: 0 14px 0 16px;
+      font-size: 14px;
+      gap: 8px;
+      border: 1.5px solid var(--green-600);
+      box-shadow: var(--shadow-sm);
+      --ui-icon-size: 16px;
+    }
+    .trigger--secondary:hover:not(:disabled) {
+      background: var(--green-50);
+      border-color: var(--green-600);
+    }
+    .trigger--primary:hover:not(:disabled) {
       background: linear-gradient(135deg, var(--action-from), var(--action-to));
       filter: brightness(1.07);
       transform: translateY(-1px);
@@ -134,8 +154,10 @@ export class OptionsMenuComponent {
   readonly label = input('Options');
   /** Intitulé accessible du bouton, par exemple « Options de Conférence thématique ». */
   readonly ariaLabel = input('');
-  /** `primary` : bouton principal vert (action phare d'une barre d'outils). */
-  readonly variant = input<'default' | 'primary'>('default');
+  /** Désactive le bouton (rien à exporter, chargement en cours…). */
+  readonly disabled = input(false);
+  /** `primary` : bouton principal vert ; `secondary` : même gabarit qu'un bouton secondaire (barre d'outils). */
+  readonly variant = input<'default' | 'primary' | 'secondary'>('default');
   /** Icône avant le libellé (facultative). */
   readonly icon = input<IconName | null>(null);
   readonly chosen = output<string>();

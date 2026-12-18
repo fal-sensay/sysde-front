@@ -155,15 +155,15 @@
     "
   >
     <div tableActions class="table-actions">
-      <button
-        ui-button
+      <ui-options-menu
+        label="Exporter"
+        icon="download"
         [variant]="canCreate() ? 'secondary' : 'primary'"
-        type="button"
+        ariaLabel="Exporter les plantations"
+        [items]="exports"
         [disabled]="store.loading() || table.filteredRows().length === 0"
-        (click)="exportExcel(table.filteredRows())"
-      >
-        <ui-icon name="download" /> Exporter en Excel
-      </button>
+        (chosen)="export($event, table.filteredRows())"
+      />
       @if (canCreate()) {
         <button
           ui-button

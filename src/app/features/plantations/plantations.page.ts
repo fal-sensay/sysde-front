@@ -26,10 +26,18 @@ import {
 } from '@shared/ui/options-menu/options-menu.component';
 import { PeriodSelectComponent } from '@shared/ui/period-select/period-select.component';
 import { wholePercents } from '@shared/util/percent';
+import { PDF_MIME } from '@shared/util/pdf';
+import { loadMontserrat } from '@shared/util/pdf-fonts/montserrat';
 import { XLSX_MIME, buildXlsx, downloadBytes } from '@shared/util/xlsx';
 import { XlsxReadError, readXlsx } from '@shared/util/xlsx-read';
-import { formatDecimal, formatInteger, formatPercentRounded } from '@shared/util/format';
+import {
+  formatDate,
+  formatDecimal,
+  formatInteger,
+  formatPercentRounded,
+} from '@shared/util/format';
 
+import { buildPlantationsPdf } from './data/plantations.pdf';
 import { STAGE_LABEL, type Plantation } from './data/plantations.models';
 import {
   ALL,
@@ -53,6 +61,11 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const ARC_GAP = 3;
 const MAX_IMPORT_BYTES = 25 * 1024 * 1024;
 const UNASSIGNED = 'Non affectée';
+
+const EXPORTS: readonly OptionItem[] = [
+  { id: 'xlsx', label: 'Exporter en Excel', icon: 'download' },
+  { id: 'pdf', label: 'Exporter en PDF', icon: 'download' },
+];
 
 /** Plantations encadrées, dans le périmètre de l'utilisateur : consultation, et gestion pour les administrateurs et chefs secteur. */
 @Component({
@@ -440,6 +453,7 @@ export class PlantationsPage {
     ].sort((a, b) => a.localeCompare(b, 'fr')),
   );
 
+  protected readonly exports = EXPORTS;
   protected readonly rowLabel = (p: Plantation): string => p.code;
 
   constructor() {
@@ -462,12 +476,42 @@ export class PlantationsPage {
    * Exporte en Excel les plantations affichées : l'opérateur et le secteur choisis, puis la recherche et les filtres
    * de colonne du tableau, toutes pages confondues.
    */
+  /** L'utilisateur choisit le format ; les deux reprennent les mêmes lignes. */
+  protected export(format: string, rows: readonly Plantation[]): void {
+    if (format === 'pdf') {
+      void this.exportPdf(rows);
+    } else {
+      this.exportExcel(rows);
+    }
+  }
+
+  /** Sans vue globale, « tous » ne désigne que l'opérateur de l'utilisateur : on le nomme. */
+  private operatorScope(): string {
+    return this.operator() === ALL && !this.currentUser.hasGlobalView()
+      ? this.currentUser.user().operator.acronym
+      : this.operator();
+  }
+
+  private async exportPdf(rows: readonly Plantation[]): Promise<void> {
+    const operator = this.operatorScope();
+    const today = new Date().toISOString().slice(0, 10);
+    const fonts = await loadMontserrat();
+    const bytes = buildPlantationsPdf(
+      rows,
+      {
+        operator: operator === ALL ? 'Tous les opérateurs' : operator,
+        sector:
+          this.sectorOptions().find((o) => o.value === this.sector())?.label ?? 'Tous les secteurs',
+        generatedOn: formatDate(today),
+      },
+      fonts,
+    );
+    downloadBytes(bytes, exportFileName(operator, today).replace(/\.xlsx$/, '.pdf'), PDF_MIME);
+    this.toast.show('Le PDF est prêt.', 'success');
+  }
+
   protected exportExcel(rows: readonly Plantation[]): void {
-    // Sans vue globale, « tous » ne désigne que l'opérateur de l'utilisateur : on le nomme.
-    const operator =
-      this.operator() === ALL && !this.currentUser.hasGlobalView()
-        ? this.currentUser.user().operator.acronym
-        : this.operator();
+    const operator = this.operatorScope();
     const bytes = buildXlsx({
       name: operator === ALL ? 'Plantations' : `Plantations ${operator}`,
       header: EXPORT_HEADER,
