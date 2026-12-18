@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+  type ElementRef,
+} from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
 import { CurrentUser } from '@core/auth/current-user';
@@ -15,25 +24,28 @@ import { ReviewStore } from '../state/review.store';
   selector: 'sysde-planning-page',
   imports: [RouterOutlet, PageHeaderComponent, TabNavComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[style.--head-h.px]': 'headHeight()' },
   template: `
-    <ui-page-header title="Planning" [subtitle]="subtitle()">
-      <label class="year">
-        <span>Année</span>
-        <select
-          class="ui-input"
-          [value]="store.year()"
-          [disabled]="store.dirty() || store.saving()"
-          [title]="
-            store.dirty() ? 'Enregistrez ou annulez vos modifications pour changer d’année.' : ''
-          "
-          (change)="changeYear($event)"
-        >
-          @for (year of years; track year) {
-            <option [value]="year" [selected]="year === store.year()">{{ year }}</option>
-          }
-        </select>
-      </label>
-    </ui-page-header>
+    <div #head class="head">
+      <ui-page-header title="Planning" [subtitle]="subtitle()">
+        <label class="year">
+          <span>Année</span>
+          <select
+            class="ui-input"
+            [value]="store.year()"
+            [disabled]="store.dirty() || store.saving()"
+            [title]="
+              store.dirty() ? 'Enregistrez ou annulez vos modifications pour changer d’année.' : ''
+            "
+            (change)="changeYear($event)"
+          >
+            @for (year of years; track year) {
+              <option [value]="year" [selected]="year === store.year()">{{ year }}</option>
+            }
+          </select>
+        </label>
+      </ui-page-header>
+    </div>
 
     <ui-tab-nav [tabs]="tabs()" label="Sections du planning" />
     <router-outlet />
@@ -45,6 +57,21 @@ import { ReviewStore } from '../state/review.store';
       gap: 12px;
       --sticky-top: var(--app-bar-height, 0px);
       --tabs-height: 49px;
+    }
+    /* Grand écran : le titre reste figé sous la barre d'outils, les onglets se figent juste dessous. */
+    @media (min-width: 1081px) {
+      :host {
+        --sticky-top: calc(var(--app-bar-height, 63px) + var(--head-h, 0px));
+      }
+      .head {
+        position: sticky;
+        top: var(--app-bar-height, 63px);
+        z-index: 16;
+        margin-inline: calc(var(--page-pad) * -1);
+        margin-top: -12px;
+        padding: 12px var(--page-pad) 0;
+        background: var(--canvas);
+      }
     }
     .year {
       display: flex;
@@ -92,7 +119,20 @@ export class PlanningPage {
     return [year - 1, year, year + 1];
   })();
 
+  private readonly head = viewChild<ElementRef<HTMLElement>>('head');
+  /** Hauteur du titre figé : les onglets (et les barres de tableau) se figent juste dessous. */
+  protected readonly headHeight = signal(0);
+
   constructor() {
+    effect((onCleanup) => {
+      const el = this.head()?.nativeElement;
+      if (!el) {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.headHeight.set(el.offsetHeight));
+      observer.observe(el);
+      onCleanup(() => observer.disconnect());
+    });
     this.settings.load();
     // La secrétaire n'a pas de planning à elle : seule l'année est utilisée.
     if (!this.currentUser.isSecretary()) {
