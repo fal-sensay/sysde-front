@@ -179,7 +179,7 @@
     }
 
     &[data-kind='late'] {
-      background: var(--red-700);
+      background: var(--chart-violet);
     }
 
     &[data-kind='rest'] {
@@ -224,7 +224,7 @@
   }
 
   &[data-kind='late'] {
-    background: var(--red-700);
+    background: var(--chart-violet);
   }
 
   &[data-kind='rest'] {
