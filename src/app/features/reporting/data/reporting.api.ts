@@ -33,8 +33,12 @@ export abstract class ReportingApi {
   abstract department(): Observable<DepartmentReport>;
   /** Opérateurs et leurs chiffres, mois par mois. */
   abstract national(): Observable<NationalReport>;
-  /** Activités d'un secteur du chef de département pour un mois (AAAA-MM), par lot, poste et famille d'activité. */
-  abstract departmentAnalysis(sectorId: string, month: string): Observable<DepartmentAnalysis>;
+  /** Activités d'un secteur du chef de département pour un mois (AAAA-MM), ou de ce mois à `to` inclus, par lot, poste et famille d'activité. */
+  abstract departmentAnalysis(
+    sectorId: string,
+    month: string,
+    to?: string,
+  ): Observable<DepartmentAnalysis>;
 }
 
 interface AnalysisDto {
@@ -231,10 +235,14 @@ export class HttpReportingApi extends ReportingApi {
     }).pipe(map(({ operators, months }): NationalReport => ({ today, operators, months })));
   }
 
-  departmentAnalysis(sectorId: string, month: string): Observable<DepartmentAnalysis> {
+  departmentAnalysis(
+    sectorId: string,
+    month: string,
+    to: string = month,
+  ): Observable<DepartmentAnalysis> {
     return this.http
       .get<AnalysisDto>('/reporting/departement/analyse', {
-        params: { secteurId: sectorId, du: month, au: month },
+        params: { secteurId: sectorId, du: month, au: to },
       })
       .pipe(
         map((dto) => ({
@@ -298,8 +306,17 @@ export class DemoReportingApi extends ReportingApi {
     return of({ today: data.today, sectors: data.sectors, months }).pipe(delay(LATENCY_MS));
   }
 
-  departmentAnalysis(sectorId: string, month: string): Observable<DepartmentAnalysis> {
-    return of(demoAnalysis(sectorId, month)).pipe(delay(LATENCY_MS));
+  departmentAnalysis(
+    sectorId: string,
+    month: string,
+    to: string = month,
+  ): Observable<DepartmentAnalysis> {
+    const first = Number(month.slice(5, 7));
+    const last = Number(to.slice(5, 7));
+    const cells = Array.from({ length: last - first + 1 }, (_, i) =>
+      demoAnalysis(sectorId, `${month.slice(0, 5)}${String(first + i).padStart(2, '0')}`),
+    ).flatMap((a) => a.cells);
+    return of({ ...demoAnalysis(sectorId, month), cells }).pipe(delay(LATENCY_MS));
   }
 
   national(): Observable<NationalReport> {

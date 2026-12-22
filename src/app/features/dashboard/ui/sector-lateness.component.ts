@@ -8,7 +8,7 @@ import type { LateRow } from '../data/dashboard.sector';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows().length === 0) {
-      <p class="empty">Aucun retard dans l'équipe.</p>
+      <p class="empty">{{ emptyText() }}</p>
     } @else {
       <ul>
         @for (row of rows(); track row.id; let i = $index) {
@@ -106,6 +106,7 @@ import type { LateRow } from '../data/dashboard.sector';
   `,
 })
 export class SectorLatenessComponent {
+  readonly emptyText = input("Aucun retard dans l'équipe.");
   readonly rows = input.required<readonly LateRow[]>();
 
   protected readonly largest = computed(() => Math.max(1, ...this.rows().map((r) => r.late)));

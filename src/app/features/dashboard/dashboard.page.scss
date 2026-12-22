@@ -124,8 +124,17 @@ ui-page-header {
   }
 }
 
-.side > *:nth-child(2) {
+.side > *:nth-child(n + 2) {
   animation: rise-in 0.5s var(--ease) 480ms backwards;
+
+  &:nth-child(3) {
+    animation-delay: 560ms;
+  }
+}
+
+// Carte pleine largeur du bas (chef de département) : elle arrive en dernier.
+:host > ui-card {
+  animation: rise-in 0.5s var(--ease) 720ms backwards;
 }
 
 .pair > * {
@@ -141,6 +150,7 @@ ui-page-header {
   .kpis > *,
   .lower > *,
   .side > *,
+  :host > ui-card,
   .pair > *,
   .chart-legend {
     animation: none !important;

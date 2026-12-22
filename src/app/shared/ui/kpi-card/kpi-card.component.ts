@@ -40,6 +40,22 @@ import { SparklineComponent } from '../sparkline/sparkline.component';
     }
     ui-card {
       height: 100%;
+      transition:
+        transform 0.3s var(--ease),
+        box-shadow 0.3s var(--ease);
+    }
+    /* Au survol : la carte grossit légèrement. */
+    :host(:hover) ui-card {
+      transform: scale(1.03);
+      box-shadow: var(--shadow-card-hover);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      ui-card {
+        transition: none;
+      }
+      :host(:hover) ui-card {
+        transform: none;
+      }
     }
     .top {
       display: flex;

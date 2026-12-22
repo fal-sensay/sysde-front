@@ -1,4 +1,11 @@
 import type { AnnualPlan } from '../../planning/data/planning.models';
+import {
+  rateOf,
+  tallyOf,
+  toneOf,
+  type RateTone,
+  type SectorAnalysis,
+} from '../../reporting/data/department-analysis';
 import type { TechnicianTracking } from '../../planning/data/realisation.models';
 
 /** Un collaborateur dont le planning (ou une activité) attend la décision du chef secteur. */
@@ -61,4 +68,40 @@ export function lateRows(team: readonly TechnicianTracking[]): readonly LateRow[
       planned: t.planned,
     }))
     .sort((a, b) => b.late - a.late || a.name.localeCompare(b.name, 'fr'));
+}
+
+/** Un secteur du chef de département : avancement de son programme de l'année. */
+export interface SectorProgramRow {
+  readonly id: string;
+  readonly name: string;
+  readonly planned: number;
+  readonly done: number;
+  readonly late: number;
+  /** Réalisées / prévues (0 à 1), `null` sans activité prévue. */
+  readonly rate: number | null;
+  readonly tone: RateTone;
+}
+
+/** Les secteurs du programme de l'année, les plus en retard d'abord (taux croissant, sans activité en dernier). */
+export function sectorProgramRows(sectors: readonly SectorAnalysis[]): readonly SectorProgramRow[] {
+  return sectors
+    .map((sector): SectorProgramRow => {
+      const tally = tallyOf(sector.analysis.cells);
+      const rate = rateOf(tally);
+      return {
+        id: sector.id,
+        name: sector.label,
+        planned: tally.planned,
+        done: tally.done,
+        late: tally.late,
+        rate,
+        tone: toneOf(rate),
+      };
+    })
+    .sort(
+      (a, b) =>
+        (a.rate ?? Infinity) - (b.rate ?? Infinity) ||
+        b.late - a.late ||
+        a.name.localeCompare(b.name, 'fr'),
+    );
 }

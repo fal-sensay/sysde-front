@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin, map, of, switchMap } from 'rxjs';
 
 import { CurrentUser } from '@core/auth/current-user';
 import { Clock } from '@core/time/clock';
@@ -8,17 +9,20 @@ import type { Tone } from '@shared/models/tone';
 import type { AreaSeries } from '@shared/ui/area-chart/area-chart.component';
 import type { DonutSlice } from '@shared/ui/donut/donut.component';
 import type { IconName } from '@shared/ui/icon/icon.registry';
-import { formatInteger, formatPercentRounded } from '@shared/util/format';
+import { formatDecimal, formatInteger, formatPercentRounded } from '@shared/util/format';
 import { SHORT_MONTHS, monthShortLabel, monthShortName } from '@shared/util/months';
 
 import type { Plantation } from '../../plantations/data/plantations.models';
 import { PlantationsApi } from '../../plantations/data/plantations.api';
 import { PlanningApi } from '../../planning/data/planning.api';
+import { buildDepartmentView, type BreakdownRow } from '../../reporting/data/department-analysis';
+import { ReportingApi } from '../../reporting/data/reporting.api';
 import type { AnnualPlan } from '../../planning/data/planning.models';
 import { RealisationApi } from '../../planning/data/realisation.api';
 import type { TechnicianTracking } from '../../planning/data/realisation.models';
 import {
   buildDashboard,
+  percentSplit,
   type MonthCount,
   type ShareOfThree,
 } from '../../planning/data/realisation.dashboard';
@@ -32,8 +36,16 @@ import {
   profileFor,
   type DashboardScope,
 } from '../data/dashboard.profile';
-import { lateRows, reviewRows, type LateRow, type ReviewRow } from '../data/dashboard.sector';
-import { areaByLot, totalArea, type LotArea } from '../data/dashboard.plantations';
+import {
+  initialsOf,
+  lateRows,
+  reviewRows,
+  sectorProgramRows,
+  type SectorProgramRow,
+  type LateRow,
+  type ReviewRow,
+} from '../data/dashboard.sector';
+import { areaBySector, areaByLot, totalArea, type LotArea } from '../data/dashboard.plantations';
 import { daysUntil, lastMonths, latest, share, variation } from '../data/dashboard.calculations';
 import {
   DEFAULT_PERIOD,
@@ -49,7 +61,7 @@ export interface KpiView {
   readonly id: string;
   readonly label: string;
   readonly value: string;
-  readonly delta: number;
+  readonly delta: number | null;
   readonly icon: IconName;
   readonly tone: Tone;
   readonly trend: readonly number[];
@@ -98,6 +110,19 @@ export class DashboardStore {
   /** Activités prévues en retard, par mois de début (janvier à décembre). */
   private readonly _ownLate = signal<readonly number[]>([]);
   private readonly _ownProgress = signal<{ planned: number; percent: ShareOfThree } | null>(null);
+  /** Chef de département : avancement du programme du mois, tous secteurs réunis ; nul tant qu'il n'est pas lu. */
+  private readonly _deptProgress = signal<{
+    planned: number;
+    percent: ShareOfThree;
+    month: number;
+  } | null>(null);
+  /** Chef de département : plannings soumis et retards du mois, par secteur. */
+  private readonly _deptSectors = signal<{
+    rows: readonly SectorProgramRow[];
+    /** Plannings soumis, en attente de décision des chefs secteur. */
+    submitted: number;
+    families: readonly BreakdownRow[];
+  }>({ rows: [], submitted: 0, families: [] });
   /** Opérateurs techniques proposés à l'administrateur ; liste de repli tant que le référentiel n'est pas chargé. */
   private readonly _operators = signal<readonly string[]>(FILTER_OPERATORS);
 
@@ -203,8 +228,14 @@ export class DashboardStore {
       hectares: 'HECTARES',
     };
     const shown = all.filter((k) => !unavailable.has(hidden[k.id] ?? ''));
-    return this.sectorPlantations()
-      ? [...this.sectorKpis(), ...shown.filter((k) => k.id !== 'visits')]
+    if (this.sectorPlantations()) {
+      return [...this.sectorKpis(), ...shown.filter((k) => k.id !== 'visits')];
+    }
+    if (this.departmentActivities()) {
+      return [...this.departmentKpis(), ...shown.filter((k) => k.id !== 'visits')];
+    }
+    return this.profile().id === 'organisme' && !this.hasProduction()
+      ? [...shown, ...this.organismKpis()]
       : shown;
   });
 
@@ -213,6 +244,109 @@ export class DashboardStore {
    * mois (janvier au mois en cours) : taux de réalisation cumulé, activités prévues, réalisées et en retard (cumul). Chacun a
    * sa variation sur le mois précédent et sa tendance, comme les visites.
    */
+  /**
+   * Chef de département : trois indicateurs de ses secteurs à côté des visites (sans production, planteurs ni hectares du
+   * back) : activités en retard du programme de l'année, plannings en attente de décision et superficie encadrée.
+   */
+  private departmentKpis(): readonly KpiView[] {
+    const { rows, submitted } = this._deptSectors();
+    const late = rows.reduce((sum, row) => sum + row.late, 0);
+    const planned = rows.reduce((sum, row) => sum + row.planned, 0);
+    const done = rows.reduce((sum, row) => sum + row.done, 0);
+    const year = this.clock.now().getFullYear();
+    return [
+      {
+        id: 'department-rate',
+        label: 'Taux de réalisation',
+        value: planned > 0 ? formatPercentRounded(done / planned) : '—',
+        delta: null,
+        icon: 'clipboard',
+        tone: 'green',
+        trend: [],
+        hint: `Programme ${year}, tous secteurs`,
+      },
+      {
+        id: 'department-late',
+        label: 'Activités en retard',
+        value: formatInteger(late),
+        delta: null,
+        icon: 'alert',
+        tone: late > 0 ? 'red' : 'green',
+        trend: [],
+        hint: `Programme ${year}, tous secteurs`,
+      },
+      {
+        id: 'department-plans',
+        label: 'Plannings à valider',
+        value: formatInteger(submitted),
+        delta: null,
+        icon: 'calendar',
+        tone: submitted > 0 ? 'amber' : 'green',
+        trend: [],
+        hint: 'Soumis aux chefs secteur',
+      },
+      {
+        id: 'department-area',
+        label: 'Superficie encadrée',
+        value: `${formatDecimal(this.sectorAreaTotals().total)} ha`,
+        delta: null,
+        icon: 'map',
+        tone: 'violet',
+        trend: [],
+        hint: 'Plantations de vos secteurs',
+      },
+    ];
+  }
+
+  /**
+   * Administrateur (sans production, planteurs ni hectares du back) : trois indicateurs à la suite des visites réalisées, sur le
+   * mois en cours : visites planifiées, visites en retard et superficie encadrée (plantations vivantes, de l'opérateur choisi).
+   */
+  private organismKpis(): readonly KpiView[] {
+    const visits = this._data()?.visits;
+    const operator = this._operator();
+    const area = totalArea(
+      areaByLot(
+        this._plantations().filter((p) => operator === ALL_OPERATORS || p.operator === operator),
+      ),
+    );
+    return [
+      {
+        id: 'organism-planned',
+        label: 'Visites planifiées',
+        value: formatInteger(visits?.planned ?? 0),
+        delta: null,
+        icon: 'calendar',
+        tone: 'green',
+        trend: [],
+        hint: 'Restant à faire ce mois-ci',
+      },
+      {
+        id: 'organism-late',
+        label: 'Visites en retard',
+        value: formatInteger(visits?.postponed ?? 0),
+        delta: null,
+        icon: 'alert',
+        tone: (visits?.postponed ?? 0) > 0 ? 'red' : 'green',
+        trend: [],
+        hint: 'À rattraper en priorité',
+      },
+      {
+        id: 'organism-area',
+        label: 'Superficie encadrée',
+        value: `${formatDecimal(area.total)} ha`,
+        delta: null,
+        icon: 'map',
+        tone: 'violet',
+        trend: [],
+        hint:
+          operator === ALL_OPERATORS
+            ? 'Plantations de tous les opérateurs'
+            : `Plantations de ${operator}`,
+      },
+    ];
+  }
+
   private sectorKpis(): readonly KpiView[] {
     const upToNow = (this._ownMonths() ?? []).slice(0, this.clock.now().getMonth() + 1);
     if (upToNow.length === 0) {
@@ -288,6 +422,21 @@ export class DashboardStore {
   readonly sectorPlantations = computed(() => this.profile().id === 'secteur');
   /** Avancement du planning du chef secteur (réalisées, en retard, restantes, en %), à la place des échéances. */
   readonly planningProgress = computed(() => this._ownProgress());
+  /** Chef de département : carte « Avancement du programme » (réalisées, en retard, restantes de tous ses secteurs, ce mois-ci). */
+  readonly departmentProgress = computed(() => this._deptProgress());
+  readonly programYear = computed(() => this.clock.now().getFullYear());
+  readonly departmentSectorRows = computed(() => this._deptSectors().rows);
+  readonly departmentFamilies = computed(() => this._deptSectors().families);
+  readonly departmentProgressSubheading = computed(() => {
+    const progress = this._deptProgress();
+    if (!progress || progress.planned === 0) {
+      return 'Aucune activité au programme du mois';
+    }
+    const month = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(
+      new Date(this.clock.now().getFullYear(), progress.month - 1, 1),
+    );
+    return `${progress.percent.done} % du programme de ${month} réalisé`;
+  });
   readonly planningProgressSubheading = computed(() => {
     const year = this.clock.now().getFullYear();
     const progress = this._ownProgress();
@@ -301,6 +450,8 @@ export class DashboardStore {
   /** Retards par collaborateur (les plus en retard d'abord). */
   readonly lateRows = computed<readonly LateRow[]>(() => lateRows(this._team()));
   readonly lotAreas = computed<readonly LotArea[]>(() => areaByLot(this._plantations()));
+  readonly sectorAreas = computed<readonly LotArea[]>(() => areaBySector(this._plantations()));
+  readonly sectorAreaTotals = computed(() => totalArea(this.sectorAreas()));
   readonly areaTotals = computed(() => totalArea(this.lotAreas()));
 
   readonly ownActivities = computed(() => this.profile().id === 'secteur' && !this.hasProduction());
@@ -466,6 +617,56 @@ export class DashboardStore {
       });
   }
 
+  /** Chef de département : les activités du mois de tous ses secteurs (analyse du Reporting), additionnées. */
+  private loadDepartment(): void {
+    const api = this.injector.get(ReportingApi);
+    api
+      .department()
+      .pipe(
+        switchMap((report) => {
+          const year = report.today.slice(0, 4);
+          const month = report.today.slice(0, 7);
+          const loads = report.sectors.map((sector) =>
+            forkJoin({
+              month: api.departmentAnalysis(sector.id, month),
+              year: api.departmentAnalysis(sector.id, `${year}-01`, `${year}-12`),
+            }).pipe(map((a) => ({ id: sector.id, label: sector.name, ...a }))),
+          );
+          return (loads.length > 0 ? forkJoin(loads) : of([])).pipe(
+            map((sectors) => {
+              const view = buildDepartmentView(
+                sectors.map((s) => ({ id: s.id, label: s.label, analysis: s.month })),
+              );
+              return {
+                month: Number(month.slice(5, 7)),
+                view,
+                families: view.families,
+                submitted: report.sectors.reduce((sum, s) => sum + s.plans.submitted, 0),
+                rows: sectorProgramRows(
+                  sectors.map((s) => ({ id: s.id, label: s.label, analysis: s.year })),
+                ),
+              };
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: ({ month, view, rows, families, submitted }) => {
+          this._deptSectors.set({ rows, submitted, families });
+          this._deptProgress.set({
+            planned: view.total.planned,
+            percent: percentSplit(view.total.done, view.total.late, view.total.remaining),
+            month,
+          });
+        },
+        error: () => {
+          this._deptProgress.set(null);
+          this._deptSectors.set({ rows: [], submitted: 0, families: [] });
+        },
+      });
+  }
+
   /** Équipe du chef secteur : plannings à valider et retards de chaque collaborateur. */
   private loadTeam(): void {
     const year = this.clock.now().getFullYear();
@@ -500,6 +701,13 @@ export class DashboardStore {
       this.loadPlantations();
       this.loadTeam();
     }
+    if (this.profile().id === 'organisme') {
+      this.loadPlantations();
+    }
+    if (this.profile().id === 'operateur') {
+      this.loadPlantations();
+      this.loadDepartment();
+    }
     this.api
       .load(this.scope())
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -520,6 +728,13 @@ export class DashboardStore {
       this.loadOwnMonths();
       this.loadPlantations();
       this.loadTeam();
+    }
+    if (this.profile().id === 'organisme') {
+      this.loadPlantations();
+    }
+    if (this.profile().id === 'operateur') {
+      this.loadPlantations();
+      this.loadDepartment();
     }
     this._status.set('loading');
     this.api

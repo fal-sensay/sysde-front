@@ -34,7 +34,7 @@ export const settingsGuard: CanActivateFn = () => {
   return inject(CurrentUser).canSettings() ? true : router.createUrlTree(['/']);
 };
 
-/** Réserve le reporting aux administrateurs, aux superviseurs et aux chefs de département et de secteur. */
+/** Réserve le reporting aux administrateurs, aux superviseurs et aux chefs de département et de secteur et à la secrétaire. */
 export const reportingGuard: CanActivateFn = () => {
   const router = inject(Router);
   return inject(CurrentUser).canReport() ? true : router.createUrlTree(['/']);

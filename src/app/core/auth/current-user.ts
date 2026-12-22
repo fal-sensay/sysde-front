@@ -50,9 +50,10 @@ export class CurrentUser {
   readonly isSupervisor = computed(() => !this.user().administrator && this.user().poste === 'SU');
   /** Voit les données de tous les opérateurs : administrateur ou superviseur. */
   readonly hasGlobalView = computed(() => this.isAdministrator() || this.isSupervisor());
-  /** Reporting : vue nationale (administrateur, superviseur), chef de département et chef secteur. */
+  /** Reporting : vue nationale (administrateur, superviseur), chef de département, chef secteur et secrétaire (reporting du secteur). */
   readonly canReport = computed(
-    () => this.hasGlobalView() || this.isDepartmentHead() || this.isSectorHead(),
+    () =>
+      this.hasGlobalView() || this.isDepartmentHead() || this.isSectorHead() || this.isSecretary(),
   );
   /** Paramètres : administrateurs (tout) et chefs secteur (sections de leur secteur seulement). */
   readonly canSettings = computed(() => this.isAdministrator() || this.isSectorHead());

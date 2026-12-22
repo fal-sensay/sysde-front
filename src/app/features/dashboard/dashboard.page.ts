@@ -18,6 +18,8 @@ import { SkeletonComponent } from '@shared/ui/skeleton/skeleton.component';
 import { formatPercentRounded } from '@shared/util/format';
 
 import { PlanningProgressComponent } from './ui/planning-progress.component';
+import { CategoryBreakdownComponent } from './ui/category-breakdown.component';
+import { SectorProgramsComponent } from './ui/sector-programs.component';
 import { SectorLatenessComponent } from './ui/sector-lateness.component';
 import { SectorReviewComponent } from './ui/sector-review.component';
 import { SectorPlantationsComponent } from './ui/sector-plantations.component';
@@ -39,7 +41,9 @@ import { DashboardStore } from './state/dashboard.store';
     PageHeaderComponent,
     PeriodSelectComponent,
     PlanningProgressComponent,
+    CategoryBreakdownComponent,
     SectorLatenessComponent,
+    SectorProgramsComponent,
     SectorPlantationsComponent,
     SectorReviewComponent,
     SkeletonComponent,

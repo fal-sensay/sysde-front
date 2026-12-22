@@ -12,7 +12,12 @@ import { RealisationApi } from '../../planning/data/realisation.api';
 import { PlantationsApi } from '../../plantations/data/plantations.api';
 import { DashboardApi } from '../data/dashboard.api';
 import { DEMO_DASHBOARD } from '../data/dashboard.demo';
+import { ReportingApi } from '../../reporting/data/reporting.api';
 import { toDashboardData } from '../data/dashboard.mapper';
+import type {
+  AnalysisCell,
+  DepartmentAnalysis,
+} from '../../reporting/data/department-analysis.models';
 import type { DashboardData } from '../data/dashboard.models';
 import { DashboardStore } from './dashboard.store';
 
@@ -51,6 +56,13 @@ function setup(
       },
       { provide: PlanningApi, useValue: { toReview: () => of([]) } },
       { provide: PlantationsApi, useValue: { list: () => of([]) } },
+      {
+        provide: ReportingApi,
+        useValue: {
+          department: () => of({ today: '2026-10-15', sectors: [], months: {} }),
+          departmentAnalysis: () => of({ sectorId: 's', lots: [1], cells: [] }),
+        },
+      },
       ...extraProviders,
     ],
   });
@@ -118,10 +130,15 @@ describe('DashboardStore', () => {
       unavailable: ['PRODUCTION', 'PLANTEURS', 'HECTARES', 'RAPPORTS'],
     });
 
-    it("n'affiche que le taux de visites, sans « 0 » trompeur", () => {
+    it("n'affiche que le taux de visites et les indicateurs d'organisme, sans « 0 » trompeur", () => {
       const store = setup(of(FROM_BACK));
       store.load();
-      expect(store.kpis().map((k) => k.id)).toEqual(['visits']);
+      expect(store.kpis().map((k) => k.id)).toEqual([
+        'visits',
+        'organism-planned',
+        'organism-late',
+        'organism-area',
+      ]);
     });
 
     it('montre les visites par mois à la place de la production', () => {
@@ -145,6 +162,42 @@ describe('DashboardStore', () => {
       expect(store.chartHeading()).toBe('Activités par mois');
       expect(store.chartUnit()).toBe('activités');
       expect(store.chartAriaLabel()).toBe('Activités prévues et réalisées par mois');
+    });
+
+    it('chef de département : « Avancement du programme » additionne les activités de tous ses secteurs', () => {
+      const cell = (done: number, late: number, planned: number): AnalysisCell => ({
+        lot: 1,
+        profile: 'CO',
+        category: 'VISITE',
+        planned,
+        done,
+        late,
+      });
+      const analyses: Record<string, DepartmentAnalysis> = {
+        a: { sectorId: 'a', lots: [1], cells: [cell(6, 2, 10)] },
+        b: { sectorId: 'b', lots: [1], cells: [cell(3, 1, 10)] },
+      };
+      const store = setup(of(FROM_BACK), 'cd', [
+        {
+          provide: ReportingApi,
+          useValue: {
+            department: () =>
+              of({
+                today: '2026-10-15',
+                sectors: [
+                  { id: 'a', name: 'A', plans: { submitted: 0 } },
+                  { id: 'b', name: 'B', plans: { submitted: 0 } },
+                ],
+                months: {},
+              }),
+            departmentAnalysis: (id: string) => of(analyses[id]),
+          },
+        },
+      ]);
+      store.load();
+      expect(store.departmentProgress()?.planned).toBe(20);
+      expect(store.departmentProgress()?.percent).toEqual({ done: 45, late: 15, remaining: 40 });
+      expect(store.departmentProgressSubheading()).toBe('45 % du programme de octobre réalisé');
     });
 
     it("chef secteur : le graphique montre les activités de son planning, prévues et réalisées, sur l'année", () => {

@@ -13,18 +13,17 @@ import type { LotArea } from '../data/dashboard.plantations';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (lots().length === 0) {
-      <p class="empty">Aucune plantation à afficher pour ce secteur.</p>
+      <p class="empty">{{ emptyText() }}</p>
     } @else {
       <ul class="lots">
-        @for (row of lots(); track row.lot; let i = $index) {
+        @for (row of lots(); track row.label ?? row.lot; let i = $index) {
           <li [style.animation-delay.ms]="i * 80">
-            <span class="lot">Lot {{ row.lot }}</span>
+            <span class="lot">{{ row.label ?? 'Lot ' + row.lot }}</span>
             <span
               class="bar"
               role="img"
               [attr.aria-label]="
-                'Lot ' +
-                row.lot +
+                (row.label ?? 'Lot ' + row.lot) +
                 ' : ' +
                 format(row.tapping) +
                 ' ha en saignée, ' +
@@ -87,13 +86,16 @@ import type { LotArea } from '../data/dashboard.plantations';
     li {
       animation: row-in 0.5s var(--ease) backwards;
       display: grid;
-      grid-template-columns: 48px 1fr auto;
+      grid-template-columns: minmax(48px, 30%) minmax(0, 1fr) auto;
       align-items: center;
       gap: 12px;
       font-size: 13.5px;
     }
 
     .lot {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-weight: 600;
       color: var(--ink-700);
     }
@@ -174,6 +176,7 @@ import type { LotArea } from '../data/dashboard.plantations';
 })
 export class SectorPlantationsComponent {
   readonly lots = input.required<readonly LotArea[]>();
+  readonly emptyText = input('Aucune plantation à afficher pour ce secteur.');
   readonly totals = input.required<Omit<LotArea, 'lot'>>();
 
   private readonly largest = computed(() => Math.max(1, ...this.lots().map((l) => l.total)));

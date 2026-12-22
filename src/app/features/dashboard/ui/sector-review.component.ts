@@ -8,7 +8,7 @@ import type { ReviewRow } from '../data/dashboard.sector';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows().length === 0) {
-      <p class="empty">Aucun planning à valider.</p>
+      <p class="empty">{{ emptyText() }}</p>
     } @else {
       <ul>
         @for (row of rows(); track row.id; let i = $index) {
@@ -93,5 +93,6 @@ import type { ReviewRow } from '../data/dashboard.sector';
   `,
 })
 export class SectorReviewComponent {
+  readonly emptyText = input('Aucun planning à valider.');
   readonly rows = input.required<readonly ReviewRow[]>();
 }

@@ -126,6 +126,20 @@
               <sysde-sector-lateness [rows]="store.lateRows().slice(0, 5)" />
             </ui-card>
           </div>
+        } @else if (store.profile().id === 'operateur') {
+          <ui-card
+            heading="Secteurs de l'opérateur"
+            [subheading]="
+              'Taux de réalisation du programme ' +
+              store.programYear() +
+              ', les plus en retard d\'abord'
+            "
+          >
+            <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+              >Voir tout</a
+            >
+            <sysde-sector-programs [rows]="store.departmentSectorRows()" />
+          </ui-card>
         }
       </div>
 
@@ -151,32 +165,78 @@
             <sysde-sector-plantations [lots]="store.lotAreas()" [totals]="store.areaTotals()" />
           </ui-card>
         } @else {
-          <ui-card
-            [heading]="store.profile().visitsHeading"
-            [subheading]="formatPercentRounded(store.visitCompletion()) + ' du programme réalisé'"
-          >
-            <ui-donut
-              ariaLabel="Répartition des visites du mois : réalisées, planifiées et en retard"
-              caption="visites"
-              [slices]="store.visitSlices()"
-            />
-          </ui-card>
-
-          <ui-card heading="Échéances" [subheading]="store.profile().deadlinesSubheading">
-            @for (item of store.deadlines(); track item.id) {
-              <ui-deadline-item
-                [title]="item.title"
-                [meta]="item.meta"
-                [date]="item.date"
-                [daysLeft]="item.daysLeft"
-                [icon]="item.icon"
+          @if (store.profile().id === 'operateur') {
+            <ui-card
+              heading="Avancement du programme"
+              [subheading]="store.departmentProgressSubheading()"
+            >
+              <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+                >Voir tout</a
+              >
+              <sysde-planning-progress
+                [percent]="
+                  store.departmentProgress()?.percent ?? { done: 0, late: 0, remaining: 0 }
+                "
+                [planned]="store.departmentProgress()?.planned ?? 0"
+                emptyText="Aucune activité au programme de ce mois."
               />
-            } @empty {
-              <ui-empty-state icon="check" title="Aucune échéance" />
-            }
-          </ui-card>
+            </ui-card>
+          } @else {
+            <ui-card
+              [heading]="store.profile().visitsHeading"
+              [subheading]="formatPercentRounded(store.visitCompletion()) + ' du programme réalisé'"
+            >
+              <ui-donut
+                ariaLabel="Répartition des visites du mois : réalisées, planifiées et en retard"
+                caption="visites"
+                [slices]="store.visitSlices()"
+              />
+            </ui-card>
+          }
+
+          @if (store.profile().id === 'operateur') {
+            <ui-card
+              heading="Répartition par catégorie"
+              subheading="Réalisées, en retard et restantes · ce mois-ci"
+            >
+              <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+                >Voir tout</a
+              >
+              <sysde-category-breakdown [rows]="store.departmentFamilies()" />
+            </ui-card>
+          } @else {
+            <ui-card heading="Échéances" [subheading]="store.profile().deadlinesSubheading">
+              @for (item of store.deadlines(); track item.id) {
+                <ui-deadline-item
+                  [title]="item.title"
+                  [meta]="item.meta"
+                  [date]="item.date"
+                  [daysLeft]="item.daysLeft"
+                  [icon]="item.icon"
+                />
+              } @empty {
+                <ui-empty-state icon="check" title="Aucune échéance" />
+              }
+            </ui-card>
+          }
         }
       </div>
     </div>
+
+    @if (store.profile().id === 'operateur') {
+      <ui-card
+        heading="Plantations par secteur"
+        subheading="Superficie par secteur de votre opérateur (ha)"
+      >
+        <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
+          >Voir tout</a
+        >
+        <sysde-sector-plantations
+          [lots]="store.sectorAreas()"
+          [totals]="store.sectorAreaTotals()"
+          emptyText="Aucune plantation à afficher pour votre opérateur."
+        />
+      </ui-card>
+    }
   }
 }

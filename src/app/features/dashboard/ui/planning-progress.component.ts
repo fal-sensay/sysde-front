@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 
 import type { ShareOfThree } from '../../planning/data/realisation.dashboard';
 
@@ -26,7 +33,7 @@ const ROWS: readonly Row[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (planned() === 0) {
-      <p class="empty">Aucune activité au planning cette année.</p>
+      <p class="empty">{{ emptyText() }}</p>
     } @else {
       <svg
         class="ring"
@@ -114,10 +121,12 @@ const ROWS: readonly Row[] = [
       height: 180px;
       margin: 0 auto;
       transform: rotate(-90deg);
+      transition: transform 0.35s var(--ease);
     }
 
-    .ring circle:not(.track) {
-      animation: arc-draw 0.5s linear backwards;
+    // Au survol, l'anneau grossit légèrement.
+    :host(:hover) .ring {
+      transform: rotate(-90deg) scale(1.04);
     }
 
     .ring text {
@@ -187,9 +196,10 @@ export class PlanningProgressComponent {
   readonly percent = input.required<ShareOfThree>();
   /** Nombre d'activités prévues : à zéro, rien à répartir. */
   readonly planned = input.required<number>();
+  /** Texte affiché quand il n'y a rien à répartir. */
+  readonly emptyText = input('Aucune activité au planning cette année.');
 
   protected readonly rows = ROWS;
-
   /** Parts du disque : circonférence du cercle (r = 40) répartie selon les pourcentages. */
   protected readonly arcs = computed(() => {
     const circumference = 2 * Math.PI * 40;
