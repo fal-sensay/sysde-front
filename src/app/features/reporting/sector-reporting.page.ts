@@ -114,6 +114,9 @@ export class SectorReportingPage {
 
   /** Le contrôleur de saignée filtre par lot ; le chef secteur et la secrétaire voient tout le secteur. */
   protected readonly showLot = computed(() => this.currentUser.isTappingController());
+  protected readonly title = computed(() =>
+    this.showLot() ? 'Reporting du lot' : 'Reporting du secteur',
+  );
   /** Lots des collaborateurs suivis (ceux du contrôleur), par numéro croissant. */
   protected readonly lotOptions = computed(() => [
     { value: ALL, label: 'Tous les lots' },
@@ -428,6 +431,7 @@ export class SectorReportingPage {
         rows,
       },
       {
+        title: this.title(),
         sector: this.currentUser.sectorLabel(),
         operator: user.operator.acronym,
         scope: this.collaborator() !== ALL && who ? `${poste} · ${who}` : poste,
