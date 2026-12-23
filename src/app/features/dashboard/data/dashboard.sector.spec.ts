@@ -25,6 +25,7 @@ const tech = (over: Partial<TechnicianTracking>): TechnicianTracking => ({
   late: 2,
   toCheck: 0,
   spontaneous: 0,
+  lots: [],
   ...over,
 });
 

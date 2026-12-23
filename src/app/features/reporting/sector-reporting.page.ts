@@ -1,8 +1,8 @@
 import { Dialog } from '@angular/cdk/dialog';
+import type { ElementRef } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   Injector,
   computed,
   effect,
@@ -110,6 +110,20 @@ export class SectorReportingPage {
   protected readonly failed = signal(false);
   protected readonly poste = signal(ALL);
   protected readonly collaborator = signal(ALL);
+  protected readonly lot = signal(ALL);
+
+  /** Le contrôleur de saignée filtre par lot ; le chef secteur et la secrétaire voient tout le secteur. */
+  protected readonly showLot = computed(() => this.currentUser.isTappingController());
+  /** Lots des collaborateurs suivis (ceux du contrôleur), par numéro croissant. */
+  protected readonly lotOptions = computed(() => [
+    { value: ALL, label: 'Tous les lots' },
+    ...[...new Set(this.all().flatMap((f) => f.tech.lots))]
+      .sort((a, b) => a - b)
+      .map((n) => ({ value: String(n), label: `Lot ${n}` })),
+  ]);
+  /** Collaborateurs du poste choisi, dans le lot choisi. */
+  private readonly inLot = (f: Follow): boolean =>
+    this.lot() === ALL || f.tech.lots.includes(Number(this.lot()));
 
   protected readonly posteOptions = computed(() => [
     { value: ALL, label: 'Tous les postes' },
@@ -125,7 +139,7 @@ export class SectorReportingPage {
       : [
           { value: ALL, label: 'Tous les collaborateurs' },
           ...this.all()
-            .filter((f) => f.tech.profile === this.poste())
+            .filter((f) => f.tech.profile === this.poste() && this.inLot(f))
             .map((f) => ({
               value: f.tech.accountId,
               label: `${f.tech.lastName} ${f.tech.firstName}`.trim(),
@@ -138,6 +152,7 @@ export class SectorReportingPage {
     this.all().filter(
       (f) =>
         (this.poste() === ALL || f.tech.profile === this.poste()) &&
+        this.inLot(f) &&
         (this.collaborator() === ALL || f.tech.accountId === this.collaborator()),
     ),
   );
@@ -148,7 +163,9 @@ export class SectorReportingPage {
         ? (this.collaboratorOptions().find((o) => o.value === this.collaborator())?.label ?? '')
         : this.poste() !== ALL
           ? `des collaborateurs du poste « ${posteLabel(this.poste())} »`
-          : 'de votre équipe';
+          : this.lot() !== ALL
+            ? `des collaborateurs du lot ${this.lot()}`
+            : 'de votre équipe';
     return `Avancement du planning ${this.year} ${this.collaborator() !== ALL ? 'de ' : ''}${who}.`;
   });
 
@@ -293,7 +310,10 @@ export class SectorReportingPage {
     },
   ]);
   protected readonly rowLabel = (row: CollaboratorRow): string => row.name;
-  protected readonly menu = MENU;
+  /** Seuls le chef secteur et la secrétaire ouvrent le planning d'un collaborateur. */
+  protected readonly menu = computed(() =>
+    this.currentUser.isTappingController() ? MENU.filter((m) => m.id !== 'planning') : MENU,
+  );
   protected readonly exports = EXPORTS;
   protected readonly pct = formatPercentRounded;
 
@@ -338,6 +358,11 @@ export class SectorReportingPage {
 
   protected choosePoste(value: string): void {
     this.poste.set(value);
+    this.collaborator.set(ALL);
+  }
+
+  protected chooseLot(value: string): void {
+    this.lot.set(value);
     this.collaborator.set(ALL);
   }
 

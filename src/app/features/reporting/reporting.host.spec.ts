@@ -15,7 +15,13 @@ class DepartmentStub {}
 @Component({ selector: 'sysde-national-reporting-page', template: 'national' })
 class NationalStub {}
 
-function render(flags: { sector?: boolean; department?: boolean; global?: boolean }): string {
+function render(flags: {
+  sector?: boolean;
+  secretary?: boolean;
+  tapping?: boolean;
+  department?: boolean;
+  global?: boolean;
+}): string {
   const on = (v?: boolean): ReturnType<typeof signal<boolean>> => signal(v === true);
   TestBed.configureTestingModule({
     providers: [
@@ -23,6 +29,8 @@ function render(flags: { sector?: boolean; department?: boolean; global?: boolea
         provide: CurrentUser,
         useValue: {
           isSectorHead: on(flags.sector),
+          isSecretary: on(flags.secretary),
+          isTappingController: on(flags.tapping),
           isDepartmentHead: on(flags.department),
           hasGlobalView: on(flags.global),
         },
@@ -41,6 +49,14 @@ function render(flags: { sector?: boolean; department?: boolean; global?: boolea
 describe('ReportingHost', () => {
   it('ouvre la page de son profil', () => {
     expect(render({ sector: true })).toBe('secteur');
+  });
+
+  it('secrétaire : la page du secteur', () => {
+    expect(render({ secretary: true })).toBe('secteur');
+  });
+
+  it('contrôleur de saignée : la page du secteur', () => {
+    expect(render({ tapping: true })).toBe('secteur');
   });
 
   it('chef de département : sa page', () => {

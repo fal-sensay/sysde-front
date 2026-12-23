@@ -59,6 +59,8 @@ export interface TechnicianTracking extends Technician {
   /** Réalisées avec une anomalie, spontanées comprises. */
   readonly toCheck: number;
   readonly spontaneous: number;
+  /** Numéros des lots où il est affecté (vide s'il l'est à un secteur entier). */
+  readonly lots: readonly number[];
 }
 
 export interface AttendanceRecord {

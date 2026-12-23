@@ -29,6 +29,7 @@ const tech: TechnicianTracking = {
   late: 0,
   toCheck: 0,
   spontaneous: 0,
+  lots: [],
 };
 
 const activities = [

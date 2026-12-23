@@ -40,7 +40,16 @@ const api: Partial<RealisationApi> = {
     }),
   team: () =>
     of([
-      { ...technician, self: false, planned: 12, done: 10, late: 2, toCheck: 1, spontaneous: 0 },
+      {
+        ...technician,
+        self: false,
+        planned: 12,
+        done: 10,
+        late: 2,
+        toCheck: 1,
+        spontaneous: 0,
+        lots: [],
+      },
     ]),
 };
 
