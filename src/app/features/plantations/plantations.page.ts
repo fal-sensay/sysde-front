@@ -121,10 +121,11 @@ export class PlantationsPage {
     ...this.store.operators().map((o) => ({ value: o, label: o })),
   ]);
 
-  /** Le chef secteur choisit un lot de son secteur ; le chef de département, un lot du secteur qu'il a choisi. */
-  protected readonly showLot = computed(
-    () => this.currentUser.isSectorHead() || this.currentUser.isDepartmentHead(),
-  );
+  /**
+   * Le chef secteur choisit un lot de son secteur ; le chef de département, un lot du secteur qu'il a choisi ;
+   * un technicien (contrôleur de saignée…) un lot parmi ceux qui lui sont affectés (le serveur ne lui renvoie que ceux-là).
+   */
+  protected readonly showLot = computed(() => !this.currentUser.hasGlobalView());
   /** Chef de département : les lots ne sont proposés qu'une fois un secteur choisi. */
   protected readonly lotLocked = computed(
     () => this.currentUser.isDepartmentHead() && this.sector() === ALL,
