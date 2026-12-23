@@ -22,6 +22,7 @@ import { CategoryBreakdownComponent } from './ui/category-breakdown.component';
 import { SectorProgramsComponent } from './ui/sector-programs.component';
 import { SectorLatenessComponent } from './ui/sector-lateness.component';
 import { SectorReviewComponent } from './ui/sector-review.component';
+import { SectorAreasComponent } from './ui/sector-areas.component';
 import { SectorPlantationsComponent } from './ui/sector-plantations.component';
 import { PERIOD_OPTIONS, type PeriodId } from './data/dashboard.models';
 import { DashboardStore } from './state/dashboard.store';
@@ -44,6 +45,7 @@ import { DashboardStore } from './state/dashboard.store';
     CategoryBreakdownComponent,
     SectorLatenessComponent,
     SectorProgramsComponent,
+    SectorAreasComponent,
     SectorPlantationsComponent,
     SectorReviewComponent,
     SkeletonComponent,
