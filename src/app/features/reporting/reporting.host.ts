@@ -6,7 +6,7 @@ import { DepartmentReportingPage } from './department-reporting.page';
 import { NationalReportingPage } from './national-reporting.page';
 import { SectorReportingPage } from './sector-reporting.page';
 
-/** Chef secteur et secrétaire : activités de l'équipe du secteur ; chef de département : comparaison de ses secteurs ; administrateur et superviseur : comparaison des opérateurs.
+/** Chef secteur, secrétaire et contrôleur de saignée (CF et FS de ses lots) : activités de l'équipe ; chef de département : comparaison de ses secteurs ; administrateur et superviseur : comparaison des opérateurs.
  * Sans profil reconnu (déconnexion en cours), aucune page : sinon la vue nationale s'ouvrait un instant et ses appels refusés (401)
  * affichaient « session expirée ». */
 @Component({
@@ -14,7 +14,9 @@ import { SectorReportingPage } from './sector-reporting.page';
   imports: [DepartmentReportingPage, NationalReportingPage, SectorReportingPage],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (currentUser.isSectorHead() || currentUser.isSecretary()) {
+    @if (
+      currentUser.isSectorHead() || currentUser.isSecretary() || currentUser.isTappingController()
+    ) {
       <sysde-sector-reporting-page />
     } @else if (currentUser.isDepartmentHead()) {
       <sysde-department-reporting-page />

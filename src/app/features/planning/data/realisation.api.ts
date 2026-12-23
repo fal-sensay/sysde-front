@@ -106,8 +106,19 @@ export class DemoRealisationApi extends RealisationApi {
     return DEMO_USERS.find((u) => u.email === email);
   }
 
-  /** Les mêmes équipes que le back : le CS sans la secrétaire, elle avec le chef secteur. */
+  /** Les mêmes équipes que le back : le CS sans la secrétaire, elle avec le chef secteur, le CF les CF et FS de son lot. */
   private members(me: User): readonly User[] {
+    if (me.poste === 'CF') {
+      return DEMO_USERS.filter(
+        (u) =>
+          u.id !== me.id &&
+          u.active &&
+          u.operatorId === me.operatorId &&
+          u.sectorId === me.sectorId &&
+          (u.poste === 'CF' || u.poste === 'FS') &&
+          (me.lot === undefined || u.lot === me.lot),
+      );
+    }
     if (me.poste !== 'CS' && me.poste !== 'SE') {
       return [];
     }
@@ -139,15 +150,16 @@ export class DemoRealisationApi extends RealisationApi {
 
   team(year: number): Observable<readonly TechnicianTracking[]> {
     const me = this.me();
-    if (!me || (me.poste !== 'CS' && me.poste !== 'SE')) {
+    if (!me || (me.poste !== 'CS' && me.poste !== 'SE' && me.poste !== 'CF')) {
       return throwError(() => new ApiError(403, "Vous n'avez pas accès à cette ressource."));
     }
-    const team = [...(me.poste === 'CS' ? [me] : []), ...this.members(me)];
+    const team = [...(me.poste === 'CS' || me.poste === 'CF' ? [me] : []), ...this.members(me)];
     return of(
       team.map((u) => ({
         ...demoTechnician(u),
         ...demoSummary(u, year),
         self: u.id === me.id,
+        lots: u.lot === undefined ? [] : [u.lot],
       })),
     ).pipe(delay(LATENCY_MS));
   }

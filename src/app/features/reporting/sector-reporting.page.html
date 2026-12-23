@@ -8,6 +8,16 @@
       [value]="poste()"
       (valueChange)="choosePoste($event)"
     />
+    @if (showLot()) {
+      <ui-period-select
+        label="Lot"
+        icon="layers"
+        [labelled]="true"
+        [options]="lotOptions()"
+        [value]="lot()"
+        (valueChange)="chooseLot($event)"
+      />
+    }
     <ui-period-select
       label="Collaborateur"
       icon="user"
@@ -106,7 +116,7 @@
 
 <ng-template #rowActions let-row>
   <ui-options-menu
-    [items]="menu"
+    [items]="menu()"
     [ariaLabel]="'Options de ' + row.name"
     (chosen)="choose(row, $event)"
   />
