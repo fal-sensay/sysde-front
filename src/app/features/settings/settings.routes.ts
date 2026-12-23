@@ -2,15 +2,32 @@ import { inject } from '@angular/core';
 import type { Routes } from '@angular/router';
 
 import { adminGuard } from '@core/auth/auth.guard';
+import { APP_CONFIG } from '@core/config/app-config';
 import { CurrentUser } from '@core/auth/current-user';
 
+import {
+  DemoPlantationsApi,
+  HttpPlantationsApi,
+  PlantationsApi,
+} from '../plantations/data/plantations.api';
 import { PermissionsStore } from './state/permissions.store';
 import { SettingsStore } from './state/settings.store';
 
 export const SETTINGS_ROUTES: Routes = [
   {
     path: '',
-    providers: [SettingsStore, PermissionsStore],
+    providers: [
+      SettingsStore,
+      PermissionsStore,
+      // Plantations d'une section (rubrique Sections du chef secteur).
+      DemoPlantationsApi,
+      HttpPlantationsApi,
+      {
+        provide: PlantationsApi,
+        useFactory: () =>
+          inject(APP_CONFIG).useDemoData ? inject(DemoPlantationsApi) : inject(HttpPlantationsApi),
+      },
+    ],
     loadComponent: () => import('./shell/settings.page').then((m) => m.SettingsPage),
     children: [
       {

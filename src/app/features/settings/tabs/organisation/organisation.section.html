@@ -1,0 +1,315 @@
+<header class="head">
+  <div>
+    <h2>Sections</h2>
+    <p>Espace de travail d’un moniteur.</p>
+  </div>
+  <div class="actions">
+    <button
+      ui-button
+      variant="secondary"
+      type="button"
+      [loading]="downloading()"
+      (click)="downloadTemplate()"
+    >
+      <ui-icon name="download" /> Modèle CSV des groupes
+    </button>
+    <button
+      ui-button
+      variant="secondary"
+      type="button"
+      [disabled]="importing()"
+      (click)="file.click()"
+    >
+      <ui-icon name="upload" /> Importer des groupes
+    </button>
+    <input
+      #file
+      type="file"
+      class="file"
+      accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      aria-label="Choisir un fichier CSV de groupes"
+      tabindex="-1"
+      (change)="onFile($event)"
+    />
+    <button ui-button variant="primary" type="button" (click)="editSection(null)">
+      <ui-icon name="plus" /> Nouvelle section
+    </button>
+  </div>
+</header>
+
+<sysde-perimeter-note [numbers]="lotNumbers()" />
+
+<div class="summary">
+  <div class="stat">
+    <span class="tile green"><ui-icon name="layers" /></span>
+    <div>
+      <small>Sections</small><strong>{{ summary().sections }}</strong>
+    </div>
+  </div>
+  <div class="stat">
+    <span
+      class="tile"
+      [class.amber]="summary().freeMonitors > 0"
+      [class.green]="summary().freeMonitors === 0"
+      ><ui-icon name="user"
+    /></span>
+    <div>
+      <small>Moniteurs sans section</small><strong>{{ summary().freeMonitors }}</strong>
+    </div>
+  </div>
+  <div class="stat">
+    <span
+      class="tile"
+      [class.red]="summary().unassigned > 0"
+      [class.green]="summary().unassigned === 0"
+      ><ui-icon name="leaf"
+    /></span>
+    <div>
+      <small>Plantations non affectées</small>
+      <strong [class.red]="summary().unassigned > 0">{{ summary().unassigned }}</strong>
+    </div>
+  </div>
+  <div class="stat">
+    <span class="tile violet"><ui-icon name="users" /></span>
+    <div>
+      <small>Groupes de vulgarisation</small><strong>{{ summary().groups }}</strong>
+    </div>
+  </div>
+</div>
+
+@if (views().length === 0 && store.status() !== 'loading') {
+  <ui-card>
+    <div class="blank">
+      <h3>Créez votre première section</h3>
+      <p>
+        Une section est l’espace de travail d’un moniteur : vous y rattachez ses villages, ses
+        groupes de vulgarisation et ses plantations.
+      </p>
+      <button ui-button variant="primary" type="button" (click)="editSection(null)">
+        <ui-icon name="plus" /> Nouvelle section
+      </button>
+    </div>
+  </ui-card>
+} @else {
+  <div class="split">
+    <ui-card class="list-card">
+      <div class="lhead">
+        <h3>Sections</h3>
+        <span class="count"
+          >{{
+            filtering() ? filtered().length + ' sur ' + views().length : views().length
+          }}
+          sections</span
+        >
+      </div>
+
+      <div class="search">
+        <ui-icon name="search" />
+        <input
+          #q
+          class="ui-input"
+          type="search"
+          autocomplete="off"
+          placeholder="Section, moniteur, village…"
+          aria-label="Rechercher une section, un moniteur, un village ou un groupe"
+          [value]="query()"
+          (input)="search($any($event.target).value)"
+          (keydown.enter)="openFirst($event)"
+          (keydown.arrowdown)="openFirst($event)"
+          (keydown.escape)="search(''); q.value = ''"
+        />
+        @if (query()) {
+          <button
+            type="button"
+            class="clr"
+            aria-label="Effacer la recherche"
+            (click)="search(''); q.value = ''; q.focus()"
+          >
+            ×
+          </button>
+        } @else {
+          <kbd aria-hidden="true">/</kbd>
+        }
+      </div>
+
+      <div class="seg" role="group" aria-label="Regrouper les sections">
+        <button type="button" [class.on]="groupBy() === 'lot'" (click)="setGroupBy('lot')">
+          Par lot
+        </button>
+        <button type="button" [class.on]="groupBy() === 'monitor'" (click)="setGroupBy('monitor')">
+          Par moniteur
+        </button>
+      </div>
+
+      <div class="filters">
+        <button type="button" class="f" [class.on]="lot() === null" (click)="setLot(null)">
+          Tous les lots
+        </button>
+        @for (n of lotNumbers(); track n) {
+          <button type="button" class="f" [class.on]="lot() === n" (click)="setLot(n)">
+            Lot {{ n }}
+          </button>
+        }
+        <button
+          type="button"
+          class="f"
+          [class.on]="quick() === 'no-monitor'"
+          (click)="toggleQuick('no-monitor')"
+        >
+          Sans moniteur
+        </button>
+        <button
+          type="button"
+          class="f"
+          [class.on]="quick() === 'no-plantation'"
+          (click)="toggleQuick('no-plantation')"
+        >
+          Sans plantation
+        </button>
+      </div>
+
+      @if (selectedHidden()) {
+        <p class="back">
+          « {{ selected()?.name }} » est affichée à droite mais ne correspond pas à la recherche.
+          <button type="button" class="linklike" (click)="clearFilters()">Revenir</button>
+        </p>
+      }
+
+      @for (bucket of buckets(); track bucket.key) {
+        @if (groupBy() === 'lot') {
+          <h4 class="lot">{{ bucket.label }}</h4>
+        } @else {
+          <div class="mgroup" [class.none]="!bucket.label">
+            <span class="av" [class.none]="!bucket.label">{{ initials(bucket.label) }}</span>
+            <b>{{ bucket.label ?? 'Sans moniteur' }}</b>
+            <small
+              >{{ bucket.sections.length }} section{{ bucket.sections.length > 1 ? 's' : '' }} ·
+              {{ ha(bucket.hectares) }} ha</small
+            >
+          </div>
+        }
+        @for (s of bucket.sections; track s.id) {
+          <button
+            type="button"
+            class="sc"
+            [class.on]="selected()?.id === s.id"
+            [attr.aria-pressed]="selected()?.id === s.id"
+            (click)="select(s.id)"
+          >
+            <span class="top">
+              <span class="name">{{ s.name }}</span>
+              @if (!s.monitorId) {
+                <span class="pill red">Sans moniteur</span>
+              }
+            </span>
+            @if (groupBy() === 'lot') {
+              <span class="mon">
+                <span class="av" [class.none]="!s.monitorName">{{ initials(s.monitorName) }}</span>
+                {{ s.monitorName ?? 'À affecter' }}
+              </span>
+            }
+            @if (reasons(s).length > 0) {
+              <span class="why">
+                @for (r of reasons(s); track r) {
+                  <span>{{ r }}</span>
+                }
+              </span>
+            }
+            <span class="stats">
+              <span
+                ><b>{{ s.groups.length }}</b
+                ><i>groupes</i></span
+              >
+              <span
+                ><b>{{ s.villages.length }}</b
+                ><i>villages</i></span
+              >
+              <span
+                ><b>{{ s.plantations }}</b
+                ><i>plantations</i></span
+              >
+              <span
+                ><b>{{ ha(s.hectares) }}</b
+                ><i>ha</i></span
+              >
+            </span>
+          </button>
+        }
+      }
+
+      @for (m of idleMonitors(); track m.id) {
+        <div class="mgroup">
+          <span class="av">{{ initials(m.lastName + ' ' + m.firstName) }}</span>
+          <b>{{ m.lastName }} {{ m.firstName }}</b>
+          <small>0 section</small>
+        </div>
+        <p class="idle">Aucune section — disponible pour en recevoir une.</p>
+      }
+
+      @if (filtered().length === 0) {
+        <p class="none-found">
+          @if (query().trim()) {
+            Aucune section ne correspond à « {{ query() }} ».
+          } @else {
+            Aucune section pour ces filtres.
+          }
+          <button type="button" class="linklike" (click)="clearFilters()">
+            Effacer la recherche et les filtres
+          </button>
+        </p>
+      }
+
+      @if (paged().total > 0) {
+        <nav class="pager" aria-label="Pagination des sections">
+          <span>{{ paged().from }}–{{ paged().to }} sur {{ paged().total }}</span>
+          <span class="pages">
+            <button
+              type="button"
+              aria-label="Page précédente"
+              [disabled]="paged().page === 1"
+              (click)="page.set(paged().page - 1)"
+            >
+              ‹
+            </button>
+            @for (n of pageNumbers(); track n) {
+              <button
+                type="button"
+                [class.on]="n === paged().page"
+                [attr.aria-current]="n === paged().page ? 'page' : null"
+                (click)="page.set(n)"
+              >
+                {{ n }}
+              </button>
+            }
+            <button
+              type="button"
+              aria-label="Page suivante"
+              [disabled]="paged().page === paged().pages"
+              (click)="page.set(paged().page + 1)"
+            >
+              ›
+            </button>
+          </span>
+        </nav>
+      }
+    </ui-card>
+
+    <ui-card class="detail-card">
+      @if (selected(); as s) {
+        <sysde-section-detail
+          [section]="s"
+          [plantations]="plantations()"
+          [sectorCode]="sectorCode()"
+          [assigning]="assigning()"
+          [villageRefusal]="villageRefusal()"
+          (edit)="editSection(s.id)"
+          (newGroup)="openGroup(s.id, null)"
+          (editGroup)="openGroup(s.id, $event)"
+          (villagesChange)="saveVillages(s.id, $event)"
+          (assign)="assign(s.id, $event)"
+          (unassign)="unassign($event)"
+        />
+      }
+    </ui-card>
+  </div>
+}

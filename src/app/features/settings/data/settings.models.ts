@@ -32,19 +32,30 @@ export interface Lot {
 }
 export type LotInput = Omit<Lot, 'id'>;
 
-/** Donnée de référence : subdivision d'un lot, unité d'affectation d'un moniteur. */
+/**
+ * Donnée de référence : subdivision d'un lot, espace de travail d'un moniteur (un seul moniteur par section et une seule
+ * section par moniteur, règle du profil MO). Elle porte la liste de ses villages.
+ */
 export interface Section {
   readonly id: string;
   readonly lotId: string;
   /** Nom donné par le chef secteur, unique au sein du lot (ex. « A », « Section Nord »). */
   readonly name: string;
   readonly description: string;
+  /** Compte du moniteur responsable ; `null` tant qu'aucun n'est désigné. */
+  readonly monitorId: string | null;
+  /** Villages de la section : un groupe de vulgarisation choisit le sien parmi eux. */
+  readonly villages: readonly string[];
 }
-export type SectionInput = Omit<Section, 'id'>;
+/** `monitorId` absent : le moniteur reste inchangé ; `villages` absent : liste inchangée (remplacée sinon, en bloc). */
+export type SectionInput = Omit<Section, 'id' | 'monitorId' | 'villages'> & {
+  readonly monitorId?: string;
+  readonly villages?: readonly string[];
+};
 
 /**
- * Groupe de vulgarisation : toujours dans une section précise d'un lot, et toujours géré par un
- * moniteur. Le village et le délégué du groupe sont facultatifs.
+ * Groupe de vulgarisation : toujours dans une section précise d'un lot ; son moniteur est celui de sa section. Le village
+ * (parmi ceux de la section) et le délégué du groupe sont facultatifs.
  */
 export interface Group {
   readonly id: string;
@@ -55,10 +66,10 @@ export interface Group {
   readonly village: string;
   /** Délégué du groupe (un planteur), en texte libre. */
   readonly delegate: string;
-  /** Moniteur (utilisateur de poste MO) qui gère le groupe. */
+  /** Moniteur (compte de poste MO) qui gère le groupe : celui de la section, imposé par le serveur. */
   readonly monitorId: string;
 }
-export type GroupInput = Omit<Group, 'id'>;
+export type GroupInput = Omit<Group, 'id' | 'monitorId'> & { readonly monitorId?: string };
 
 export const CONTRACT_YEARS = 3;
 
