@@ -129,6 +129,7 @@ export interface ActivityDto {
 const PERIOD: Readonly<Record<string, FrequencyPeriod>> = {
   ANNEE: 'YEAR',
   SEMESTRE: 'SEMESTER',
+  TRIMESTRE: 'QUARTER',
   MOIS: 'MONTH',
 };
 const UNIT: Readonly<Record<string, FrequencyUnit>> = {
@@ -139,7 +140,7 @@ const UNIT: Readonly<Record<string, FrequencyUnit>> = {
   GROUPE: 'GROUPE',
 };
 
-/** Première fréquence exprimable dans le modèle du front (an, semestre ou mois) ; sinon aucune. */
+/** Première fréquence exprimable dans le modèle du front (an, semestre, trimestre ou mois) ; sinon aucune. */
 function toFrequency(frequencies: readonly FrequencyDto[]): ActivityFrequency | null {
   for (const f of frequencies) {
     const period = f.period ? PERIOD[f.period] : undefined;
@@ -187,6 +188,7 @@ export interface ActivityRequest {
 const PERIOD_OUT: Readonly<Record<FrequencyPeriod, string>> = {
   YEAR: 'ANNEE',
   SEMESTER: 'SEMESTRE',
+  QUARTER: 'TRIMESTRE',
   MONTH: 'MOIS',
 };
 
