@@ -301,6 +301,9 @@ class MemoryCrud<T extends { readonly id: string }, I> implements Crud<T, I> {
   constructor(
     seed: readonly T[],
     private readonly prefix: string,
+    /** Construit l'élément enregistré ; par défaut, l'entrée remplace l'élément (champs absents compris). */
+    private readonly build: (input: I, id: string, previous?: T) => T = (input, id) =>
+      ({ ...input, id }) as unknown as T,
   ) {
     this.items = [...seed];
     this.counter = seed.length;
@@ -312,7 +315,7 @@ class MemoryCrud<T extends { readonly id: string }, I> implements Crud<T, I> {
 
   create(input: I): Observable<T> {
     this.counter += 1;
-    const item = { ...input, id: `${this.prefix}-${this.counter}` } as unknown as T;
+    const item = this.build(input, `${this.prefix}-${this.counter}`);
     this.items.push(item);
     return of(item).pipe(delay(LATENCY_MS));
   }
@@ -322,7 +325,7 @@ class MemoryCrud<T extends { readonly id: string }, I> implements Crud<T, I> {
     if (index < 0) {
       return throwError(() => new ApiError(404, 'La ressource demandée est introuvable.'));
     }
-    const item = { ...input, id } as unknown as T;
+    const item = this.build(input, id, this.items[index]);
     this.items[index] = item;
     return of(item).pipe(delay(LATENCY_MS));
   }
@@ -395,8 +398,23 @@ export class DemoSettingsApi extends SettingsApi {
   readonly eagerUsers = true;
   readonly sectors = new MemoryCrud<Sector, SectorInput>(DEMO_SECTORS, 'sec');
   readonly lots = new MemoryCrud<Lot, LotInput>(DEMO_LOTS, 'lot');
-  readonly sections = new MemoryCrud<Section, SectionInput>(DEMO_SECTIONS, 'sc');
-  readonly groups = new MemoryCrud<Group, GroupInput>(DEMO_GROUPS, 'gr');
+  readonly sections = new MemoryCrud<Section, SectionInput>(
+    DEMO_SECTIONS,
+    'sc',
+    (input, id, previous) => ({
+      id,
+      lotId: input.lotId,
+      name: input.name,
+      description: input.description,
+      monitorId: input.monitorId ?? previous?.monitorId ?? null,
+      villages: input.villages ?? previous?.villages ?? [],
+    }),
+  );
+  readonly groups = new MemoryCrud<Group, GroupInput>(DEMO_GROUPS, 'gr', (input, id, previous) => ({
+    ...input,
+    id,
+    monitorId: input.monitorId ?? previous?.monitorId ?? '',
+  }));
   readonly activities = new MemoryCrud<Activity, ActivityInput>(DEMO_ACTIVITIES, 'ac');
   readonly permissions = new MemoryPermissions();
 }

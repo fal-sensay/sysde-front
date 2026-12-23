@@ -2,23 +2,21 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { CurrentUser } from '@core/auth/current-user';
 
-import { GroupsSection } from './groups.section';
-import { SectionsSection } from './sections.section';
+import { OrganisationSection } from './organisation/organisation.section';
 import { SectorsLotsSection } from './sectors-lots.section';
 
-type ReferenceSection = 'sectors' | 'sections' | 'groups';
+type ReferenceSection = 'sectors' | 'sections';
 
 /** Sections de données de référence ; d'autres s'ajouteront ici au fil des besoins. */
 const SECTIONS: readonly { readonly id: ReferenceSection; readonly label: string }[] = [
   { id: 'sectors', label: 'Secteurs et lots' },
   { id: 'sections', label: 'Sections' },
-  { id: 'groups', label: 'Groupes' },
 ];
 
-/** Données d'origine du programme : secteurs, lots, sections… (le chef secteur : sections et groupes). */
+/** Données d'origine du programme : secteurs et lots (administrateur) ; sections, avec villages, groupes et plantations (chef secteur). */
 @Component({
   selector: 'sysde-references-tab',
-  imports: [SectorsLotsSection, SectionsSection, GroupsSection],
+  imports: [SectorsLotsSection, OrganisationSection],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (sections().length > 1) {
@@ -43,10 +41,7 @@ const SECTIONS: readonly { readonly id: ReferenceSection; readonly label: string
         <sysde-sectors-lots-section />
       }
       @case ('sections') {
-        <sysde-sections-section />
-      }
-      @case ('groups') {
-        <sysde-groups-section />
+        <sysde-organisation-section />
       }
     }
   `,
@@ -97,7 +92,7 @@ export class ReferencesTab {
   protected readonly sections = computed(() =>
     this.currentUser.isAdministrator()
       ? SECTIONS.filter((s) => s.id === 'sectors')
-      : SECTIONS.filter((s) => s.id === 'sections' || s.id === 'groups'),
+      : SECTIONS.filter((s) => s.id === 'sections'),
   );
   protected readonly active = signal<ReferenceSection>(
     this.currentUser.isAdministrator() ? 'sectors' : 'sections',

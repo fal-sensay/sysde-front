@@ -214,8 +214,15 @@ describe('matricule, lot et section des collaborateurs', () => {
 
 describe('findSectionNameConflict', () => {
   const sections = [
-    { id: 's1', lotId: 'lot-1', name: 'Section Nord', description: '' },
-    { id: 's2', lotId: 'lot-2', name: 'A', description: '' },
+    {
+      id: 's1',
+      lotId: 'lot-1',
+      name: 'Section Nord',
+      description: '',
+      monitorId: null,
+      villages: [],
+    },
+    { id: 's2', lotId: 'lot-2', name: 'A', description: '', monitorId: null, villages: [] },
   ];
 
   it('refuse un nom déjà pris dans le même lot, sans tenir compte de la casse ni des espaces', () => {

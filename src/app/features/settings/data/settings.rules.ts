@@ -298,7 +298,8 @@ export function monitorOfSection(
   );
 }
 
-function normalizeLabel(value: string): string {
+/** Texte comparable : casse, accents et espaces multiples ignorés. */
+export function normalizeLabel(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
@@ -335,4 +336,38 @@ export function logoError(file: { readonly type: string; readonly size: number }
     return 'Choisissez une image PNG ou JPEG.';
   }
   return file.size > LOGO_MAX_BYTES ? 'Le logo dépasse 1 Mo.' : '';
+}
+
+/**
+ * Moniteurs que le chef secteur peut désigner pour une section : comptes MO actifs de l'opérateur, du secteur (ou sans
+ * secteur encore), qui ne sont pas déjà responsables d'une autre section. Le moniteur actuel de la section reste proposé.
+ */
+export function freeMonitors(
+  users: readonly User[],
+  sections: readonly Section[],
+  sectorId: string,
+  operatorId: string,
+  currentSectionId?: string,
+): readonly User[] {
+  const busy = new Set(
+    sections.filter((s) => s.monitorId && s.id !== currentSectionId).map((s) => s.monitorId),
+  );
+  return users
+    .filter(
+      (u) =>
+        u.poste === 'MO' &&
+        u.active &&
+        u.operatorId === operatorId &&
+        (!u.sectorId || u.sectorId === sectorId) &&
+        !busy.has(u.id),
+    )
+    .sort((a, b) =>
+      `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'fr'),
+    );
+}
+
+/** Village déjà présent dans la liste (casse et accents ignorés), à ajouter à une section. */
+export function hasVillage(villages: readonly string[], candidate: string): boolean {
+  const wanted = normalizeLabel(candidate);
+  return villages.some((v) => normalizeLabel(v) === wanted);
 }

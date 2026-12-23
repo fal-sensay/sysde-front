@@ -1,14 +1,7 @@
 import type { Group, GroupInput, Lot, Section, User } from './settings.models';
 
 /** Colonnes du fichier d'import des groupes, dans l'ordre du modèle. */
-export const GROUP_TEMPLATE_HEADER = [
-  'Lot',
-  'Section',
-  'Groupe',
-  'Village',
-  'Délégué',
-  'Matricule du moniteur',
-] as const;
+export const GROUP_TEMPLATE_HEADER = ['Lot', 'Section', 'Groupe', 'Village', 'Délégué'] as const;
 
 const MAX_NAME = 50;
 const MAX_TEXT = 80;
@@ -49,8 +42,9 @@ function lotNumberOf(text: string): number | null {
 }
 
 /**
- * Lit un fichier de groupes de vulgarisation : lot, section (existante dans ce lot), nom du groupe, village et délégué
- * facultatifs, matricule du moniteur (actif, du secteur). Une ligne en erreur n'empêche pas d'enregistrer les autres.
+ * Lit un fichier de groupes de vulgarisation : lot, section (existante dans ce lot, avec un moniteur), nom du groupe,
+ * village (parmi ceux de la section) et délégué facultatifs. Le moniteur du groupe est celui de sa section ; une colonne
+ * « Matricule du moniteur » d'un ancien modèle est ignorée. Une ligne en erreur n'empêche pas d'enregistrer les autres.
  */
 export function parseGroupRows(
   rows: readonly (readonly unknown[])[],
@@ -71,18 +65,15 @@ export function parseGroupRows(
   const nameCol = col('groupe', 'nom du groupe');
   const villageCol = col('village');
   const delegateCol = col('delegue', 'delegue du groupe');
-  const monitorCol = col('matricule du moniteur', 'matricule', 'moniteur');
-  if (lotCol < 0 || sectionCol < 0 || nameCol < 0 || monitorCol < 0) {
+  if (lotCol < 0 || sectionCol < 0 || nameCol < 0) {
     return {
       ...empty,
       fileError:
-        'Les colonnes « Lot », « Section », « Groupe » et « Matricule du moniteur » sont introuvables sur la première ligne.',
+        'Les colonnes « Lot », « Section » et « Groupe » sont introuvables sur la première ligne.',
     };
   }
 
-  const monitorByMatricule = new Map(
-    monitors.filter((m) => m.matricule).map((m) => [normalize(m.matricule!), m]),
-  );
+  const monitorById = new Map(monitors.map((m) => [m.id, m]));
   const taken = new Set(groups.map((g) => `${g.sectionId}|${normalize(g.name)}`));
   const inFile = new Set<string>();
   const ready: GroupImportItem[] = [];
@@ -92,15 +83,14 @@ export function parseGroupRows(
   body.forEach((cells, index) => {
     const row = index + 2;
     const text = (c: number) => (c < 0 ? '' : cellText(cells[c]));
-    const [lotText, sectionText, name, village, delegate, matricule] = [
+    const [lotText, sectionText, name, village, delegate] = [
       text(lotCol),
       text(sectionCol),
       text(nameCol),
       text(villageCol),
       text(delegateCol),
-      text(monitorCol),
     ];
-    if (![lotText, sectionText, name, village, delegate, matricule].some(Boolean)) {
+    if (![lotText, sectionText, name, village, delegate].some(Boolean)) {
       return;
     }
     const fail = (message: string): void => {
@@ -135,15 +125,18 @@ export function parseGroupRows(
     if (village.length > MAX_TEXT || delegate.length > MAX_TEXT) {
       return fail(`Le village et le délégué sont limités à ${MAX_TEXT} caractères.`);
     }
-    if (!matricule) {
-      return fail('Le matricule du moniteur n’est pas indiqué.');
+    if (!section.monitorId) {
+      return fail(`La section « ${section.name} » n’a pas de moniteur : désignez-en un d’abord.`);
     }
-    const monitor = monitorByMatricule.get(normalize(matricule));
-    if (!monitor) {
+    const matched = village
+      ? section.villages.find((v) => normalize(v) === normalize(village))
+      : undefined;
+    if (village && !matched) {
       return fail(
-        `Moniteur « ${matricule} » introuvable parmi les moniteurs actifs de votre secteur.`,
+        `Le village « ${village} » n’est pas un village de la section « ${section.name} » : ajoutez-le d’abord à la section.`,
       );
     }
+    const monitor = monitorById.get(section.monitorId);
     const key = `${section.id}|${normalize(name)}`;
     if (taken.has(key)) {
       existing += 1;
@@ -157,14 +150,14 @@ export function parseGroupRows(
       row,
       lotNumber: number,
       sectionName: section.name,
-      monitorName: `${monitor.lastName} ${monitor.firstName}`,
+      monitorName: monitor ? `${monitor.lastName} ${monitor.firstName}` : 'Moniteur de la section',
       input: {
         lotId: lot.id,
         sectionId: section.id,
         name: name.replace(/\s+/g, ' '),
-        village,
+        village: matched ?? '',
         delegate,
-        monitorId: monitor.id,
+        monitorId: section.monitorId,
       },
     });
   });
