@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 import { CHART_COLOR_VAR, type ChartTone } from '@shared/models/tone';
 import { formatInteger, formatPercentRounded } from '@shared/util/format';
@@ -22,23 +22,36 @@ const GAP = 3;
     <figure class="figure">
       <svg viewBox="0 0 140 140" role="img" [attr.aria-label]="ariaLabel()" focusable="false">
         <circle class="track" cx="70" cy="70" [attr.r]="radius" />
-        @for (arc of arcs(); track arc.name) {
+        @for (arc of drawnArcs(); track arc.name) {
           <circle
             class="arc"
             cx="70"
             cy="70"
             [attr.r]="radius"
+            [class.on]="active() === arc.name"
+            [class.dim]="active() !== null && active() !== arc.name"
             [attr.stroke]="arc.color"
             [attr.stroke-dasharray]="arc.dash"
             [attr.stroke-dashoffset]="arc.offset"
+            (mouseenter)="active.set(arc.name)"
+            (mouseleave)="active.set(null)"
           />
         }
-        <text class="total" x="70" y="68" text-anchor="middle">{{ totalLabel() }}</text>
-        <text class="caption" x="70" y="86" text-anchor="middle">{{ caption() }}</text>
+        <text class="total" x="70" y="68" text-anchor="middle">
+          {{ activeArc()?.share ?? totalLabel() }}
+        </text>
+        <text class="caption" x="70" y="86" text-anchor="middle">
+          {{ activeArc()?.name ?? caption() }}
+        </text>
       </svg>
       <figcaption class="legend">
         @for (arc of arcs(); track arc.name) {
-          <p class="row">
+          <p
+            class="row"
+            [class.on]="active() === arc.name"
+            (mouseenter)="active.set(arc.name)"
+            (mouseleave)="active.set(null)"
+          >
             <span class="swatch" [style.background]="arc.color"></span>
             <span class="name">{{ arc.name }}</span>
             <strong>{{ arc.share }}</strong>
@@ -55,9 +68,16 @@ export class DonutComponent {
   readonly caption = input('Total');
 
   protected readonly radius = RADIUS;
+  /** Part survolée (anneau ou légende) : elle s'épaissit, les autres s'estompent, le centre indique sa part. */
+  protected readonly active = signal<string | null>(null);
 
   private readonly total = computed(() => this.slices().reduce((sum, s) => sum + s.value, 0));
   protected readonly totalLabel = computed(() => formatInteger(this.total()));
+
+  protected readonly activeArc = computed(() => this.arcs().find((a) => a.name === this.active()));
+
+  /** Une part vide ne se dessine pas (le bout arrondi laisserait un point). */
+  protected readonly drawnArcs = computed(() => this.arcs().filter((a) => a.drawn));
 
   protected readonly arcs = computed(() => {
     const total = this.total();
@@ -70,6 +90,7 @@ export class DonutComponent {
         color: CHART_COLOR_VAR[slice.tone],
         dash: `${length} ${CIRCUMFERENCE - length}`,
         offset: -consumed,
+        drawn: fraction > 0,
         share: formatPercentRounded(fraction),
       };
       consumed += fraction * CIRCUMFERENCE;

@@ -77,6 +77,15 @@ import type { LateRow } from '../data/dashboard.sector';
       color: var(--ink-700);
     }
 
+    // Au survol de la ligne, la barre s'épaissit en douceur.
+    .bar {
+      transition: transform 0.25s var(--ease);
+    }
+
+    li:hover .bar {
+      transform: scaleY(1.4);
+    }
+
     .bar {
       height: 14px;
       overflow: hidden;
@@ -98,6 +107,11 @@ import type { LateRow } from '../data/dashboard.sector';
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .bar,
+      .bar i {
+        transition: none;
+      }
+
       li,
       .bar i {
         animation: none;
