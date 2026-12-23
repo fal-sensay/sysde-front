@@ -226,16 +226,12 @@
     @if (store.profile().id === 'operateur') {
       <ui-card
         heading="Plantations par secteur"
-        subheading="Superficie par secteur de votre opérateur (ha)"
+        subheading="Superficie en hectares et part géolocalisée"
       >
         <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
-          >Voir tout</a
+          >Voir les plantations</a
         >
-        <sysde-sector-plantations
-          [lots]="store.sectorAreas()"
-          [totals]="store.sectorAreaTotals()"
-          emptyText="Aucune plantation à afficher pour votre opérateur."
-        />
+        <sysde-sector-areas [sectors]="store.sectorAreas()" [totals]="store.sectorAreaTotals()" />
       </ui-card>
     }
   }
