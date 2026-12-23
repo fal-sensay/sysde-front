@@ -24,6 +24,8 @@ import {
 
 export interface SectorPdfMeta {
   /** « Secteur 01 · DABOU ». */
+  /** Titre du document ; « Reporting du secteur » par défaut (« Reporting du lot » pour le contrôleur de saignée). */
+  readonly title?: string;
   readonly sector: string;
   /** Acronyme de l'opérateur. */
   readonly operator: string;
@@ -188,7 +190,8 @@ export function buildSectorPdf(
   meta: SectorPdfMeta,
   fonts?: PdfFonts,
 ): Uint8Array {
-  const doc = new PdfDocument(`Reporting du secteur — ${meta.sector} — ${meta.year}`, fonts);
+  const title = meta.title ?? 'Reporting du secteur';
+  const doc = new PdfDocument(`${title} — ${meta.sector} — ${meta.year}`, fonts);
   const pages: PdfPage[] = [];
   const newPage = (first: boolean): PdfPage => {
     const page = doc.addPage(PAGE_W, PAGE_H);
@@ -196,13 +199,13 @@ export function buildSectorPdf(
     if (first) {
       pageHeader(
         page,
-        'Reporting du secteur',
+        title,
         `${meta.sector} — ${meta.scope}`,
         `Planning ${meta.year} · ${meta.operator}`,
       );
     } else {
       page.rect(0, 0, PAGE_W, 44, { fill: BRAND });
-      page.text(MARGIN, 28, `Reporting du secteur — ${meta.sector} (suite)`, {
+      page.text(MARGIN, 28, `${title} — ${meta.sector} (suite)`, {
         size: 11,
         bold: true,
         color: '#ffffff',
