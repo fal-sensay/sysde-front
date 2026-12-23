@@ -166,6 +166,14 @@
         >
           Sans plantation
         </button>
+        <button
+          type="button"
+          class="f"
+          [class.on]="quick() === 'no-section'"
+          (click)="toggleQuick('no-section')"
+        >
+          Sans section
+        </button>
       </div>
 
       @if (selectedHidden()) {
@@ -246,9 +254,11 @@
         <p class="idle">Aucune section — disponible pour en recevoir une.</p>
       }
 
-      @if (filtered().length === 0) {
+      @if (filtered().length === 0 && idleMonitors().length === 0) {
         <p class="none-found">
-          @if (query().trim()) {
+          @if (quick() === 'no-section') {
+            Tous les moniteurs ont une section.
+          } @else if (query().trim()) {
             Aucune section ne correspond à « {{ query() }} ».
           } @else {
             Aucune section pour ces filtres.
