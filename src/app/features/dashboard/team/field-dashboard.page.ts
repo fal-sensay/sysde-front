@@ -73,20 +73,69 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-page-header [title]="profile().title" [subtitle]="profile().subtitle">
-      <a ui-button variant="primary" routerLink="/planning">
-        <ui-icon name="calendar" />
-        Mon planning
-      </a>
-    </ui-page-header>
+    <div class="top">
+      <ui-page-header [title]="profile().title" [subtitle]="profile().subtitle">
+        <a ui-button variant="primary" routerLink="/planning">
+          <ui-icon name="calendar" />
+          Mon planning
+        </a>
+      </ui-page-header>
+      @switch (store.status()) {
+        @case ('loading') {
+          <div class="kpis" aria-busy="true" aria-label="Chargement des indicateurs">
+            @for (i of skeletons; track i) {
+              <ui-card><ui-skeleton height="112px" /></ui-card>
+            }
+          </div>
+        }
+        @case ('ready') {
+          <section class="kpis" aria-label="Indicateurs clés">
+            @if (ownKpiViews().length > 0) {
+              @for (kpi of ownKpiViews(); track kpi.id) {
+                <ui-kpi-card
+                  [label]="kpi.label"
+                  [value]="kpi.value"
+                  [delta]="kpi.delta"
+                  [icon]="kpi.icon"
+                  [tone]="kpi.tone"
+                  [trend]="kpi.trend"
+                  [hint]="kpi.hint"
+                />
+              }
+            } @else {
+              <ui-kpi-card
+                label="Statut du planning"
+                [value]="status().label"
+                icon="clipboard"
+                [tone]="status().tone"
+                [hint]="'Planning ' + store.year()"
+              />
+              <ui-kpi-card
+                label="Activités ce mois-ci"
+                [value]="'' + monthLines().length"
+                icon="calendar"
+                [hint]="monthHint()"
+              />
+              <ui-kpi-card
+                label="Prochaine activité"
+                [value]="nextValue()"
+                icon="clock"
+                [hint]="nextHint()"
+              />
+              <ui-kpi-card
+                label="Objectifs annuels"
+                [value]="rateValue()"
+                icon="chart"
+                [hint]="rateHint()"
+              />
+            }
+          </section>
+        }
+      }
+    </div>
 
     @switch (store.status()) {
       @case ('loading') {
-        <div class="kpis" aria-busy="true" aria-label="Chargement des indicateurs">
-          @for (i of skeletons; track i) {
-            <ui-card><ui-skeleton height="112px" /></ui-card>
-          }
-        </div>
         <div class="lower">
           <ui-card><ui-skeleton height="340px" /></ui-card>
           <ui-card><ui-skeleton height="340px" /></ui-card>
@@ -108,48 +157,6 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
         </ui-card>
       }
       @case ('ready') {
-        <section class="kpis" aria-label="Indicateurs clés">
-          @if (ownKpiViews().length > 0) {
-            @for (kpi of ownKpiViews(); track kpi.id) {
-              <ui-kpi-card
-                [label]="kpi.label"
-                [value]="kpi.value"
-                [delta]="kpi.delta"
-                [icon]="kpi.icon"
-                [tone]="kpi.tone"
-                [trend]="kpi.trend"
-                [hint]="kpi.hint"
-              />
-            }
-          } @else {
-            <ui-kpi-card
-              label="Statut du planning"
-              [value]="status().label"
-              icon="clipboard"
-              [tone]="status().tone"
-              [hint]="'Planning ' + store.year()"
-            />
-            <ui-kpi-card
-              label="Activités ce mois-ci"
-              [value]="'' + monthLines().length"
-              icon="calendar"
-              [hint]="monthHint()"
-            />
-            <ui-kpi-card
-              label="Prochaine activité"
-              [value]="nextValue()"
-              icon="clock"
-              [hint]="nextHint()"
-            />
-            <ui-kpi-card
-              label="Objectifs annuels"
-              [value]="rateValue()"
-              icon="chart"
-              [hint]="rateHint()"
-            />
-          }
-        </section>
-
         <div class="lower">
           <ui-card [heading]="chartHeading()" [subheading]="chartSubheading()">
             <ui-area-chart
@@ -242,6 +249,25 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
   `,
   styleUrl: '../dashboard.page.scss',
   styles: `
+    // Large écran : le titre et les indicateurs restent figés sous la barre d'outils quand on défile ; le fond opaque
+    // cache ce qui passe dessous, et la marge négative garde l'espacement d'origine.
+    .top {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    @media (min-width: 1181px) {
+      .top {
+        position: sticky;
+        top: var(--app-bar-height, 63px);
+        z-index: 10;
+        margin-block: -12px;
+        padding-block: 12px;
+        background: var(--canvas);
+      }
+    }
+
     .rules {
       display: grid;
       gap: 10px;
