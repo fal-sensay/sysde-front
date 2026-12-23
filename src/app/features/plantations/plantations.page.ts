@@ -357,6 +357,11 @@ export class PlantationsPage {
     }));
   });
   protected readonly radius = RADIUS;
+  /** État survolé (anneau ou légende) : il s'épaissit, les autres s'estompent, le centre indique son effectif. */
+  protected readonly activeStage = signal<string | null>(null);
+  protected readonly hoveredStage = computed(
+    () => this.stages().find((s) => s.label === this.activeStage()) ?? null,
+  );
   protected readonly stageArcs = computed(() => {
     const total = this.rows().length;
     let consumed = 0;

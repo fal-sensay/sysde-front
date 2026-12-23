@@ -152,6 +152,15 @@ const LABEL: Readonly<Record<RateTone, string>> = {
       min-width: 190px;
     }
 
+    // Au survol de la ligne, la barre s'épaissit en douceur.
+    .bar {
+      transition: transform 0.25s var(--ease);
+    }
+
+    tr:hover .bar {
+      transform: scaleY(1.4);
+    }
+
     .bar {
       flex: 1;
       height: 12px;
@@ -190,6 +199,11 @@ const LABEL: Readonly<Record<RateTone, string>> = {
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .bar,
+      .bar i {
+        transition: none;
+      }
+
       tbody tr,
       .bar i {
         animation: none;

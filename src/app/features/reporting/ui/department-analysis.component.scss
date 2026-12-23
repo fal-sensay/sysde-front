@@ -132,6 +132,21 @@
   stroke-width: 16;
 }
 
+.ring__arc {
+  cursor: pointer;
+  transition:
+    stroke-width 0.25s var(--ease),
+    opacity 0.25s var(--ease);
+
+  &.on {
+    stroke-width: 20;
+  }
+
+  &.dim {
+    opacity: 0.4;
+  }
+}
+
 .ring__track {
   stroke: var(--line);
 }
@@ -139,6 +154,7 @@
 .ring__center {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -374,6 +390,7 @@
 
 .bar {
   display: block;
+  transition: transform 0.25s var(--ease);
   height: 12px;
   overflow: hidden;
   border-radius: 999px;
@@ -593,6 +610,10 @@
   }
 }
 
+.lots li:hover .bar {
+  transform: scaleY(1.4);
+}
+
 .bar__fill {
   transform-origin: left;
   animation: bar-fill 0.8s var(--ease) 0.8s backwards;
@@ -630,6 +651,7 @@
   .family,
   .family .seg,
   .posts .seg,
+  .bar,
   .bar__fill,
   .lots li,
   .posts tbody tr {

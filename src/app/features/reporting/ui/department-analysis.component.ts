@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { CardComponent } from '@shared/ui/card/card.component';
 import { IconTileComponent } from '@shared/ui/icon-tile/icon-tile.component';
@@ -116,6 +116,12 @@ export class DepartmentAnalysisComponent {
       },
     ] as const;
   });
+
+  /** Part survolée (anneau ou légende) : elle s'épaissit, les autres s'estompent, le centre indique sa part. */
+  protected readonly active = signal<string | null>(null);
+  protected readonly hovered = computed(
+    () => this.legend().find((r) => r.id === this.active()) ?? null,
+  );
 
   protected readonly arcs = computed(() => {
     const { total } = this.view();

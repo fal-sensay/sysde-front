@@ -35,8 +35,16 @@ import type { LotArea } from '../data/dashboard.plantations';
                 ' ha de jeunes plantations'
               "
             >
-              <i class="tapping" [style.width.%]="share(row.tapping)"></i>
-              <i class="young" [style.width.%]="share(row.young)"></i>
+              <i
+                class="tapping"
+                [style.width.%]="share(row.tapping)"
+                [attr.title]="'En saignée : ' + format(row.tapping) + ' ha'"
+              ></i>
+              <i
+                class="young"
+                [style.width.%]="share(row.young)"
+                [attr.title]="'Jeunes plantations : ' + format(row.young) + ' ha'"
+              ></i>
             </span>
             <strong class="total">{{ format(row.total) }}</strong>
           </li>
@@ -116,6 +124,23 @@ import type { LotArea } from '../data/dashboard.plantations';
       color: var(--ink-500);
     }
 
+    // Au survol de la ligne, la barre s'épaissit en douceur.
+    .bar {
+      transition: transform 0.25s var(--ease);
+    }
+
+    li:hover .bar {
+      transform: scaleY(1.4);
+    }
+
+    .bar:hover i:not(:hover) {
+      opacity: 0.4;
+    }
+
+    .bar i {
+      transition: opacity 0.25s var(--ease);
+    }
+
     .bar {
       display: flex;
       height: 14px;
@@ -187,6 +212,11 @@ import type { LotArea } from '../data/dashboard.plantations';
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .bar,
+      .bar i {
+        transition: none;
+      }
+
       li,
       .bar i,
       .foot {

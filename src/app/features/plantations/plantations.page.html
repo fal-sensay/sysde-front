@@ -108,20 +108,33 @@
                 cx="70"
                 cy="70"
                 [attr.r]="radius"
+                [class.on]="activeStage() === arc.label"
+                [class.dim]="activeStage() !== null && activeStage() !== arc.label"
                 [attr.stroke]="arc.color"
                 [attr.stroke-dasharray]="arc.dash"
                 [attr.stroke-dashoffset]="arc.offset"
+                (mouseenter)="activeStage.set(arc.label)"
+                (mouseleave)="activeStage.set(null)"
               />
             }
           </svg>
           <div class="ring__center">
-            <strong class="num">{{ rows().length }}</strong>
-            <span>plantation{{ rows().length > 1 ? 's' : '' }}</span>
+            @if (hoveredStage(); as s) {
+              <strong class="num">{{ s.count }}</strong>
+              <span>{{ s.label }}</span>
+            } @else {
+              <strong class="num">{{ rows().length }}</strong>
+              <span>plantation{{ rows().length > 1 ? 's' : '' }}</span>
+            }
           </div>
         </div>
         <ul class="legend">
           @for (s of stages(); track s.label) {
-            <li>
+            <li
+              [class.on]="activeStage() === s.label"
+              (mouseenter)="activeStage.set(s.label)"
+              (mouseleave)="activeStage.set(null)"
+            >
               <span class="dot" [style.background]="s.color"></span>
               <span class="legend__name">{{ s.label }}</span>
               <span class="num">{{ s.text }}</span>

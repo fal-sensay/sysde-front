@@ -37,20 +37,33 @@
                 cx="70"
                 cy="70"
                 [attr.r]="radius"
+                [class.on]="active() === arc.id"
+                [class.dim]="active() !== null && active() !== arc.id"
                 [attr.stroke]="arc.color"
                 [attr.stroke-dasharray]="arc.dash"
                 [attr.stroke-dashoffset]="arc.offset"
+                (mouseenter)="active.set(arc.id)"
+                (mouseleave)="active.set(null)"
               />
             }
           </svg>
           <div class="ring__center">
-            <strong class="num">{{ rateText() }}</strong>
-            <span>réalisé</span>
+            @if (hovered(); as row) {
+              <strong class="num">{{ row.percent }} %</strong>
+              <span>{{ row.label.toLowerCase() }}</span>
+            } @else {
+              <strong class="num">{{ rateText() }}</strong>
+              <span>réalisé</span>
+            }
           </div>
         </div>
         <ul class="legend">
           @for (row of legend(); track row.id) {
-            <li>
+            <li
+              [class.on]="active() === row.id"
+              (mouseenter)="active.set(row.id)"
+              (mouseleave)="active.set(null)"
+            >
               <span class="dot" [style.background]="row.color"></span>
               <span class="legend__name">{{ row.label }}</span>
               <span class="num">{{ row.count }} · {{ row.percent }} %</span>

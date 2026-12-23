@@ -26,6 +26,24 @@ svg {
   fill: none;
   stroke-width: 14;
   stroke-linecap: round;
+  cursor: pointer;
+  transition:
+    stroke-width 0.25s var(--ease),
+    opacity 0.25s var(--ease);
+
+  &.on {
+    stroke-width: 18;
+  }
+
+  &.dim {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arc {
+    transition: none;
+  }
 }
 
 .total,
@@ -50,6 +68,10 @@ svg {
   display: grid;
   gap: 10px;
   width: 100%;
+}
+
+.row.on {
+  font-weight: 600;
 }
 
 .row {

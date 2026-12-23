@@ -237,6 +237,25 @@
   stroke-width: 16;
 }
 
+.ring__arc {
+  cursor: pointer;
+  transition:
+    stroke-width 0.25s var(--ease),
+    opacity 0.25s var(--ease);
+
+  &.on {
+    stroke-width: 20;
+  }
+
+  &.dim {
+    opacity: 0.4;
+  }
+}
+
+.legend li.on {
+  font-weight: 600;
+}
+
 .ring__track {
   stroke: var(--line);
 }
@@ -244,6 +263,7 @@
 .ring__center {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
