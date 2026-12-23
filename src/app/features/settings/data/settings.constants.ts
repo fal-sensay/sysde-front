@@ -73,6 +73,7 @@ export const FREQUENCY_PERIODS: readonly {
 }[] = [
   { code: 'YEAR', label: 'Par an', word: 'an', perYear: 1 },
   { code: 'SEMESTER', label: 'Par semestre', word: 'semestre', perYear: 2 },
+  { code: 'QUARTER', label: 'Par trimestre', word: 'trimestre', perYear: 4 },
   { code: 'MONTH', label: 'Par mois', word: 'mois', perYear: 12 },
 ];
 

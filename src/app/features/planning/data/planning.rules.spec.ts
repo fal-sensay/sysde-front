@@ -232,7 +232,7 @@ describe('parsePlanRows', () => {
 
 const every = (
   count: number,
-  period: 'YEAR' | 'SEMESTER' | 'MONTH',
+  period: 'YEAR' | 'SEMESTER' | 'QUARTER' | 'MONTH',
   unit: 'PLANTATION' | 'SAIGNEUR' | 'MONITEUR' | 'GROUPE' | null = null,
 ) => ({ count, period, unit });
 
@@ -329,11 +329,13 @@ describe('checkFrequency', () => {
       '1 par mois et par saigneur',
     );
     expect(frequencyLabel({ frequency: every(1, 'SEMESTER') })).toBe('1 par semestre');
+    expect(frequencyLabel({ frequency: every(1, 'QUARTER') })).toBe('1 par trimestre');
   });
 
   it('déduit le total annuel quand la fréquence ne dépend pas d’une unité', () => {
     expect(annualTotal(every(1, 'MONTH'))).toBe(12);
     expect(annualTotal(every(1, 'SEMESTER'))).toBe(2);
+    expect(annualTotal(every(1, 'QUARTER'))).toBe(4);
     expect(annualTotal(every(4, 'YEAR'))).toBe(4);
     expect(annualTotal(every(3, 'YEAR', 'PLANTATION'))).toBeNull();
     expect(annualTotal(null)).toBeNull();
@@ -355,6 +357,20 @@ describe('checkFrequency', () => {
     expect(missing.warnings).toEqual(['0 séance programmée en avril pour 1 séance attendue.']);
     const double = checkFrequency(monthly, [...all, session('2026-06-20')]);
     expect(double.issues[0]).toContain('2 séances programmées en juin pour 1 séance attendue');
+  });
+
+  it('contrôle une séance par trimestre', () => {
+    const quarter = { frequency: every(1, 'QUARTER'), durationDays: 1 };
+    const four = [
+      session('2026-02-02'),
+      session('2026-05-04'),
+      session('2026-08-03'),
+      session('2026-11-02'),
+    ];
+    expect(checkFrequency(quarter, four).ok).toBe(true);
+    const check = checkFrequency(quarter, four.slice(0, 3));
+    expect(check.ok).toBe(false);
+    expect(check.issues.join(' ')).toContain('au 4e trimestre');
   });
 
   it('contrôle une séance par semestre', () => {

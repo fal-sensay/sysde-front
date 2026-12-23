@@ -111,11 +111,21 @@ describe('toActivityRows', () => {
     expect(rows[0]?.frequency).toEqual({ count: 2, period: 'YEAR', unit: 'LOT' });
   });
 
-  it('ignore les périodes que le front ne sait pas exprimer (trimestre, semaine)', () => {
+  it('lit la fréquence par trimestre', () => {
     const rows = toActivityRows([
       {
         ...activity,
         profiles: [{ profile: 'MO', frequencies: [{ count: 1, period: 'TRIMESTRE' }] }],
+      },
+    ]);
+    expect(rows[0]?.frequency).toEqual({ count: 1, period: 'QUARTER', unit: null });
+  });
+
+  it('ignore les périodes que le front ne sait pas exprimer (semaine)', () => {
+    const rows = toActivityRows([
+      {
+        ...activity,
+        profiles: [{ profile: 'MO', frequencies: [{ count: 1, period: 'SEMAINE' }] }],
       },
     ]);
     expect(rows[0]?.frequency).toBeNull();

@@ -242,6 +242,13 @@ function periodsOf(period: FrequencyPeriod): { label: string; months: readonly n
         { label: 'au 1er semestre', months: [1, 2, 3, 4, 5, 6] },
         { label: 'au 2e semestre', months: [7, 8, 9, 10, 11, 12] },
       ];
+    case 'QUARTER':
+      return [
+        { label: 'au 1er trimestre', months: [1, 2, 3] },
+        { label: 'au 2e trimestre', months: [4, 5, 6] },
+        { label: 'au 3e trimestre', months: [7, 8, 9] },
+        { label: 'au 4e trimestre', months: [10, 11, 12] },
+      ];
     case 'MONTH':
       return MONTH_NAMES.map((name, i) => ({
         label: `en ${name}`,
@@ -252,7 +259,7 @@ function periodsOf(period: FrequencyPeriod): { label: string; months: readonly n
 
 /**
  * Vérifie les dates programmées d'une activité :
- * 1. pour chaque période de la fréquence (année, semestre ou mois), le nombre de séances est celui
+ * 1. pour chaque période de la fréquence (année, semestre, trimestre ou mois), le nombre de séances est celui
  *    demandé ; quand la fréquence est « par plantation » ou « par groupe », chaque plantation ou groupe cité dans
  *    le planning doit atteindre ce nombre sur toute l'année (3 par an et par plantation : 3 visites pour chacune) ;
  *    « par saigneur… » : chaque lot ou section distinct (colonne « Lot / section ») ;

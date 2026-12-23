@@ -163,7 +163,7 @@ export type PlanningPoste = Extract<Poste, 'CS' | 'CF' | 'CO' | 'FS' | 'MO' | 'E
 export type ActivityCategory = 'FORMATION' | 'VISITE' | 'RENCONTRE';
 
 /** Période sur laquelle la fréquence s'apprécie. */
-export type FrequencyPeriod = 'YEAR' | 'SEMESTER' | 'MONTH';
+export type FrequencyPeriod = 'YEAR' | 'SEMESTER' | 'QUARTER' | 'MONTH';
 /** Ce que la fréquence répète : une séance par plantation, par saigneur, etc. */
 export type FrequencyUnit = 'LOT' | 'PLANTATION' | 'SAIGNEUR' | 'MONITEUR' | 'GROUPE';
 
