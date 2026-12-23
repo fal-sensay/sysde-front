@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import { CurrentUser } from '@core/auth/current-user';
-import { AreaChartComponent } from '@shared/ui/area-chart/area-chart.component';
+import { CHART_COLOR_VAR, type ChartTone } from '@shared/models/tone';
+import { AreaChartComponent, type AreaSeries } from '@shared/ui/area-chart/area-chart.component';
 import { ButtonComponent } from '@shared/ui/button/button.component';
 import { CardComponent } from '@shared/ui/card/card.component';
 import { DeadlineItemComponent } from '@shared/ui/deadline-item/deadline-item.component';
@@ -20,8 +22,20 @@ import { ACTIVITY_CATEGORIES } from '../../settings/data/settings.constants';
 import type { ActivityCategory } from '../../settings/data/settings.models';
 import { SettingsStore } from '../../settings/state/settings.store';
 import { planStatusView } from '../../planning/data/planning.rules';
+import { RealisationApi } from '../../planning/data/realisation.api';
+import {
+  buildDashboard,
+  type MonthCount,
+  type ShareOfThree,
+} from '../../planning/data/realisation.dashboard';
+import { PlanningProgressComponent } from '../ui/planning-progress.component';
 import { PlanningStore } from '../../planning/state/planning.store';
 import { PlanObjectives } from '../../planning/ui/plan-objectives.component';
+import { lateByMonth, ownKpis } from '../data/dashboard.own';
+import { areaByLot, totalArea } from '../data/dashboard.plantations';
+import { SectorPlantationsComponent } from '../ui/sector-plantations.component';
+import { PlantationsApi } from '../../plantations/data/plantations.api';
+import type { Plantation } from '../../plantations/data/plantations.models';
 import {
   FIELD_PROFILES,
   daysPerCategory,
@@ -53,6 +67,8 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
     KpiCardComponent,
     PageHeaderComponent,
     PlanObjectives,
+    PlanningProgressComponent,
+    SectorPlantationsComponent,
     SkeletonComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,90 +109,134 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
       }
       @case ('ready') {
         <section class="kpis" aria-label="Indicateurs clés">
-          <ui-kpi-card
-            label="Statut du planning"
-            [value]="status().label"
-            icon="clipboard"
-            [tone]="status().tone"
-            [hint]="'Planning ' + store.year()"
-          />
-          <ui-kpi-card
-            label="Activités ce mois-ci"
-            [value]="'' + monthLines().length"
-            icon="calendar"
-            [hint]="monthHint()"
-          />
-          <ui-kpi-card
-            label="Prochaine activité"
-            [value]="nextValue()"
-            icon="clock"
-            [hint]="nextHint()"
-          />
-          <ui-kpi-card
-            label="Objectifs annuels"
-            [value]="rateValue()"
-            icon="chart"
-            [hint]="rateHint()"
-          />
+          @if (ownKpiViews().length > 0) {
+            @for (kpi of ownKpiViews(); track kpi.id) {
+              <ui-kpi-card
+                [label]="kpi.label"
+                [value]="kpi.value"
+                [delta]="kpi.delta"
+                [icon]="kpi.icon"
+                [tone]="kpi.tone"
+                [trend]="kpi.trend"
+                [hint]="kpi.hint"
+              />
+            }
+          } @else {
+            <ui-kpi-card
+              label="Statut du planning"
+              [value]="status().label"
+              icon="clipboard"
+              [tone]="status().tone"
+              [hint]="'Planning ' + store.year()"
+            />
+            <ui-kpi-card
+              label="Activités ce mois-ci"
+              [value]="'' + monthLines().length"
+              icon="calendar"
+              [hint]="monthHint()"
+            />
+            <ui-kpi-card
+              label="Prochaine activité"
+              [value]="nextValue()"
+              icon="clock"
+              [hint]="nextHint()"
+            />
+            <ui-kpi-card
+              label="Objectifs annuels"
+              [value]="rateValue()"
+              icon="chart"
+              [hint]="rateHint()"
+            />
+          }
         </section>
 
         <div class="lower">
-          <ui-card
-            heading="Jours d'activité par mois"
-            [subheading]="'Planning ' + store.year() + ' : jours où une activité est prévue'"
-          >
+          <ui-card [heading]="chartHeading()" [subheading]="chartSubheading()">
             <ui-area-chart
-              ariaLabel="Nombre de jours d'activité prévus chaque mois"
-              unit="j"
+              [ariaLabel]="chartAriaLabel()"
+              [unit]="ownActivities() ? 'activités' : 'j'"
               [minTop]="4"
               [labels]="monthLabels"
               [series]="chartSeries()"
             />
-          </ui-card>
-
-          <div class="side">
-            <ui-card heading="Répartition par catégorie" subheading="Jours d'activité prévus">
-              <ui-donut
-                ariaLabel="Répartition des jours d'activité prévus par catégorie"
-                caption="jours"
-                [slices]="slices()"
-              />
-            </ui-card>
-          </div>
-        </div>
-
-        <div class="lower">
-          <ui-card heading="Prochaines activités" subheading="En cours ou à venir">
-            @for (line of next(); track line.id) {
-              <ui-deadline-item
-                [title]="store.activityLabel(line.activityId)"
-                [meta]="line.place"
-                [date]="line.date"
-                [daysLeft]="daysUntil(line)"
-                icon="calendar"
-              />
-            } @empty {
-              <ui-empty-state
-                icon="calendar"
-                title="Aucune activité à venir"
-                description="Élaborez votre planning pour voir vos prochaines activités."
-              />
-            }
-          </ui-card>
-
-          <div class="side">
-            @if (store.objectives().length > 0) {
-              <sysde-plan-objectives [objectives]="store.objectives()" />
-            }
-            <ui-card heading="Règles d'encadrement" [subheading]="posteLabel()">
-              <ul class="rules">
-                @for (rule of profile().rules; track rule) {
-                  <li>{{ rule }}</li>
+            @if (ownActivities()) {
+              <ul class="chart-legend" aria-label="Légende du graphique">
+                @for (serie of chartSeries(); track serie.name) {
+                  <li>
+                    <span
+                      class="chart-legend__swatch"
+                      [style.background]="colorOf(serie.tone)"
+                    ></span>
+                    {{ serie.name }}
+                  </li>
                 }
               </ul>
-            </ui-card>
+            }
+          </ui-card>
+
+          <div class="side">
+            @if (ownActivities()) {
+              <ui-card heading="Avancement du planning" [subheading]="progressSubheading()">
+                <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+                  >Voir tout</a
+                >
+                <sysde-planning-progress
+                  [percent]="ownProgress()?.percent ?? { done: 0, late: 0, remaining: 0 }"
+                  [planned]="ownProgress()?.planned ?? 0"
+                />
+              </ui-card>
+              <ui-card heading="Plantations du lot" subheading="Superficie par lot (ha)">
+                <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
+                  >Voir tout</a
+                >
+                <sysde-sector-plantations [lots]="lotAreas()" [totals]="areaTotals()" />
+              </ui-card>
+            } @else {
+              <ui-card heading="Répartition par catégorie" subheading="Jours d'activité prévus">
+                <ui-donut
+                  ariaLabel="Répartition des jours d'activité prévus par catégorie"
+                  caption="jours"
+                  [slices]="slices()"
+                />
+              </ui-card>
+            }
           </div>
         </div>
+
+        @if (!tapping()) {
+          <div class="lower">
+            <ui-card heading="Prochaines activités" subheading="En cours ou à venir">
+              @for (line of next(); track line.id) {
+                <ui-deadline-item
+                  [title]="store.activityLabel(line.activityId)"
+                  [meta]="line.place"
+                  [date]="line.date"
+                  [daysLeft]="daysUntil(line)"
+                  icon="calendar"
+                />
+              } @empty {
+                <ui-empty-state
+                  icon="calendar"
+                  title="Aucune activité à venir"
+                  description="Élaborez votre planning pour voir vos prochaines activités."
+                />
+              }
+            </ui-card>
+
+            <div class="side">
+              @if (store.objectives().length > 0) {
+                <sysde-plan-objectives [objectives]="store.objectives()" />
+              }
+              <ui-card heading="Règles d'encadrement" [subheading]="posteLabel()">
+                <ul class="rules">
+                  @for (rule of profile().rules; track rule) {
+                    <li>{{ rule }}</li>
+                  }
+                </ul>
+              </ui-card>
+            </div>
+          </div>
+        }
       }
     }
   `,
@@ -197,6 +257,8 @@ export class FieldDashboardPage {
   protected readonly store = inject(PlanningStore);
   private readonly settings = inject(SettingsStore);
   private readonly currentUser = inject(CurrentUser);
+  private readonly realisations = inject(RealisationApi);
+  private readonly plantationsApi = inject(PlantationsApi);
 
   protected readonly skeletons = [0, 1, 2, 3];
   protected readonly monthLabels = SHORT_MONTHS;
@@ -246,13 +308,41 @@ export class FieldDashboardPage {
     return `${planned} séances prévues sur ${target}`;
   });
 
-  protected readonly chartSeries = computed(() => [
-    {
-      name: "Jours d'activité",
-      tone: 'green' as const,
-      values: daysPerMonth(this.store.draft(), this.store.year()),
-    },
-  ]);
+  /**
+   * Contrôleur de saignée : le graphique montre ses activités prévues et réalisées chaque mois (comme le chef secteur) ;
+   * les autres postes de terrain gardent les jours d'activité prévus.
+   */
+  /** Le contrôleur de saignée n'a ni prochaines activités, ni objectifs annuels, ni reste à programmer, ni règles d'encadrement. */
+  protected readonly tapping = computed(() => this.currentUser.isTappingController());
+  protected readonly ownActivities = computed(() => this.ownKpiViews().length > 0);
+  protected readonly chartHeading = computed(() =>
+    this.ownActivities() ? 'Activités par mois' : "Jours d'activité par mois",
+  );
+  protected readonly chartSubheading = computed(() =>
+    this.ownActivities()
+      ? `Activités prévues et réalisées au planning ${this.store.year()}`
+      : `Planning ${this.store.year()} : jours où une activité est prévue`,
+  );
+  protected readonly chartAriaLabel = computed(() =>
+    this.ownActivities()
+      ? 'Activités prévues et réalisées par mois'
+      : "Nombre de jours d'activité prévus chaque mois",
+  );
+  protected readonly colorOf = (tone: ChartTone): string => CHART_COLOR_VAR[tone];
+  protected readonly chartSeries = computed<readonly AreaSeries[]>(() =>
+    this.ownActivities()
+      ? [
+          { name: 'Prévues', tone: 'violet', values: this.ownMonths().map((m) => m.planned) },
+          { name: 'Réalisées', tone: 'green', values: this.ownMonths().map((m) => m.done) },
+        ]
+      : [
+          {
+            name: "Jours d'activité",
+            tone: 'green',
+            values: daysPerMonth(this.store.draft(), this.store.year()),
+          },
+        ],
+  );
   protected readonly slices = computed<readonly DonutSlice[]>(() => {
     const totals = daysPerCategory(this.store.draft(), (id) => this.store.categoryOf(id));
     return ACTIVITY_CATEGORIES.map((c: { code: ActivityCategory; label: string }) => ({
@@ -262,9 +352,50 @@ export class FieldDashboardPage {
     }));
   });
 
+  /**
+   * Contrôleur de saignée : les quatre cartes du haut suivent ses propres activités (taux de réalisation, prévues,
+   * réalisées, en retard), comme le chef secteur ; les autres postes de terrain gardent les cartes du planning.
+   */
+  private readonly ownMonths = signal<readonly MonthCount[]>([]);
+  private readonly ownLate = signal<readonly number[]>([]);
+  /** Plantations de ses lots (le serveur limite la liste à son affectation). */
+  private readonly plantations = signal<readonly Plantation[]>([]);
+  protected readonly lotAreas = computed(() => areaByLot(this.plantations()));
+  protected readonly areaTotals = computed(() => totalArea(this.lotAreas()));
+  protected readonly ownProgress = signal<{ planned: number; percent: ShareOfThree } | null>(null);
+  protected readonly progressSubheading = computed(() => {
+    const progress = this.ownProgress();
+    return progress && progress.planned > 0
+      ? `${progress.percent.done} % du programme ${this.store.year()} réalisé`
+      : `Aucune activité au programme ${this.store.year()}`;
+  });
+  protected readonly ownKpiViews = computed(() =>
+    this.currentUser.isTappingController()
+      ? ownKpis(this.ownMonths(), this.ownLate(), Number(this.today.slice(5, 7)) - 1)
+      : [],
+  );
+
   constructor() {
     this.settings.load();
     this.store.load();
+    if (this.currentUser.isTappingController()) {
+      this.plantationsApi
+        .list()
+        .pipe(takeUntilDestroyed())
+        .subscribe({ next: (list) => this.plantations.set(list), error: () => undefined });
+      this.realisations
+        .tracking(Number(this.today.slice(0, 4)))
+        .pipe(takeUntilDestroyed())
+        .subscribe({
+          next: (tracking) => {
+            const board = buildDashboard(tracking.activities, this.today);
+            this.ownMonths.set(board.months);
+            this.ownLate.set(lateByMonth(board));
+            this.ownProgress.set({ planned: board.planned, percent: board.percent });
+          },
+          error: () => undefined, // sans le suivi, les cartes du planning restent affichées
+        });
+    }
   }
 
   protected daysUntil(line: { date: string }): number {

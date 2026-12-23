@@ -37,7 +37,6 @@ import {
   type DashboardScope,
 } from '../data/dashboard.profile';
 import {
-  initialsOf,
   lateRows,
   reviewRows,
   sectorProgramRows,
@@ -45,6 +44,7 @@ import {
   type LateRow,
   type ReviewRow,
 } from '../data/dashboard.sector';
+import { lateByMonth, ownKpis } from '../data/dashboard.own';
 import { areaBySector, areaByLot, totalArea, type LotArea } from '../data/dashboard.plantations';
 import { daysUntil, lastMonths, latest, share, variation } from '../data/dashboard.calculations';
 import {
@@ -348,66 +348,7 @@ export class DashboardStore {
   }
 
   private sectorKpis(): readonly KpiView[] {
-    const upToNow = (this._ownMonths() ?? []).slice(0, this.clock.now().getMonth() + 1);
-    if (upToNow.length === 0) {
-      return [];
-    }
-    const planned = upToNow.map((m) => m.planned);
-    const done = upToNow.map((m) => m.done);
-    let plannedSum = 0;
-    let doneSum = 0;
-    const rate = upToNow.map((m) => {
-      plannedSum += m.planned;
-      doneSum += m.done;
-      return share(doneSum, plannedSum);
-    });
-    // Retards cumulés : à chaque mois, toutes les activités en retard commencées jusque-là.
-    let lateSum = 0;
-    const lateCumul = this._ownLate()
-      .slice(0, upToNow.length)
-      .map((n) => (lateSum += n));
-    return [
-      {
-        id: 'rate',
-        label: 'Taux de réalisation',
-        value: formatPercentRounded(latest(rate)),
-        delta: variation(rate),
-        icon: 'clipboard',
-        tone: 'green',
-        trend: rate,
-        hint: 'Cumul depuis janvier',
-      },
-      {
-        id: 'planned',
-        label: 'Activités prévues',
-        value: formatInteger(latest(planned)),
-        delta: variation(planned),
-        icon: 'calendar',
-        tone: 'green',
-        trend: planned,
-        hint: 'Au planning du mois',
-      },
-      {
-        id: 'done',
-        label: 'Activités réalisées',
-        value: formatInteger(latest(done)),
-        delta: variation(done),
-        icon: 'check',
-        tone: 'green',
-        trend: done,
-        hint: 'Réalisées ce mois-ci',
-      },
-      {
-        id: 'late',
-        label: 'Activités en retard',
-        value: formatInteger(latest(lateCumul)),
-        delta: variation(lateCumul),
-        icon: 'alert',
-        tone: 'green',
-        trend: lateCumul,
-        hint: 'Cumul depuis janvier',
-      },
-    ];
+    return ownKpis(this._ownMonths() ?? [], this._ownLate(), this.clock.now().getMonth());
   }
 
   /** Production fournie ? Sinon le graphique montre les visites par mois. */
@@ -598,15 +539,7 @@ export class DashboardStore {
         next: (tracking) => {
           const board = buildDashboard(tracking.activities, today);
           this._ownMonths.set(board.months);
-          this._ownLate.set(
-            Array.from(
-              { length: 12 },
-              (_, i) =>
-                board.lateList.filter(
-                  (a) => Number((a.plannedOn ?? a.doneOn ?? '').slice(5, 7)) === i + 1,
-                ).length,
-            ),
-          );
+          this._ownLate.set(lateByMonth(board));
           this._ownProgress.set({ planned: board.planned, percent: board.percent });
         },
         error: () => {
