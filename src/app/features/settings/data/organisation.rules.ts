@@ -18,7 +18,7 @@ export interface SectionView {
   readonly hectares: number;
 }
 
-export type QuickFilter = 'none' | 'no-monitor' | 'no-plantation';
+export type QuickFilter = 'none' | 'no-monitor' | 'no-plantation' | 'no-section';
 export type GroupBy = 'lot' | 'monitor';
 
 export interface SectionFilters {
@@ -100,6 +100,7 @@ export function filterSections(
   return views.filter(
     (v) =>
       (filters.lot === null || v.lotNumber === filters.lot) &&
+      filters.quick !== 'no-section' &&
       (filters.quick !== 'no-monitor' || v.monitorId === null) &&
       (filters.quick !== 'no-plantation' || v.plantations === 0) &&
       (!searching || matchReasons(v, filters.query).length > 0),

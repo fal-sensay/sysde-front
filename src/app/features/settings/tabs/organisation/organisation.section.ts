@@ -38,7 +38,7 @@ import {
   type SectionView,
 } from '../../data/organisation.rules';
 import type { Group } from '../../data/settings.models';
-import { freeMonitors } from '../../data/settings.rules';
+import { freeMonitors, normalizeLabel } from '../../data/settings.rules';
 import { SettingsStore } from '../../state/settings.store';
 import { GroupDialog } from '../groups.dialog';
 import { GroupsImportDialog, type GroupsImportData } from '../groups-import.dialog';
@@ -152,21 +152,28 @@ export class OrganisationSection {
   protected readonly idleMonitors = computed(() => {
     const sector = this.sector();
     const operator = this.operator();
+    // « Sans section » : on ne liste que les moniteurs libres, quel que soit le regroupement.
+    const only = this.quick() === 'no-section';
     if (
-      this.groupBy() !== 'monitor' ||
-      this.filtering() ||
-      this.paged().page !== this.paged().pages ||
       !sector ||
-      !operator
+      !operator ||
+      (!only &&
+        (this.groupBy() !== 'monitor' ||
+          this.filtering() ||
+          this.paged().page !== this.paged().pages))
     ) {
       return [];
     }
-    return freeMonitors(
+    const free = freeMonitors(
       this.store.users.items(),
       this.store.sections.items(),
       sector.id,
       operator.id,
     );
+    const q = normalizeLabel(this.query());
+    return only && q
+      ? free.filter((m) => normalizeLabel(`${m.lastName} ${m.firstName}`).includes(q))
+      : free;
   });
 
   protected readonly summary = computed(() => {

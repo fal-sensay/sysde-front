@@ -112,6 +112,7 @@ describe('matchReasons / filterSections', () => {
     expect(filterSections(views, { ...base, quick: 'no-plantation' }).map((v) => v.id)).toEqual([
       'c',
     ]);
+    expect(filterSections(views, { ...base, quick: 'no-section' })).toEqual([]);
     expect(filterSections(views, { query: 'kone', lot: 2, quick: 'none' })).toEqual([]);
   });
 });
