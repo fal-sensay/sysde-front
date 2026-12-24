@@ -161,12 +161,12 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
           <ui-card [heading]="chartHeading()" [subheading]="chartSubheading()">
             <ui-area-chart
               [ariaLabel]="chartAriaLabel()"
-              [unit]="ownActivities() ? 'activités' : 'j'"
+              [unit]="ownPlanning() ? 'activités' : 'j'"
               [minTop]="4"
               [labels]="monthLabels"
               [series]="chartSeries()"
             />
-            @if (ownActivities()) {
+            @if (ownPlanning()) {
               <ul class="chart-legend" aria-label="Légende du graphique">
                 @for (serie of chartSeries(); track serie.name) {
                   <li>
@@ -182,21 +182,17 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
           </ui-card>
 
           <div class="side">
-            @if (ownActivities()) {
+            @if (ownPlanning()) {
               <ui-card heading="Avancement du planning" [subheading]="progressSubheading()">
-                <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
-                  >Voir tout</a
-                >
+                @if (ownActivities()) {
+                  <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+                    >Voir tout</a
+                  >
+                }
                 <sysde-planning-progress
                   [percent]="ownProgress()?.percent ?? { done: 0, late: 0, remaining: 0 }"
                   [planned]="ownProgress()?.planned ?? 0"
                 />
-              </ui-card>
-              <ui-card heading="Plantations du lot" subheading="Superficie par lot (ha)">
-                <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
-                  >Voir tout</a
-                >
-                <sysde-sector-plantations [lots]="lotAreas()" [totals]="areaTotals()" />
               </ui-card>
             } @else {
               <ui-card heading="Répartition par catégorie" subheading="Jours d'activité prévus">
@@ -205,6 +201,14 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
                   caption="jours"
                   [slices]="slices()"
                 />
+              </ui-card>
+            }
+            @if (ownActivities()) {
+              <ui-card heading="Plantations du lot" subheading="Superficie par lot (ha)">
+                <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
+                  >Voir tout</a
+                >
+                <sysde-sector-plantations [lots]="lotAreas()" [totals]="areaTotals()" />
               </ui-card>
             }
           </div>
@@ -340,23 +344,28 @@ export class FieldDashboardPage {
    */
   /** Le contrôleur de saignée n'a ni prochaines activités, ni objectifs annuels, ni reste à programmer, ni règles d'encadrement. */
   protected readonly tapping = computed(() => this.currentUser.isTappingController());
-  protected readonly ownActivities = computed(() => this.ownKpiViews().length > 0);
+  /** Cartes du planning propre (graphique d'activités, avancement, plantations) : contrôleur de saignée seulement. */
+  protected readonly ownActivities = computed(() => this.tapping());
+  /** Les quatre cartes du haut sont celles des activités du contrôleur lui-même (saignée ou ordinaire). */
+  protected readonly ownPlanning = computed(
+    () => this.currentUser.isTappingController() || this.currentUser.isOrdinaryController(),
+  );
   protected readonly chartHeading = computed(() =>
-    this.ownActivities() ? 'Activités par mois' : "Jours d'activité par mois",
+    this.ownPlanning() ? 'Activités par mois' : "Jours d'activité par mois",
   );
   protected readonly chartSubheading = computed(() =>
-    this.ownActivities()
+    this.ownPlanning()
       ? `Activités prévues et réalisées au planning ${this.store.year()}`
       : `Planning ${this.store.year()} : jours où une activité est prévue`,
   );
   protected readonly chartAriaLabel = computed(() =>
-    this.ownActivities()
+    this.ownPlanning()
       ? 'Activités prévues et réalisées par mois'
       : "Nombre de jours d'activité prévus chaque mois",
   );
   protected readonly colorOf = (tone: ChartTone): string => CHART_COLOR_VAR[tone];
   protected readonly chartSeries = computed<readonly AreaSeries[]>(() =>
-    this.ownActivities()
+    this.ownPlanning()
       ? [
           { name: 'Prévues', tone: 'violet', values: this.ownMonths().map((m) => m.planned) },
           { name: 'Réalisées', tone: 'green', values: this.ownMonths().map((m) => m.done) },
@@ -396,7 +405,7 @@ export class FieldDashboardPage {
       : `Aucune activité au programme ${this.store.year()}`;
   });
   protected readonly ownKpiViews = computed(() =>
-    this.currentUser.isTappingController()
+    this.ownPlanning()
       ? ownKpis(this.ownMonths(), this.ownLate(), Number(this.today.slice(5, 7)) - 1)
       : [],
   );
@@ -409,6 +418,8 @@ export class FieldDashboardPage {
         .list()
         .pipe(takeUntilDestroyed())
         .subscribe({ next: (list) => this.plantations.set(list), error: () => undefined });
+    }
+    if (this.ownPlanning()) {
       this.realisations
         .tracking(Number(this.today.slice(0, 4)))
         .pipe(takeUntilDestroyed())

@@ -54,6 +54,10 @@ export class CurrentUser {
   readonly isTappingController = computed(
     () => !this.user().administrator && this.user().poste === 'CF',
   );
+  /** Contrôleur ordinaire (CO). */
+  readonly isOrdinaryController = computed(
+    () => !this.user().administrator && this.user().poste === 'CO',
+  );
   /** Reporting : vue nationale (administrateur, superviseur), chef de département, chef secteur, secrétaire et contrôleur de saignée (reporting du secteur ou de ses lots). */
   readonly canReport = computed(
     () =>
