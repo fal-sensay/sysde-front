@@ -211,4 +211,4 @@ Points ouverts : l'anomalie est-elle calculée par le mobile ou par le back ? se
 | 23/12/2026 | Plantations : périmètre d'un technicien limité aux lots de son affectation (liste et fiche) ; sélecteur de lot sur la page Plantations pour tous sauf administrateur et superviseur. |
 | 23/12/2026 | Reporting du contrôleur de saignée : menu Reporting ouvert au CF, même page que le chef secteur (postes CF et FS de ses lots, filtre Lot) ; `TechnicianTracking.lots`. |
 | 27/12/2026 | Reporting du contrôleur ordinaire : menu Reporting ouvert au CO, même page que le chef secteur (postes CO et MO de ses sections, titre « Reporting de la section »). |
-| 27/12/2026 | Plantations du contrôleur ordinaire : seules celles de ses sections (`GET /plantations`, `GET /plantations/{id}`), liste « Section » en haut à droite de la page. |
+| 27/12/2026 | Plantations du contrôleur ordinaire et du moniteur : seules celles de leurs sections (`GET /plantations`, `GET /plantations/{id}`), liste « Section » en haut à droite de la page. |

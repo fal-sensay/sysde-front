@@ -126,13 +126,17 @@ export class PlantationsPage {
    * un technicien (contrôleur de saignée…) un lot parmi ceux qui lui sont affectés (le serveur ne lui renvoie que ceux-là).
    */
   protected readonly showLot = computed(
-    () => !this.currentUser.hasGlobalView() && !this.currentUser.isOrdinaryController(),
+    () => !this.currentUser.hasGlobalView() && !this.currentUser.isSectionScoped(),
   );
-  /** Le contrôleur ordinaire est affecté à des sections : il choisit une de ses sections (le serveur ne lui renvoie que celles-là). */
-  protected readonly showSection = computed(() => this.currentUser.isOrdinaryController());
+  /** Le contrôleur ordinaire et le moniteur sont affectés à des sections : ils choisissent une de leurs sections (le serveur ne lui renvoie que celles-là). */
+  protected readonly showSection = computed(() => this.currentUser.isSectionScoped());
   protected readonly section = signal(ALL);
   protected readonly sectionOptions = computed(() => [
-    { value: ALL, label: 'Toutes mes sections', dividerAfter: true },
+    {
+      value: ALL,
+      label: this.currentUser.isMonitor() ? 'Ma section' : 'Toutes mes sections',
+      dividerAfter: true,
+    },
     ...[...new Set(this.store.rows().flatMap((p) => (p.sectionName ? [p.sectionName] : [])))]
       .sort((a, b) => a.localeCompare(b, 'fr'))
       .map((name) => ({ value: name, label: `Section ${name}` })),
@@ -208,8 +212,8 @@ export class PlantationsPage {
       ? 'Plantations encadrées par l’ensemble des opérateurs.'
       : this.currentUser.isDepartmentHead()
         ? `Plantations encadrées par ${user.operator.acronym}.`
-        : this.currentUser.isOrdinaryController()
-          ? 'Plantations de vos sections.'
+        : this.currentUser.isSectionScoped()
+          ? `Plantations ${this.currentUser.isMonitor() ? 'de votre section' : 'de vos sections'}.`
           : `Plantations du secteur ${user.sector?.code ?? ''}.`.replace(' .', '.');
   });
 

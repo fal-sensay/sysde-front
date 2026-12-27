@@ -58,6 +58,10 @@ export class CurrentUser {
   readonly isOrdinaryController = computed(
     () => !this.user().administrator && this.user().poste === 'CO',
   );
+  /** Moniteur (MO). */
+  readonly isMonitor = computed(() => !this.user().administrator && this.user().poste === 'MO');
+  /** Affecté à des sections (contrôleur ordinaire, moniteur) : ne voit des plantations que celles de ses sections. */
+  readonly isSectionScoped = computed(() => this.isOrdinaryController() || this.isMonitor());
   /** Reporting : vue nationale (administrateur, superviseur), chef de département, chef secteur, secrétaire, contrôleur de saignée (reporting de ses lots) et contrôleur ordinaire (reporting de ses sections). */
   readonly canReport = computed(
     () =>
