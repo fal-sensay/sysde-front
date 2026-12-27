@@ -184,11 +184,9 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
           <div class="side">
             @if (ownPlanning()) {
               <ui-card heading="Avancement du planning" [subheading]="progressSubheading()">
-                @if (ownActivities()) {
-                  <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
-                    >Voir tout</a
-                  >
-                }
+                <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+                  >Voir tout</a
+                >
                 <sysde-planning-progress
                   [percent]="ownProgress()?.percent ?? { done: 0, late: 0, remaining: 0 }"
                   [planned]="ownProgress()?.planned ?? 0"
@@ -339,14 +337,10 @@ export class FieldDashboardPage {
   });
 
   /**
-   * Contrôleur de saignée : le graphique montre ses activités prévues et réalisées chaque mois (comme le chef secteur) ;
-   * les autres postes de terrain gardent les jours d'activité prévus.
+   * Contrôleurs de saignée et ordinaire : cartes, graphique (activités prévues et réalisées chaque mois) et avancement
+   * portent sur leurs propres activités, comme pour le chef secteur ; ils n'ont ni prochaines activités, ni objectifs
+   * annuels, ni reste à programmer, ni règles d'encadrement. Les autres postes gardent les jours d'activité prévus.
    */
-  /** Contrôleur de saignée (le seul à avoir accès au Reporting). Les contrôleurs de saignée et ordinaire n'ont ni prochaines activités, ni objectifs annuels, ni reste à programmer, ni règles d'encadrement. */
-  protected readonly tapping = computed(() => this.currentUser.isTappingController());
-  /** Cartes du planning propre (graphique d'activités, avancement, plantations) : contrôleur de saignée seulement. */
-  protected readonly ownActivities = computed(() => this.tapping());
-  /** Les quatre cartes du haut sont celles des activités du contrôleur lui-même (saignée ou ordinaire). */
   protected readonly ownPlanning = computed(
     () => this.currentUser.isTappingController() || this.currentUser.isOrdinaryController(),
   );

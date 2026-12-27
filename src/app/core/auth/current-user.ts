@@ -58,14 +58,15 @@ export class CurrentUser {
   readonly isOrdinaryController = computed(
     () => !this.user().administrator && this.user().poste === 'CO',
   );
-  /** Reporting : vue nationale (administrateur, superviseur), chef de département, chef secteur, secrétaire et contrôleur de saignée (reporting du secteur ou de ses lots). */
+  /** Reporting : vue nationale (administrateur, superviseur), chef de département, chef secteur, secrétaire, contrôleur de saignée (reporting de ses lots) et contrôleur ordinaire (reporting de ses sections). */
   readonly canReport = computed(
     () =>
       this.hasGlobalView() ||
       this.isDepartmentHead() ||
       this.isSectorHead() ||
       this.isSecretary() ||
-      this.isTappingController(),
+      this.isTappingController() ||
+      this.isOrdinaryController(),
   );
   /** Paramètres : administrateurs (tout) et chefs secteur (sections de leur secteur seulement). */
   readonly canSettings = computed(() => this.isAdministrator() || this.isSectorHead());

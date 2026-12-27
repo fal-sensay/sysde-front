@@ -115,7 +115,11 @@ export class SectorReportingPage {
   /** Le contrôleur de saignée filtre par lot ; le chef secteur et la secrétaire voient tout le secteur. */
   protected readonly showLot = computed(() => this.currentUser.isTappingController());
   protected readonly title = computed(() =>
-    this.showLot() ? 'Reporting du lot' : 'Reporting du secteur',
+    this.showLot()
+      ? 'Reporting du lot'
+      : this.currentUser.isOrdinaryController()
+        ? 'Reporting de la section'
+        : 'Reporting du secteur',
   );
   /** Lots des collaborateurs suivis (ceux du contrôleur), par numéro croissant. */
   protected readonly lotOptions = computed(() => [
@@ -315,7 +319,9 @@ export class SectorReportingPage {
   protected readonly rowLabel = (row: CollaboratorRow): string => row.name;
   /** Seuls le chef secteur et la secrétaire ouvrent le planning d'un collaborateur. */
   protected readonly menu = computed(() =>
-    this.currentUser.isTappingController() ? MENU.filter((m) => m.id !== 'planning') : MENU,
+    this.currentUser.isTappingController() || this.currentUser.isOrdinaryController()
+      ? MENU.filter((m) => m.id !== 'planning')
+      : MENU,
   );
   protected readonly exports = EXPORTS;
   protected readonly pct = formatPercentRounded;

@@ -45,7 +45,7 @@ const ALL: readonly Who[] = ['AD', ...POSTES];
 const MATRIX: readonly (readonly [string, typeof adminGuard, readonly Who[]])[] = [
   ['Tâches', tasksGuard, ['AD', 'CD', 'CS']],
   ['Planning', planningGuard, ['CS', 'CF', 'CO', 'FS', 'MO', 'ES', 'SE']],
-  ['Reporting', reportingGuard, ['AD', 'SU', 'CD', 'CS', 'SE', 'CF']],
+  ['Reporting', reportingGuard, ['AD', 'SU', 'CD', 'CS', 'SE', 'CF', 'CO']],
   ['Paramètres', settingsGuard, ['AD', 'CS']],
   ['Administration (onglets des Paramètres)', adminGuard, ['AD']],
 ];
