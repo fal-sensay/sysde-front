@@ -184,9 +184,11 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
           <div class="side">
             @if (ownPlanning()) {
               <ui-card heading="Avancement du planning" [subheading]="progressSubheading()">
-                <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
-                  >Voir tout</a
-                >
+                @if (currentUser.canReport()) {
+                  <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+                    >Voir tout</a
+                  >
+                }
                 <sysde-planning-progress
                   [percent]="ownProgress()?.percent ?? { done: 0, late: 0, remaining: 0 }"
                   [planned]="ownProgress()?.planned ?? 0"
@@ -202,7 +204,16 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
               </ui-card>
             }
             @if (ownPlanning()) {
-              <ui-card heading="Plantations du lot" subheading="Superficie par lot (ha)">
+              <ui-card
+                [heading]="
+                  currentUser.isSectionScoped() ? 'Plantations de la section' : 'Plantations du lot'
+                "
+                [subheading]="
+                  currentUser.isSectionScoped()
+                    ? 'Superficie de la section (ha)'
+                    : 'Superficie par lot (ha)'
+                "
+              >
                 <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
                   >Voir tout</a
                 >
@@ -284,7 +295,7 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
 export class FieldDashboardPage {
   protected readonly store = inject(PlanningStore);
   private readonly settings = inject(SettingsStore);
-  private readonly currentUser = inject(CurrentUser);
+  protected readonly currentUser = inject(CurrentUser);
   private readonly realisations = inject(RealisationApi);
   private readonly plantationsApi = inject(PlantationsApi);
 
@@ -337,12 +348,15 @@ export class FieldDashboardPage {
   });
 
   /**
-   * Contrôleurs de saignée et ordinaire : cartes, graphique (activités prévues et réalisées chaque mois) et avancement
+   * Contrôleurs de saignée et ordinaire, moniteur : cartes, graphique (activités prévues et réalisées chaque mois) et avancement
    * portent sur leurs propres activités, comme pour le chef secteur ; ils n'ont ni prochaines activités, ni objectifs
    * annuels, ni reste à programmer, ni règles d'encadrement. Les autres postes gardent les jours d'activité prévus.
    */
   protected readonly ownPlanning = computed(
-    () => this.currentUser.isTappingController() || this.currentUser.isOrdinaryController(),
+    () =>
+      this.currentUser.isTappingController() ||
+      this.currentUser.isOrdinaryController() ||
+      this.currentUser.isMonitor(),
   );
   protected readonly chartHeading = computed(() =>
     this.ownPlanning() ? 'Activités par mois' : "Jours d'activité par mois",
