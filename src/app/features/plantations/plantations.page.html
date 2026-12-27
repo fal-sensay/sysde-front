@@ -34,6 +34,16 @@
         (valueChange)="lot.set($event)"
       />
     }
+    @if (showSection()) {
+      <ui-period-select
+        label="Section"
+        icon="layers"
+        [labelled]="true"
+        [options]="sectionOptions()"
+        [value]="section()"
+        (valueChange)="section.set($event)"
+      />
+    }
   </ui-page-header>
 
   <section class="stats" aria-label="Synthèse des plantations">

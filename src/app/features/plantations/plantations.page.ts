@@ -125,7 +125,18 @@ export class PlantationsPage {
    * Le chef secteur choisit un lot de son secteur ; le chef de département, un lot du secteur qu'il a choisi ;
    * un technicien (contrôleur de saignée…) un lot parmi ceux qui lui sont affectés (le serveur ne lui renvoie que ceux-là).
    */
-  protected readonly showLot = computed(() => !this.currentUser.hasGlobalView());
+  protected readonly showLot = computed(
+    () => !this.currentUser.hasGlobalView() && !this.currentUser.isOrdinaryController(),
+  );
+  /** Le contrôleur ordinaire est affecté à des sections : il choisit une de ses sections (le serveur ne lui renvoie que celles-là). */
+  protected readonly showSection = computed(() => this.currentUser.isOrdinaryController());
+  protected readonly section = signal(ALL);
+  protected readonly sectionOptions = computed(() => [
+    { value: ALL, label: 'Toutes mes sections', dividerAfter: true },
+    ...[...new Set(this.store.rows().flatMap((p) => (p.sectionName ? [p.sectionName] : [])))]
+      .sort((a, b) => a.localeCompare(b, 'fr'))
+      .map((name) => ({ value: name, label: `Section ${name}` })),
+  ]);
   /** Chef de département : les lots ne sont proposés qu'une fois un secteur choisi. */
   protected readonly lotLocked = computed(
     () => this.currentUser.isDepartmentHead() && this.sector() === ALL,
@@ -187,7 +198,7 @@ export class PlantationsPage {
       operator: this.operator(),
       sector: this.sector(),
       lot: this.lot(),
-    }),
+    }).filter((p) => this.section() === ALL || p.sectionName === this.section()),
   );
   private readonly totals = computed(() => totalsOf(this.rows()));
 
@@ -197,7 +208,9 @@ export class PlantationsPage {
       ? 'Plantations encadrées par l’ensemble des opérateurs.'
       : this.currentUser.isDepartmentHead()
         ? `Plantations encadrées par ${user.operator.acronym}.`
-        : `Plantations du secteur ${user.sector?.code ?? ''}.`.replace(' .', '.');
+        : this.currentUser.isOrdinaryController()
+          ? 'Plantations de vos sections.'
+          : `Plantations du secteur ${user.sector?.code ?? ''}.`.replace(' .', '.');
   });
 
   protected readonly count = computed(() => {
