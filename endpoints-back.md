@@ -98,7 +98,7 @@ Le contrôle de cohérence d'une activité (`checkFrequency` dans `planning.rule
 | 🟢 | `POST /participants` | `{lastName, firstName, phone?, village?}` (sans `id` : le back en tire un) | `Participant` (201) | Droit `PERM_REALISER_ACTIVITE` ; crée dans l'opérateur de l'appelant. |
 Port : `features/planning/data/participants.api.ts` (`ParticipantsApi`, démo `DemoParticipantsApi` sur `participants.demo.ts`, HTTP `HttpParticipantsApi`).
 
-### 3.7 Suivi des réalisations (onglet Réalisation) — ajouté le 27/11/2026
+### 3.7 Suivi des réalisations (onglet Réalisation, retiré du front le 27/12/2026 ; les endpoints servent le Reporting) — ajouté le 27/11/2026
 | État | Méthode et chemin | Corps / paramètres | Réponse | Règles côté serveur |
 | --- | --- | --- | --- | --- |
 | 🟢 | `GET /realisations/suivi?annee=&accountId=` | `accountId` absent : les siennes | `{account, year, activities[]}` (voir `data/realisation.models.ts`) | `CONSULTER_ACTIVITE` ; CS : son équipe de terrain ; secrétaire : CS compris ; sinon 404. |
@@ -212,3 +212,4 @@ Points ouverts : l'anomalie est-elle calculée par le mobile ou par le back ? se
 | 23/12/2026 | Reporting du contrôleur de saignée : menu Reporting ouvert au CF, même page que le chef secteur (postes CF et FS de ses lots, filtre Lot) ; `TechnicianTracking.lots`. |
 | 27/12/2026 | Reporting du contrôleur ordinaire : menu Reporting ouvert au CO, même page que le chef secteur (postes CO et MO de ses sections, titre « Reporting de la section »). |
 | 27/12/2026 | Plantations du contrôleur ordinaire et du moniteur : seules celles de leurs sections (`GET /plantations`, `GET /plantations/{id}`), liste « Section » en haut à droite de la page. |
+| 27/12/2026 | Onglet Planning › Réalisation retiré du front : aucun endpoint ne change (le suivi sert le Reporting). |

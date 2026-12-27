@@ -11,7 +11,6 @@ import {
   viewChild,
   type TemplateRef,
 } from '@angular/core';
-import { Router } from '@angular/router';
 import { forkJoin, map, of, switchMap } from 'rxjs';
 
 import { CurrentUser } from '@core/auth/current-user';
@@ -62,10 +61,7 @@ const CATEGORY_ICON: Readonly<Record<string, { readonly icon: IconName; readonly
   RENCONTRE: { icon: 'users', tone: 'neutral' },
 };
 
-const MENU: readonly OptionItem[] = [
-  { id: 'detail', label: 'Voir le détail', icon: 'eye' },
-  { id: 'planning', label: 'Ouvrir son planning', icon: 'calendar' },
-];
+const MENU: readonly OptionItem[] = [{ id: 'detail', label: 'Voir le détail', icon: 'eye' }];
 
 const EXPORTS: readonly OptionItem[] = [
   { id: 'csv', label: 'Exporter en CSV', icon: 'download' },
@@ -99,7 +95,6 @@ export class SectorReportingPage {
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(Dialog);
   private readonly injector = inject(Injector);
-  private readonly router = inject(Router);
   private readonly currentUser = inject(CurrentUser);
 
   protected readonly today = todayIso(new Date());
@@ -317,12 +312,7 @@ export class SectorReportingPage {
     },
   ]);
   protected readonly rowLabel = (row: CollaboratorRow): string => row.name;
-  /** Seuls le chef secteur et la secrétaire ouvrent le planning d'un collaborateur. */
-  protected readonly menu = computed(() =>
-    this.currentUser.isTappingController() || this.currentUser.isOrdinaryController()
-      ? MENU.filter((m) => m.id !== 'planning')
-      : MENU,
-  );
+  protected readonly menu = MENU;
   protected readonly exports = EXPORTS;
   protected readonly pct = formatPercentRounded;
 
@@ -384,11 +374,7 @@ export class SectorReportingPage {
     return `${pct}%`;
   }
 
-  protected choose(row: CollaboratorRow, action: string): void {
-    if (action === 'planning') {
-      void this.router.navigate(['/planning/realisation', row.id]);
-      return;
-    }
+  protected choose(row: CollaboratorRow): void {
     this.openDetail(row);
   }
 
