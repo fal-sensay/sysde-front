@@ -115,11 +115,7 @@
 </ui-card>
 
 <ng-template #rowActions let-row>
-  <ui-options-menu
-    [items]="menu()"
-    [ariaLabel]="'Options de ' + row.name"
-    (chosen)="choose(row, $event)"
-  />
+  <ui-options-menu [items]="menu" [ariaLabel]="'Options de ' + row.name" (chosen)="choose(row)" />
 </ng-template>
 
 <ng-template #lateCell let-row>

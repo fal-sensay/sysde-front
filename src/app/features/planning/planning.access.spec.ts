@@ -7,18 +7,13 @@ describe('planningTabsFor', () => {
     expect(planningTabsFor({ sectorHead: true }).map((t) => t.path)).toEqual([
       'elaboration',
       'validation',
-      'realisation',
     ]);
-    expect(planningTabsFor({ sectorHead: false }).map((t) => t.path)).toEqual([
-      'elaboration',
-      'realisation',
-    ]);
+    expect(planningTabsFor({ sectorHead: false }).map((t) => t.path)).toEqual(['elaboration']);
   });
 
-  it('donne à la secrétaire Équipe, où elle arrive, puis Réalisation', () => {
+  it('ne donne à la secrétaire que Équipe', () => {
     expect(planningTabsFor({ sectorHead: false, secretary: true }).map((t) => t.path)).toEqual([
       'equipe',
-      'realisation',
     ]);
   });
 });
