@@ -203,7 +203,7 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
                 />
               </ui-card>
             }
-            @if (ownActivities()) {
+            @if (ownPlanning()) {
               <ui-card heading="Plantations du lot" subheading="Superficie par lot (ha)">
                 <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
                   >Voir tout</a
@@ -214,7 +214,7 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
           </div>
         </div>
 
-        @if (!tapping()) {
+        @if (!ownPlanning()) {
           <div class="lower">
             <ui-card heading="Prochaines activités" subheading="En cours ou à venir">
               @for (line of next(); track line.id) {
@@ -342,7 +342,7 @@ export class FieldDashboardPage {
    * Contrôleur de saignée : le graphique montre ses activités prévues et réalisées chaque mois (comme le chef secteur) ;
    * les autres postes de terrain gardent les jours d'activité prévus.
    */
-  /** Le contrôleur de saignée n'a ni prochaines activités, ni objectifs annuels, ni reste à programmer, ni règles d'encadrement. */
+  /** Contrôleur de saignée (le seul à avoir accès au Reporting). Les contrôleurs de saignée et ordinaire n'ont ni prochaines activités, ni objectifs annuels, ni reste à programmer, ni règles d'encadrement. */
   protected readonly tapping = computed(() => this.currentUser.isTappingController());
   /** Cartes du planning propre (graphique d'activités, avancement, plantations) : contrôleur de saignée seulement. */
   protected readonly ownActivities = computed(() => this.tapping());
@@ -413,7 +413,7 @@ export class FieldDashboardPage {
   constructor() {
     this.settings.load();
     this.store.load();
-    if (this.currentUser.isTappingController()) {
+    if (this.ownPlanning()) {
       this.plantationsApi
         .list()
         .pipe(takeUntilDestroyed())
