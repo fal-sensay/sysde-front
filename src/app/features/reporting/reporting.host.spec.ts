@@ -19,6 +19,7 @@ function render(flags: {
   sector?: boolean;
   secretary?: boolean;
   tapping?: boolean;
+  ordinary?: boolean;
   department?: boolean;
   global?: boolean;
 }): string {
@@ -31,6 +32,7 @@ function render(flags: {
           isSectorHead: on(flags.sector),
           isSecretary: on(flags.secretary),
           isTappingController: on(flags.tapping),
+          isOrdinaryController: on(flags.ordinary),
           isDepartmentHead: on(flags.department),
           hasGlobalView: on(flags.global),
         },
@@ -57,6 +59,10 @@ describe('ReportingHost', () => {
 
   it('contrôleur de saignée : la page du secteur', () => {
     expect(render({ tapping: true })).toBe('secteur');
+  });
+
+  it('contrôleur ordinaire : la page du secteur', () => {
+    expect(render({ ordinary: true })).toBe('secteur');
   });
 
   it('chef de département : sa page', () => {

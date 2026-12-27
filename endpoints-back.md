@@ -102,7 +102,7 @@ Port : `features/planning/data/participants.api.ts` (`ParticipantsApi`, démo `D
 | État | Méthode et chemin | Corps / paramètres | Réponse | Règles côté serveur |
 | --- | --- | --- | --- | --- |
 | 🟢 | `GET /realisations/suivi?annee=&accountId=` | `accountId` absent : les siennes | `{account, year, activities[]}` (voir `data/realisation.models.ts`) | `CONSULTER_ACTIVITE` ; CS : son équipe de terrain ; secrétaire : CS compris ; sinon 404. |
-| 🟢 | `GET /realisations/suivi/equipe?annee=` | | un technicien par ligne : compteurs `planned, done, late, toCheck, spontaneous`, `self`, `lots[]` (numéros des lots de l'affectation) | CS et secrétaire ; **depuis le 23/12/2026 le contrôleur de saignée** (lui, puis les CF et FS de ses lots) ; 403 sinon. |
+| 🟢 | `GET /realisations/suivi/equipe?annee=` | | un technicien par ligne : compteurs `planned, done, late, toCheck, spontaneous`, `self`, `lots[]` (numéros des lots de l'affectation) | CS et secrétaire ; **depuis le 23/12/2026 le contrôleur de saignée** (lui, puis les CF et FS de ses lots) ; **depuis le 27/12/2026 le contrôleur ordinaire** (lui, puis les CO et MO de ses sections) ; 403 sinon. |
 | 🟢 | `GET /realisations/{id}` · `…/{id}/photos` · `…/{id}/photos/{photoId}` | | fiche (dont `people[]`), liste des photos, fichier | Appelées par le tiroir ; même périmètre que la réalisation. |
 | 🟢 | `GET /plannings/criteres-evaluation` | | `[{code, label, order}]` | Libellés des évaluations. |
 Port : `features/planning/data/realisation.api.ts` (`RealisationApi`, démo ou HTTP).
@@ -210,3 +210,4 @@ Points ouverts : l'anomalie est-elle calculée par le mobile ou par le back ? se
 | 22/12/2026 | Sections : moniteur et villages portés par la section (`Section.monitorId`, `villages`) ; groupes de vulgarisation : moniteur hérité de la section, village pris dans la section ; écran Références > Sections du chef secteur refait (recherche, regroupement par lot ou moniteur, villages, groupes, plantations). |
 | 23/12/2026 | Plantations : périmètre d'un technicien limité aux lots de son affectation (liste et fiche) ; sélecteur de lot sur la page Plantations pour tous sauf administrateur et superviseur. |
 | 23/12/2026 | Reporting du contrôleur de saignée : menu Reporting ouvert au CF, même page que le chef secteur (postes CF et FS de ses lots, filtre Lot) ; `TechnicianTracking.lots`. |
+| 27/12/2026 | Reporting du contrôleur ordinaire : menu Reporting ouvert au CO, même page que le chef secteur (postes CO et MO de ses sections, titre « Reporting de la section »). |

@@ -119,6 +119,17 @@ export class DemoRealisationApi extends RealisationApi {
           (me.lot === undefined || u.lot === me.lot),
       );
     }
+    if (me.poste === 'CO') {
+      return DEMO_USERS.filter(
+        (u) =>
+          u.id !== me.id &&
+          u.active &&
+          u.operatorId === me.operatorId &&
+          u.sectorId === me.sectorId &&
+          (u.poste === 'CO' || u.poste === 'MO') &&
+          (me.section === undefined || u.section === me.section),
+      );
+    }
     if (me.poste !== 'CS' && me.poste !== 'SE') {
       return [];
     }
@@ -150,10 +161,13 @@ export class DemoRealisationApi extends RealisationApi {
 
   team(year: number): Observable<readonly TechnicianTracking[]> {
     const me = this.me();
-    if (!me || (me.poste !== 'CS' && me.poste !== 'SE' && me.poste !== 'CF')) {
+    if (!me || (me.poste !== 'CS' && me.poste !== 'SE' && me.poste !== 'CF' && me.poste !== 'CO')) {
       return throwError(() => new ApiError(403, "Vous n'avez pas accès à cette ressource."));
     }
-    const team = [...(me.poste === 'CS' || me.poste === 'CF' ? [me] : []), ...this.members(me)];
+    const team = [
+      ...(me.poste === 'CS' || me.poste === 'CF' || me.poste === 'CO' ? [me] : []),
+      ...this.members(me),
+    ];
     return of(
       team.map((u) => ({
         ...demoTechnician(u),
