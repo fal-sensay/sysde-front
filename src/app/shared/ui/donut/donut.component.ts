@@ -3,10 +3,20 @@ import { ChangeDetectionStrategy, Component, computed, input, signal } from '@an
 import { CHART_COLOR_VAR, type ChartTone } from '@shared/models/tone';
 import { formatInteger, formatPercentRounded } from '@shared/util/format';
 
+/** Teinte d'une part : les teintes de série, plus rouge, ambre et neutre pour des états (rejeté, brouillon…). */
+export type DonutTone = ChartTone | 'red' | 'amber' | 'neutral';
+
+const DONUT_COLOR_VAR: Readonly<Record<DonutTone, string>> = {
+  ...CHART_COLOR_VAR,
+  red: 'var(--red-700)',
+  amber: 'var(--amber-700)',
+  neutral: 'var(--ink-300)',
+};
+
 export interface DonutSlice {
   readonly name: string;
   readonly value: number;
-  readonly tone: ChartTone;
+  readonly tone: DonutTone;
 }
 
 const RADIUS = 52;
@@ -54,7 +64,12 @@ const GAP = 3;
           >
             <span class="swatch" [style.background]="arc.color"></span>
             <span class="name">{{ arc.name }}</span>
-            <strong>{{ arc.share }}</strong>
+            @if (showValues()) {
+              <strong>{{ arc.value }}</strong>
+              <span class="share">{{ arc.share }}</span>
+            } @else {
+              <strong>{{ arc.share }}</strong>
+            }
           </p>
         }
       </figcaption>
@@ -66,6 +81,8 @@ export class DonutComponent {
   readonly slices = input.required<readonly DonutSlice[]>();
   readonly ariaLabel = input.required<string>();
   readonly caption = input('Total');
+  /** Ajoute l'effectif de chaque part devant son pourcentage dans la légende. */
+  readonly showValues = input(false);
 
   protected readonly radius = RADIUS;
   /** Part survolée (anneau ou légende) : elle s'épaissit, les autres s'estompent, le centre indique sa part. */
@@ -87,9 +104,11 @@ export class DonutComponent {
       const length = Math.max(0, fraction * CIRCUMFERENCE - GAP);
       const arc = {
         name: slice.name,
-        color: CHART_COLOR_VAR[slice.tone],
+        color: DONUT_COLOR_VAR[slice.tone],
+        value: slice.value,
         dash: `${length} ${CIRCUMFERENCE - length}`,
-        offset: -consumed,
+        // Chaque part est décalée d'une demi-coupure : l'espace se partage de part et d'autre.
+        offset: -(consumed + GAP / 2),
         drawn: fraction > 0,
         share: formatPercentRounded(fraction),
       };
