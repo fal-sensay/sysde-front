@@ -126,6 +126,20 @@
               <sysde-sector-lateness [rows]="store.lateRows().slice(0, 5)" />
             </ui-card>
           </div>
+        } @else if (store.organismActivities()) {
+          <ui-card
+            heading="Opérateurs"
+            [subheading]="
+              'Taux de réalisation du programme ' +
+              store.programYear() +
+              ', les plus en retard d\'abord'
+            "
+          >
+            <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+              >Voir tout</a
+            >
+            <sysde-sector-programs firstColumn="Opérateur" [rows]="store.nationalOperatorRows()" />
+          </ui-card>
         } @else if (store.profile().id === 'operateur') {
           <ui-card
             heading="Secteurs de l'opérateur"
@@ -163,6 +177,29 @@
               >Voir tout</a
             >
             <sysde-sector-plantations [lots]="store.lotAreas()" [totals]="store.areaTotals()" />
+          </ui-card>
+        } @else if (store.organismActivities()) {
+          <ui-card
+            heading="Avancement du programme"
+            [subheading]="store.nationalProgressSubheading()"
+          >
+            <a cardActions ui-button variant="ghost" class="card-link" routerLink="/reporting"
+              >Voir tout</a
+            >
+            <sysde-planning-progress
+              [percent]="store.nationalProgress()?.percent ?? { done: 0, late: 0, remaining: 0 }"
+              [planned]="store.nationalProgress()?.planned ?? 0"
+            />
+          </ui-card>
+
+          <ui-card heading="Plantations par opérateur" subheading="Superficie encadrée (ha)">
+            <a cardActions ui-button variant="ghost" class="card-link" routerLink="/plantations"
+              >Voir tout</a
+            >
+            <sysde-sector-plantations
+              [lots]="store.operatorAreas()"
+              [totals]="store.operatorAreaTotals()"
+            />
           </ui-card>
         } @else {
           @if (store.profile().id === 'operateur') {

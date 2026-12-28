@@ -87,3 +87,29 @@ export function areaBySector(plantations: readonly Plantation[]): LotArea[] {
     }))
     .sort((a, b) => b.total - a.total || (a.label ?? '').localeCompare(b.label ?? '', 'fr'));
 }
+
+/** Superficie par opérateur (administrateur), détruites exclues, du plus grand opérateur au plus petit. */
+export function areaByOperator(plantations: readonly Plantation[]): LotArea[] {
+  const operators = new Map<string, { tapping: number; young: number }>();
+  for (const plantation of plantations) {
+    if (plantation.stage === 'DETRUITE') {
+      continue;
+    }
+    const area = operators.get(plantation.operator) ?? { tapping: 0, young: 0 };
+    if (plantation.stage === 'SAIGNEE') {
+      area.tapping += plantation.hectares;
+    } else {
+      area.young += plantation.hectares;
+    }
+    operators.set(plantation.operator, area);
+  }
+  return [...operators.entries()]
+    .map(([label, { tapping, young }]) => ({
+      lot: 0,
+      label,
+      tapping: tenth(tapping),
+      young: tenth(young),
+      total: tenth(tapping + young),
+    }))
+    .sort((a, b) => b.total - a.total || (a.label ?? '').localeCompare(b.label ?? '', 'fr'));
+}

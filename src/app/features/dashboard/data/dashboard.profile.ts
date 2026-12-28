@@ -47,8 +47,7 @@ export const DASHBOARD_PROFILES: Readonly<Record<DashboardProfileId, DashboardPr
   organisme: {
     id: 'organisme',
     title: 'Dashboard',
-    subtitle:
-      "Vue d'ensemble de la production et de l'encadrement technique de tous les opérateurs.",
+    subtitle: "Vue d'ensemble de l'encadrement technique de tous les opérateurs.",
     kpi: {
       production: 'Production nationale du mois',
       planters: 'Planteurs encadrés',
