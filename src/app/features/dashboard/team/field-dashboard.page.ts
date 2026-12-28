@@ -205,9 +205,7 @@ const CATEGORY_TONE = { FORMATION: 'green', VISITE: 'violet', RENCONTRE: 'mint' 
             }
             @if (ownPlanning()) {
               <ui-card
-                [heading]="
-                  currentUser.isSectionScoped() ? 'Plantations de la section' : 'Plantations du lot'
-                "
+                [heading]="plantationsHeading()"
                 [subheading]="
                   currentUser.isSectionScoped()
                     ? 'Superficie de la section (ha)'
@@ -348,16 +346,25 @@ export class FieldDashboardPage {
   });
 
   /**
-   * Contrôleurs de saignée et ordinaire, moniteur, formateur : cartes, graphique (activités prévues et réalisées chaque mois) et avancement
+   * Contrôleurs de saignée et ordinaire, moniteur, formateur, équipe spéciale : cartes, graphique (activités prévues et réalisées chaque mois) et avancement
    * portent sur leurs propres activités, comme pour le chef secteur ; ils n'ont ni prochaines activités, ni objectifs
    * annuels, ni reste à programmer, ni règles d'encadrement. Les autres postes gardent les jours d'activité prévus.
    */
+  /** Section pour qui est affecté à des sections, secteur pour l'équipe spéciale, lot pour les autres. */
+  protected readonly plantationsHeading = computed(() =>
+    this.currentUser.isSectionScoped()
+      ? 'Plantations de la section'
+      : this.currentUser.isSpecialTeam()
+        ? 'Plantations du secteur'
+        : 'Plantations du lot',
+  );
   protected readonly ownPlanning = computed(
     () =>
       this.currentUser.isTappingController() ||
       this.currentUser.isOrdinaryController() ||
       this.currentUser.isMonitor() ||
-      this.currentUser.isTrainer(),
+      this.currentUser.isTrainer() ||
+      this.currentUser.isSpecialTeam(),
   );
   protected readonly chartHeading = computed(() =>
     this.ownPlanning() ? 'Activités par mois' : "Jours d'activité par mois",

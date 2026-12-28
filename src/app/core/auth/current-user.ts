@@ -58,6 +58,8 @@ export class CurrentUser {
   readonly isOrdinaryController = computed(
     () => !this.user().administrator && this.user().poste === 'CO',
   );
+  /** Équipe spéciale (ES) : affectée à un secteur entier. */
+  readonly isSpecialTeam = computed(() => !this.user().administrator && this.user().poste === 'ES');
   /** Formateur (FS). */
   readonly isTrainer = computed(() => !this.user().administrator && this.user().poste === 'FS');
   /** Moniteur (MO). */
