@@ -136,7 +136,7 @@
         variant="primary"
         ariaLabel="Exporter le tableau"
         [items]="exports"
-        (chosen)="exportCsv(table.filteredRows())"
+        (chosen)="export($event, table.filteredRows())"
       />
     </div>
   </ui-data-table>
