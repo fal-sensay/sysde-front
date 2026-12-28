@@ -40,7 +40,7 @@
   </section>
 </div>
 
-<section class="cats cats--four" aria-label="Avancement par famille d’activité">
+<section class="cats" aria-label="Avancement par famille d’activité">
   @for (c of categories(); track c.code) {
     <div class="cat" [class.cat--none]="!c.planned">
       <div class="cat__head">
@@ -74,37 +74,6 @@
       }
     </div>
   }
-  <div class="cat" [class.cat--none]="!plans().total">
-    <div class="cat__head">
-      <h2>Plannings annuels</h2>
-      <ui-icon-tile icon="calendar" tone="amber" />
-    </div>
-    <p class="cat__n num">
-      {{ plans().total }}
-      @if (plans().total) {
-        <small>plannings</small>
-      }
-    </p>
-    <div class="stack" aria-hidden="true">
-      @for (p of plans().parts; track p.kind) {
-        <span [attr.data-kind]="p.kind" [style.width]="barWidth(p.pct)"></span>
-      }
-    </div>
-    @if (plans().total) {
-      <ul class="cat__rows">
-        @for (p of plans().parts; track p.kind) {
-          <li>
-            <i class="dot" [attr.data-kind]="p.kind"></i>{{ p.label }}
-            <span class="num"
-              ><b>{{ p.n }}</b></span
-            >
-          </li>
-        }
-      </ul>
-    } @else {
-      <p class="cat__empty">Aucun collaborateur dans ce périmètre.</p>
-    }
-  </div>
 </section>
 
 <ui-card heading="Réalisation par opérateur" [subheading]="count()">

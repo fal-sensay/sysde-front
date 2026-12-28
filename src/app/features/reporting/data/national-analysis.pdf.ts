@@ -1,13 +1,11 @@
 import { PdfDocument, type PdfFonts, type PdfPage } from '@shared/util/pdf';
 
-import type { RateTone } from './department-analysis';
-import { OPERATOR_STATUS_LABEL, type OperatorLine } from './national-analysis';
+import { OPERATOR_STATUS_LABEL, type OperatorLine, type OperatorStatus } from './national-analysis';
 import {
   BOTTOM,
   BRAND,
   CONTENT_W,
   GAP,
-  AMBER,
   GREEN,
   INK,
   LINE,
@@ -38,16 +36,9 @@ export interface NationalPdfCard {
   readonly remaining: number;
 }
 
-export interface NationalPdfPlans {
-  readonly validated: number;
-  readonly submitted: number;
-  readonly draft: number;
-}
-
 export interface NationalPdfData {
   readonly stats: readonly NationalPdfStat[];
   readonly cards: readonly NationalPdfCard[];
-  readonly plans: NationalPdfPlans;
   readonly rows: readonly OperatorLine[];
 }
 
@@ -73,11 +64,9 @@ const COLUMNS = [
   { title: 'Statut', w: 101, align: 'left' },
 ] as const;
 
-const TINT: Readonly<Record<RateTone, { fill: string; ink: string }>> = {
+const TINT: Readonly<Record<OperatorStatus, { fill: string; ink: string }>> = {
   green: { fill: '#e3f5ec', ink: GREEN },
-  amber: { fill: '#fdf3d8', ink: AMBER },
   red: { fill: '#fde8e8', ink: RED },
-  neutral: { fill: '#eef1ef', ink: MUTED },
 };
 
 function stats(page: PdfPage, y: number, items: readonly NationalPdfStat[]): number {
@@ -97,7 +86,7 @@ function stats(page: PdfPage, y: number, items: readonly NationalPdfStat[]): num
 type CardLine = readonly [label: string, value: string, color: string, dot: string];
 
 function cards(page: PdfPage, y: number, data: NationalPdfData): number {
-  const w = (CONTENT_W - GAP * 3) / 4;
+  const w = (CONTENT_W - GAP * 2) / 3;
   const h = 134;
   const boxes = [
     ...data.cards.map((c) => ({
@@ -115,16 +104,6 @@ function cards(page: PdfPage, y: number, data: NationalPdfData): number {
         ],
       ] as readonly CardLine[],
     })),
-    {
-      title: 'Plannings',
-      sub: `${data.plans.validated + data.plans.submitted + data.plans.draft} plannings annuels`,
-      bar: [data.plans.validated, data.plans.submitted, data.plans.draft] as const,
-      lines: [
-        ['Validés', String(data.plans.validated), GREEN, GREEN],
-        ['Soumis', String(data.plans.submitted), RED, RED],
-        ['Brouillons', String(data.plans.draft), MUTED, MINT],
-      ] as readonly CardLine[],
-    },
   ];
   boxes.forEach((b, i) => {
     const x = MARGIN + i * (w + GAP);
@@ -197,7 +176,7 @@ function tableRow(page: PdfPage, y: number, r: OperatorLine): void {
   page.line(MARGIN, y + ROW_H, MARGIN + CONTENT_W, y + ROW_H, { color: LINE });
 }
 
-/** PDF du reporting national : les quatre chiffres, les cartes par famille et plannings annuels, le tableau par opérateur. */
+/** PDF du reporting national : les quatre chiffres, les cartes par famille, le tableau par opérateur. */
 export function buildNationalPdf(
   data: NationalPdfData,
   meta: NationalPdfMeta,
