@@ -81,7 +81,9 @@ export interface NationalOperatorPanelData {
         </div>
 
         @if (total().planned > 0) {
-          <p class="big">{{ total().planned }} <small>prévues</small></p>
+          <p class="big">
+            {{ total().planned }} <small>{{ total().planned > 1 ? 'prévues' : 'prévue' }}</small>
+          </p>
           <div class="stack" aria-hidden="true">
             <span data-kind="done" [style.width.%]="split().done"></span>
             <span data-kind="late" [style.width.%]="split().late"></span>

@@ -50,7 +50,7 @@
       <p class="cat__n num">
         {{ c.planned }}
         @if (c.planned) {
-          <small>prévues</small>
+          <small>{{ c.planned > 1 ? 'prévues' : 'prévue' }}</small>
         }
       </p>
       <div class="stack" aria-hidden="true">
