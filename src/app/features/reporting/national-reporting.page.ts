@@ -31,10 +31,8 @@ import { loadMontserrat } from '@shared/util/pdf-fonts/montserrat';
 import { downloadBytes } from '@shared/util/xlsx';
 import { formatDate, formatInteger, formatPercentRounded } from '@shared/util/format';
 
-import { percentSplit } from '../planning/data/realisation.dashboard';
 import { ACTIVITY_CATEGORY_LABEL, POSTE_LABEL } from '../settings/data/settings.constants';
 import type { ActivityCategory, Poste } from '../settings/data/settings.models';
-import { sumPlans } from './data/department-report.calculations';
 import { tallyOf } from './data/department-analysis';
 import {
   OPERATOR_STATUS_LABEL,
@@ -103,7 +101,7 @@ const posteLabel = (code: string): string => POSTE_LABEL[code as Poste] ?? code;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './national-reporting.page.html',
-  styleUrls: ['./sector-reporting.page.scss', './national-reporting.page.scss'],
+  styleUrl: './sector-reporting.page.scss',
   host: { '[style.--block-h.px]': 'blockHeight()' },
 })
 export class NationalReportingPage {
@@ -236,21 +234,6 @@ export class NationalReportingPage {
     })),
   );
 
-  /** Plannings annuels des opérateurs du périmètre : validés, soumis, brouillons. */
-  protected readonly plans = computed(() => {
-    const p = sumPlans(this.operators());
-    const total = p.validated + p.submitted + p.draft;
-    const share = percentSplit(p.validated, p.submitted, p.draft);
-    return {
-      total,
-      parts: [
-        { label: 'Validés', n: p.validated, pct: share.done, kind: 'done' },
-        { label: 'Soumis', n: p.submitted, pct: share.late, kind: 'sent' },
-        { label: 'Brouillons', n: p.draft, pct: share.remaining, kind: 'draft' },
-      ],
-    };
-  });
-
   /** Le tableau suit l'opérateur et le poste choisis. */
   private readonly lines = computed(() =>
     operatorLines(inScope(this.cells(), null, this.posteCode()), this.operators()),
@@ -339,12 +322,7 @@ export class NationalReportingPage {
         label: OPERATOR_STATUS_LABEL[r.tone],
         tone: r.tone,
       }),
-      filter: [
-        OPERATOR_STATUS_LABEL.green,
-        OPERATOR_STATUS_LABEL.amber,
-        OPERATOR_STATUS_LABEL.red,
-        OPERATOR_STATUS_LABEL.neutral,
-      ],
+      filter: [OPERATOR_STATUS_LABEL.green, OPERATOR_STATUS_LABEL.red],
     },
   ]);
   protected readonly rowLabel = (row: OperatorLine): string => row.acronym;
@@ -435,7 +413,6 @@ export class NationalReportingPage {
     const operator = this.operatorOptions().find((o) => o.value === this.operator())?.label ?? '';
     const poste = this.posteCode() ? posteLabel(this.poste()) : 'Tous les postes';
     const fonts = await loadMontserrat();
-    const p = sumPlans(this.operators());
     const bytes = buildNationalPdf(
       {
         stats: this.stats().map((s) => ({
@@ -448,7 +425,6 @@ export class NationalReportingPage {
           label: ACTIVITY_CATEGORY_LABEL[f.family as ActivityCategory] ?? f.family,
           ...f.tally,
         })),
-        plans: { validated: p.validated, submitted: p.submitted, draft: p.draft },
         rows,
       },
       {

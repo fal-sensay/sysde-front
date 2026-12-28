@@ -11,7 +11,6 @@ describe('PDF du reporting national', () => {
   const data = {
     stats: [{ label: 'Activités au total', value: '9', hint: 'Prévues', accent: '' as const }],
     cards: [{ label: 'Visite', planned: 8, done: 3, late: 5, remaining: 0 }],
-    plans: { validated: 3, submitted: 0, draft: 4 },
     rows: [],
   };
 

@@ -66,7 +66,7 @@ describe('analyse nationale', () => {
     ]);
     expect(lines.map((l) => l.acronym)).toEqual(['SOGB', 'SAPH', 'CCP']);
     expect(lines[0]).toMatchObject({ planned: 20, done: 10, late: 5, rate: 0.5, tone: 'red' });
-    expect(lines[1]).toMatchObject({ planned: 24, done: 18, late: 4, rate: 0.75, tone: 'amber' });
-    expect(lines[2]).toMatchObject({ planned: 0, rate: 0, tone: 'neutral' });
+    expect(lines[1]).toMatchObject({ planned: 24, done: 18, late: 4, rate: 0.75, tone: 'red' });
+    expect(lines[2]).toMatchObject({ planned: 0, rate: 0, tone: 'green' });
   });
 });

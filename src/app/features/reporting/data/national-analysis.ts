@@ -1,14 +1,6 @@
 import { POSTE_LABEL } from '../../settings/data/settings.constants';
 import type { Poste } from '../../settings/data/settings.models';
-import {
-  rateOf,
-  splitOf,
-  tallyOf,
-  toneOf,
-  type RateTone,
-  type Split,
-  type Tally,
-} from './department-analysis';
+import { rateOf, splitOf, tallyOf, type Split, type Tally } from './department-analysis';
 import type { ActivityFamily } from './department-analysis.models';
 import type { ReportOperator } from './national-report.models';
 
@@ -32,11 +24,12 @@ export interface NationalAnalysis {
 /** Familles dans l'ordre d'affichage des cartes. */
 export const FAMILY_ORDER: readonly ActivityFamily[] = ['FORMATION', 'VISITE', 'RENCONTRE'];
 
-export const OPERATOR_STATUS_LABEL: Readonly<Record<RateTone, string>> = {
+/** Un opérateur est en retard dès qu'une de ses activités l'est, à jour sinon (comme le chef secteur pour ses collaborateurs). */
+export type OperatorStatus = 'green' | 'red';
+
+export const OPERATOR_STATUS_LABEL: Readonly<Record<OperatorStatus, string>> = {
   green: 'À jour',
-  amber: 'Léger retard',
   red: 'En retard',
-  neutral: 'Sans prévu',
 };
 
 /** Les groupes d'un opérateur (`null` : tous) et d'un poste (`null` : tous). */
@@ -101,7 +94,7 @@ export interface OperatorLine {
   readonly late: number;
   /** Réalisées / prévues (0 à 1) ; 0 sans activité prévue. */
   readonly rate: number;
-  readonly tone: RateTone;
+  readonly tone: OperatorStatus;
 }
 
 /** Une ligne par opérateur (ceux du périmètre, activité ou non), les plus en retard d'abord. */
@@ -123,7 +116,7 @@ export function operatorLines(
         done: tally.done,
         late: tally.late,
         rate: rate ?? 0,
-        tone: toneOf(rate),
+        tone: tally.late > 0 ? 'red' : 'green',
       };
     })
     .sort(
