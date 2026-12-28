@@ -58,6 +58,8 @@ export class CurrentUser {
   readonly isOrdinaryController = computed(
     () => !this.user().administrator && this.user().poste === 'CO',
   );
+  /** Formateur (FS). */
+  readonly isTrainer = computed(() => !this.user().administrator && this.user().poste === 'FS');
   /** Moniteur (MO). */
   readonly isMonitor = computed(() => !this.user().administrator && this.user().poste === 'MO');
   /** Affecté à des sections (contrôleur ordinaire, moniteur) : ne voit des plantations que celles de ses sections. */

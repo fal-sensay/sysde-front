@@ -348,7 +348,7 @@ export class FieldDashboardPage {
   });
 
   /**
-   * Contrôleurs de saignée et ordinaire, moniteur : cartes, graphique (activités prévues et réalisées chaque mois) et avancement
+   * Contrôleurs de saignée et ordinaire, moniteur, formateur : cartes, graphique (activités prévues et réalisées chaque mois) et avancement
    * portent sur leurs propres activités, comme pour le chef secteur ; ils n'ont ni prochaines activités, ni objectifs
    * annuels, ni reste à programmer, ni règles d'encadrement. Les autres postes gardent les jours d'activité prévus.
    */
@@ -356,7 +356,8 @@ export class FieldDashboardPage {
     () =>
       this.currentUser.isTappingController() ||
       this.currentUser.isOrdinaryController() ||
-      this.currentUser.isMonitor(),
+      this.currentUser.isMonitor() ||
+      this.currentUser.isTrainer(),
   );
   protected readonly chartHeading = computed(() =>
     this.ownPlanning() ? 'Activités par mois' : "Jours d'activité par mois",
