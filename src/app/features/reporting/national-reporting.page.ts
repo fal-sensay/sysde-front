@@ -26,7 +26,10 @@ import {
 import { PageHeaderComponent } from '@shared/ui/page-header/page-header.component';
 import { PeriodSelectComponent } from '@shared/ui/period-select/period-select.component';
 import { todayIso } from '@shared/util/dates';
-import { formatInteger, formatPercentRounded } from '@shared/util/format';
+import { PDF_MIME } from '@shared/util/pdf';
+import { loadMontserrat } from '@shared/util/pdf-fonts/montserrat';
+import { downloadBytes } from '@shared/util/xlsx';
+import { formatDate, formatInteger, formatPercentRounded } from '@shared/util/format';
 
 import { percentSplit } from '../planning/data/realisation.dashboard';
 import { ACTIVITY_CATEGORY_LABEL, POSTE_LABEL } from '../settings/data/settings.constants';
@@ -41,6 +44,7 @@ import {
   type OperatorCell,
   type OperatorLine,
 } from './data/national-analysis';
+import { buildNationalPdf } from './data/national-analysis.pdf';
 import { ReportingApi, monthsUntil } from './data/reporting.api';
 import { toCsv } from './data/reporting.calculations';
 import type { NationalReport } from './data/synthesis';
@@ -74,7 +78,10 @@ const CATEGORY_ICON: Readonly<Record<string, { readonly icon: IconName; readonly
 };
 
 const MENU: readonly OptionItem[] = [{ id: 'detail', label: 'Voir le détail', icon: 'eye' }];
-const EXPORTS: readonly OptionItem[] = [{ id: 'csv', label: 'Exporter en CSV', icon: 'download' }];
+const EXPORTS: readonly OptionItem[] = [
+  { id: 'csv', label: 'Exporter en CSV', icon: 'download' },
+  { id: 'pdf', label: 'Exporter en PDF', icon: 'download' },
+];
 
 const posteLabel = (code: string): string => POSTE_LABEL[code as Poste] ?? code;
 
@@ -207,8 +214,7 @@ export class NationalReportingPage {
       {
         label: 'À vérifier',
         value: toCheck === null ? '—' : formatInteger(toCheck),
-        hint:
-          toCheck === null ? 'Non détaillé par poste' : 'Anomalies remontées par les opérateurs',
+        hint: toCheck === null ? 'Non détaillé par poste' : 'Anomalies remontées',
         icon: 'clock' as IconName,
         tone: 'amber' as Tone,
         accent: '',
@@ -416,8 +422,47 @@ export class NationalReportingPage {
     });
   }
 
-  /** L'export reprend les lignes affichées (recherche et filtres du tableau compris). */
-  protected exportCsv(rows: readonly OperatorLine[]): void {
+  /** Le format se choisit dans le menu ; l'export reprend les lignes affichées (recherche et filtres du tableau compris). */
+  protected export(format: string, rows: readonly OperatorLine[]): void {
+    if (format === 'pdf') {
+      void this.exportPdf(rows);
+    } else {
+      this.exportCsv(rows);
+    }
+  }
+
+  private async exportPdf(rows: readonly OperatorLine[]): Promise<void> {
+    const operator = this.operatorOptions().find((o) => o.value === this.operator())?.label ?? '';
+    const poste = this.posteCode() ? posteLabel(this.poste()) : 'Tous les postes';
+    const fonts = await loadMontserrat();
+    const p = sumPlans(this.operators());
+    const bytes = buildNationalPdf(
+      {
+        stats: this.stats().map((s) => ({
+          label: s.label,
+          value: s.value,
+          hint: s.hint,
+          accent: s.accent as '' | 'red' | 'green',
+        })),
+        cards: familiesOf(this.scope()).map((f) => ({
+          label: ACTIVITY_CATEGORY_LABEL[f.family as ActivityCategory] ?? f.family,
+          ...f.tally,
+        })),
+        plans: { validated: p.validated, submitted: p.submitted, draft: p.draft },
+        rows,
+      },
+      {
+        period: this.periodLabel(),
+        scope: `${operator} · ${poste}`,
+        generatedOn: formatDate(this.report().today),
+      },
+      fonts,
+    );
+    downloadBytes(bytes, `reporting-national-${this.period()}.pdf`, PDF_MIME);
+    this.toast.show('Le PDF est prêt.', 'success');
+  }
+
+  private exportCsv(rows: readonly OperatorLine[]): void {
     const csv = toCsv(
       [
         'Opérateur',
