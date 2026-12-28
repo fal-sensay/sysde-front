@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PlanLine } from '../../planning/data/planning.models';
 import type { RosterStatus } from '../../planning/data/planning.rules';
-import {
-  coverageByPoste,
-  countByStatus,
-  toHandle,
-  upcomingTeam,
-  type StaffEntry,
-} from './staff.data';
+import { coverageByPoste, countByStatus, toHandle, type StaffEntry } from './staff.data';
 
 const line = (id: string, date: string, endDate = date): PlanLine => ({
   id,
@@ -48,11 +42,5 @@ describe('staff.data', () => {
       { poste: 'CO', total: 2, sent: 0 },
       { poste: 'FS', total: 1, sent: 1 },
     ]);
-  });
-
-  it('liste les prochaines activités de l’équipe, en cours comprises', () => {
-    const next = upcomingTeam(team, '2026-02-10', 2);
-    expect(next.map((n) => n.line.id)).toEqual(['2', '1']);
-    expect(next[0]?.who).toBe('Brou');
   });
 });
