@@ -60,8 +60,6 @@ export class CurrentUser {
   );
   /** Équipe spéciale (ES) : affectée à un secteur entier. */
   readonly isSpecialTeam = computed(() => !this.user().administrator && this.user().poste === 'ES');
-  /** Formateur (FS). */
-  readonly isTrainer = computed(() => !this.user().administrator && this.user().poste === 'FS');
   /** Moniteur (MO). */
   readonly isMonitor = computed(() => !this.user().administrator && this.user().poste === 'MO');
   /** Affecté à des sections (contrôleur ordinaire, moniteur) : ne voit des plantations que celles de ses sections. */
