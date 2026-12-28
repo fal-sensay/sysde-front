@@ -260,24 +260,6 @@ export class NationalReportingPage {
       width: '260px',
     },
     {
-      id: 'sectors',
-      header: 'Secteurs',
-      text: (r) => String(r.sectors),
-      value: (r) => r.sectors,
-      filter: 'number',
-      width: '130px',
-      center: true,
-    },
-    {
-      id: 'collaborators',
-      header: 'Collab.',
-      text: (r) => String(r.collaborators),
-      value: (r) => r.collaborators,
-      filter: 'number',
-      width: '130px',
-      center: true,
-    },
-    {
       id: 'planned',
       header: 'Prévues',
       text: (r) => String(r.planned),
@@ -440,20 +422,9 @@ export class NationalReportingPage {
 
   private exportCsv(rows: readonly OperatorLine[]): void {
     const csv = toCsv(
-      [
-        'Opérateur',
-        'Secteurs',
-        'Collaborateurs',
-        'Prévues',
-        'Réalisées',
-        'En retard',
-        'Taux',
-        'Statut',
-      ],
+      ['Opérateur', 'Prévues', 'Réalisées', 'En retard', 'Taux', 'Statut'],
       rows.map((r) => [
         r.acronym,
-        String(r.sectors),
-        String(r.collaborators),
         String(r.planned),
         String(r.done),
         String(r.late),

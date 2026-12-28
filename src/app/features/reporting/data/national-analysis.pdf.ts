@@ -54,14 +54,12 @@ export interface NationalPdfMeta {
 const TOP = 112;
 const PAD = 10;
 const COLUMNS = [
-  { title: 'Opérateur', w: 128, align: 'left' },
-  { title: 'Secteurs', w: 46, align: 'center' },
-  { title: 'Collab.', w: 46, align: 'center' },
+  { title: 'Opérateur', w: 200, align: 'left' },
   { title: 'Prévues', w: 48, align: 'center' },
   { title: 'Réalisées', w: 56, align: 'center' },
   { title: 'En retard', w: 54, align: 'center' },
   { title: 'Taux', w: 44, align: 'center' },
-  { title: 'Statut', w: 101, align: 'left' },
+  { title: 'Statut', w: 121, align: 'left' },
 ] as const;
 
 const TINT: Readonly<Record<OperatorStatus, { fill: string; ink: string }>> = {
@@ -155,8 +153,6 @@ function tableRow(page: PdfPage, y: number, r: OperatorLine): void {
 
   const late = r.late > 0;
   const numbers = [
-    [String(r.sectors), INK, false],
-    [String(r.collaborators), INK, false],
     [String(r.planned), INK, false],
     [String(r.done), INK, false],
     [String(r.late), late ? RED : INK, late],
