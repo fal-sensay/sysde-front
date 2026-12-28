@@ -10,6 +10,7 @@ import type { AnalysisCell, DepartmentAnalysis } from './department-analysis.mod
 import { DEMO_DEPARTMENT_REPORT } from './department-report.demo';
 import type { ReportSector } from './department-report.models';
 import { byOperator } from './national-report.calculations';
+import type { NationalAnalysis, OperatorCell } from './national-analysis';
 import { DEMO_NATIONAL_REPORT } from './national-report.demo';
 import type { ReportOperator } from './national-report.models';
 import { inMonth } from './sector-report.calculations';
@@ -39,6 +40,8 @@ export abstract class ReportingApi {
     month: string,
     to?: string,
   ): Observable<DepartmentAnalysis>;
+  /** Activités de tous les opérateurs techniques d'un mois (AAAA-MM), ou de ce mois à `to` inclus, par opérateur, poste et famille. */
+  abstract nationalAnalysis(month: string, to?: string): Observable<NationalAnalysis>;
 }
 
 interface AnalysisDto {
@@ -253,6 +256,12 @@ export class HttpReportingApi extends ReportingApi {
       );
   }
 
+  nationalAnalysis(month: string, to: string = month): Observable<NationalAnalysis> {
+    return this.http
+      .get<NationalAnalysis>('/reporting/national/analyse', { params: { du: month, au: to } })
+      .pipe(map((dto) => ({ cells: dto.cells })));
+  }
+
   /** Une synthèse par mois, de janvier au mois en cours (le back calcule, le front compare). */
   private months(path: string, today: string): Observable<MonthlySynthesis> {
     const months = monthsUntil(today);
@@ -317,6 +326,30 @@ export class DemoReportingApi extends ReportingApi {
       demoAnalysis(sectorId, `${month.slice(0, 5)}${String(first + i).padStart(2, '0')}`),
     ).flatMap((a) => a.cells);
     return of({ ...demoAnalysis(sectorId, month), cells }).pipe(delay(LATENCY_MS));
+  }
+
+  nationalAnalysis(month: string, to: string = month): Observable<NationalAnalysis> {
+    const first = Number(month.slice(5, 7));
+    const last = Number(to.slice(5, 7));
+    const grouped = new Map<string, OperatorCell>();
+    for (const operator of DEMO_NATIONAL_REPORT.operators) {
+      for (let m = first; m <= last; m++) {
+        const label = `${month.slice(0, 5)}${String(m).padStart(2, '0')}`;
+        for (const c of demoAnalysis(operator.id, label).cells) {
+          const key = `${operator.id}|${c.profile}|${c.category}`;
+          const before = grouped.get(key);
+          grouped.set(key, {
+            operatorId: operator.id,
+            profile: c.profile,
+            category: c.category,
+            planned: (before?.planned ?? 0) + c.planned,
+            done: (before?.done ?? 0) + c.done,
+            late: (before?.late ?? 0) + c.late,
+          });
+        }
+      }
+    }
+    return of({ cells: [...grouped.values()] }).pipe(delay(LATENCY_MS));
   }
 
   national(): Observable<NationalReport> {

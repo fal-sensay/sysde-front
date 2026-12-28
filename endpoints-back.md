@@ -170,6 +170,7 @@ Mêmes règles de calcul ; plannings = plannings annuels des collaborateurs de c
 | --- | --- |
 | `GET /reporting/national/operateurs` | Opérateurs techniques : `id`, `sigle`, `nom`, `secteurs`, `collaborateurs`, `rapport_mensuel` (`TRANSMIS`/`EN_COURS`/`EN_RETARD`), `plannings{valides, soumis, brouillon}`. |
 | `GET /reporting/national/activites?mois=AAAA-MM` | Mêmes champs que `/reporting/secteur/activites`, plus `operateur_id`. |
+| `GET /reporting/national/analyse?operateurId&du&au` | **Livré le 28/12/2026.** `{from, to, cells[{operatorId, profile, category, planned, done, late}]}` : un groupe par opérateur × poste × famille (voir le document du back). Le front l'appelle sans `operateurId` (année : `du=aaaa-01&au=aaaa-12`, ou un mois). |
 
 Mêmes règles de calcul, sans données de synchronisation (non exposées à l'administrateur ni au superviseur). Le rapport mensuel par opérateur existait déjà dans l'ancien écran ; son origine reste à préciser.
 
@@ -213,3 +214,4 @@ Points ouverts : l'anomalie est-elle calculée par le mobile ou par le back ? se
 | 27/12/2026 | Reporting du contrôleur ordinaire : menu Reporting ouvert au CO, même page que le chef secteur (postes CO et MO de ses sections, titre « Reporting de la section »). |
 | 27/12/2026 | Plantations du contrôleur ordinaire et du moniteur : seules celles de leurs sections (`GET /plantations`, `GET /plantations/{id}`), liste « Section » en haut à droite de la page. |
 | 27/12/2026 | Onglet Planning › Réalisation retiré du front : aucun endpoint ne change (le suivi sert le Reporting). |
+| 28/12/2026 | Reporting national (administrateur) calqué sur celui du contrôleur ordinaire : filtres Période / Opérateur / Poste, 4 chiffres, cartes par famille et plannings annuels, tableau par opérateur et détail ; nouvel appel `GET /reporting/national/analyse`. Le bandeau « rapports mensuels » et le graphique « Taux par opérateur » disparaissent. |

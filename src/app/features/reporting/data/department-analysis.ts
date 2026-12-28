@@ -68,7 +68,7 @@ export const FAMILY_LABEL: Readonly<Record<ActivityFamily, string>> = {
 };
 const FAMILIES: readonly ActivityFamily[] = ['VISITE', 'FORMATION', 'RENCONTRE'];
 
-export function tallyOf(cells: readonly AnalysisCell[]): Tally {
+export function tallyOf(cells: readonly Pick<AnalysisCell, 'planned' | 'done' | 'late'>[]): Tally {
   const planned = cells.reduce((n, c) => n + c.planned, 0);
   const done = cells.reduce((n, c) => n + c.done, 0);
   const late = cells.reduce((n, c) => n + c.late, 0);
