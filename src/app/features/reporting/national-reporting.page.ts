@@ -81,6 +81,9 @@ const EXPORTS: readonly OptionItem[] = [
   { id: 'pdf', label: 'Exporter en PDF', icon: 'download' },
 ];
 
+/** Tous les postes qui ont un planning, qu'ils aient ou non des activités sur la période. */
+const POSTES: readonly Poste[] = ['CS', 'CF', 'CO', 'FS', 'MO', 'ES'];
+
 const posteLabel = (code: string): string => POSTE_LABEL[code as Poste] ?? code;
 
 /**
@@ -139,9 +142,7 @@ export class NationalReportingPage {
   ]);
   protected readonly posteOptions = computed(() => [
     { value: ALL, label: 'Tous les postes' },
-    ...[...new Set(this.cells().map((c) => c.profile))]
-      .sort((a, b) => posteLabel(a).localeCompare(posteLabel(b), 'fr'))
-      .map((code) => ({ value: code, label: posteLabel(code) })),
+    ...POSTES.map((code) => ({ value: code, label: posteLabel(code) })),
   ]);
 
   private readonly operatorId = computed(() => (this.operator() === ALL ? null : this.operator()));
