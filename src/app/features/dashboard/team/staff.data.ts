@@ -54,21 +54,3 @@ export function coverageByPoste(
     })
     .filter((c) => c.total > 0);
 }
-
-export interface TeamActivity {
-  readonly line: PlanLine;
-  readonly who: string;
-}
-
-/** Prochaines activités de toute l'équipe (en cours ou à venir), de la plus proche à la plus lointaine. */
-export function upcomingTeam(
-  entries: readonly StaffEntry[],
-  today: string,
-  limit: number,
-): TeamActivity[] {
-  return entries
-    .flatMap((entry) => entry.lines.map((line) => ({ line, who: entry.name })))
-    .filter(({ line }) => line.endDate >= today)
-    .sort((a, b) => a.line.date.localeCompare(b.line.date) || a.who.localeCompare(b.who, 'fr'))
-    .slice(0, limit);
-}
