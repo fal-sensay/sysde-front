@@ -215,3 +215,4 @@ Points ouverts : l'anomalie est-elle calculée par le mobile ou par le back ? se
 | 27/12/2026 | Plantations du contrôleur ordinaire et du moniteur : seules celles de leurs sections (`GET /plantations`, `GET /plantations/{id}`), liste « Section » en haut à droite de la page. |
 | 27/12/2026 | Onglet Planning › Réalisation retiré du front : aucun endpoint ne change (le suivi sert le Reporting). |
 | 28/12/2026 | Reporting national (administrateur) calqué sur celui du contrôleur ordinaire : filtres Période / Opérateur / Poste, 4 chiffres, cartes par famille, tableau par opérateur et détail ; nouvel appel `GET /reporting/national/analyse`. Le bandeau « rapports mensuels » et le graphique « Taux par opérateur » disparaissent. |
+| 28/12/2026 | Reporting national : `/reporting/national/synthese`, `/operateurs` et `/analyse` comptent désormais le chef secteur (CS) ; dashboard administrateur et reporting concordent. |
