@@ -17,6 +17,7 @@ import { PlantationsApi } from '../../plantations/data/plantations.api';
 import { PlanningApi } from '../../planning/data/planning.api';
 import { buildDepartmentView, type BreakdownRow } from '../../reporting/data/department-analysis';
 import { ReportingApi } from '../../reporting/data/reporting.api';
+import type { NationalReport } from '../../reporting/data/synthesis';
 import type { AnnualPlan } from '../../planning/data/planning.models';
 import { RealisationApi } from '../../planning/data/realisation.api';
 import type { TechnicianTracking } from '../../planning/data/realisation.models';
@@ -44,8 +45,15 @@ import {
   type LateRow,
   type ReviewRow,
 } from '../data/dashboard.sector';
+import { nationalView } from '../data/dashboard.national';
 import { lateByMonth, ownKpis } from '../data/dashboard.own';
-import { areaBySector, areaByLot, totalArea, type LotArea } from '../data/dashboard.plantations';
+import {
+  areaByLot,
+  areaByOperator,
+  areaBySector,
+  totalArea,
+  type LotArea,
+} from '../data/dashboard.plantations';
 import { daysUntil, lastMonths, latest, share, variation } from '../data/dashboard.calculations';
 import {
   DEFAULT_PERIOD,
@@ -123,6 +131,8 @@ export class DashboardStore {
     submitted: number;
     families: readonly BreakdownRow[];
   }>({ rows: [], submitted: 0, families: [] });
+  /** Administrateur : synthèse nationale du Reporting (programme de l'année, par mois et par opérateur) ; nulle tant qu'elle n'est pas lue. */
+  private readonly _national = signal<NationalReport | null>(null);
   /** Opérateurs techniques proposés à l'administrateur ; liste de repli tant que le référentiel n'est pas chargé. */
   private readonly _operators = signal<readonly string[]>(FILTER_OPERATORS);
 
@@ -228,15 +238,16 @@ export class DashboardStore {
       hectares: 'HECTARES',
     };
     const shown = all.filter((k) => !unavailable.has(hidden[k.id] ?? ''));
+    if (this.organismActivities()) {
+      return this.nationalKpis();
+    }
     if (this.sectorPlantations()) {
       return [...this.sectorKpis(), ...shown.filter((k) => k.id !== 'visits')];
     }
     if (this.departmentActivities()) {
       return [...this.departmentKpis(), ...shown.filter((k) => k.id !== 'visits')];
     }
-    return this.profile().id === 'organisme' && !this.hasProduction()
-      ? [...shown, ...this.organismKpis()]
-      : shown;
+    return shown;
   });
 
   /**
@@ -299,52 +310,12 @@ export class DashboardStore {
   }
 
   /**
-   * Administrateur (sans production, planteurs ni hectares du back) : trois indicateurs à la suite des visites réalisées, sur le
-   * mois en cours : visites planifiées, visites en retard et superficie encadrée (plantations vivantes, de l'opérateur choisi).
+   * Administrateur (sans production, planteurs ni hectares du back) : les quatre cartes du contrôleur ordinaire (taux de
+   * réalisation, activités prévues, réalisées, en retard) sur toutes les activités des opérateurs, ou de celui qu'il a choisi.
    */
-  private organismKpis(): readonly KpiView[] {
-    const visits = this._data()?.visits;
-    const operator = this._operator();
-    const area = totalArea(
-      areaByLot(
-        this._plantations().filter((p) => operator === ALL_OPERATORS || p.operator === operator),
-      ),
-    );
-    return [
-      {
-        id: 'organism-planned',
-        label: 'Visites planifiées',
-        value: formatInteger(visits?.planned ?? 0),
-        delta: null,
-        icon: 'calendar',
-        tone: 'green',
-        trend: [],
-        hint: 'Restant à faire ce mois-ci',
-      },
-      {
-        id: 'organism-late',
-        label: 'Visites en retard',
-        value: formatInteger(visits?.postponed ?? 0),
-        delta: null,
-        icon: 'alert',
-        tone: (visits?.postponed ?? 0) > 0 ? 'red' : 'green',
-        trend: [],
-        hint: 'À rattraper en priorité',
-      },
-      {
-        id: 'organism-area',
-        label: 'Superficie encadrée',
-        value: `${formatDecimal(area.total)} ha`,
-        delta: null,
-        icon: 'map',
-        tone: 'violet',
-        trend: [],
-        hint:
-          operator === ALL_OPERATORS
-            ? 'Plantations de tous les opérateurs'
-            : `Plantations de ${operator}`,
-      },
-    ];
+  private nationalKpis(): readonly KpiView[] {
+    const view = this.national();
+    return view ? ownKpis(view.months, view.late, this.clock.now().getMonth()) : [];
   }
 
   private sectorKpis(): readonly KpiView[] {
@@ -359,6 +330,42 @@ export class DashboardStore {
    * Chef secteur sans production : le graphique montre les activités de son propre planning, prévues et réalisées, sur
    * toute l'année (janvier à décembre), et non les visites du secteur ; la période ne s'applique pas.
    */
+  /** Administrateur sans production : le dashboard suit le programme des opérateurs (activités), pas les visites. */
+  readonly organismActivities = computed(
+    () => this.profile().id === 'organisme' && !this.hasProduction(),
+  );
+  /** Vue nationale limitée à l'opérateur choisi dans la liste (tous par défaut). */
+  private readonly national = computed(() => {
+    const report = this._national();
+    if (!report) {
+      return null;
+    }
+    const acronym = this._operator();
+    const id =
+      acronym === ALL_OPERATORS
+        ? null
+        : (report.operators.find((o) => o.acronym === acronym)?.id ?? '');
+    return nationalView(report, id);
+  });
+  /** Avancement du programme de l'année de l'administrateur (réalisées, en retard, restantes, en %). */
+  readonly nationalProgress = computed(() => this.national()?.progress ?? null);
+  readonly nationalProgressSubheading = computed(() => {
+    const progress = this.national()?.progress;
+    const year = this.clock.now().getFullYear();
+    return progress && progress.planned > 0
+      ? `${progress.percent.done} % du programme ${year} réalisé`
+      : `Aucune activité au programme ${year}`;
+  });
+  /** Un opérateur par ligne (taux du programme de l'année, les plus en retard d'abord). */
+  readonly nationalOperatorRows = computed(() => this.national()?.operators ?? []);
+  /** Superficie par opérateur, limitée à l'opérateur choisi. */
+  readonly operatorAreas = computed<readonly LotArea[]>(() => {
+    const operator = this._operator();
+    return areaByOperator(
+      this._plantations().filter((p) => operator === ALL_OPERATORS || p.operator === operator),
+    );
+  });
+  readonly operatorAreaTotals = computed(() => totalArea(this.operatorAreas()));
   /** Le chef secteur voit, à la place de l'anneau des visites, la superficie de son secteur par lot. */
   readonly sectorPlantations = computed(() => this.profile().id === 'secteur');
   /** Avancement du planning du chef secteur (réalisées, en retard, restantes, en %), à la place des échéances. */
@@ -395,7 +402,10 @@ export class DashboardStore {
   readonly sectorAreaTotals = computed(() => totalArea(this.sectorAreas()));
   readonly areaTotals = computed(() => totalArea(this.lotAreas()));
 
-  readonly ownActivities = computed(() => this.profile().id === 'secteur' && !this.hasProduction());
+  /** Graphique des activités prévues et réalisées (chef secteur, administrateur) plutôt que des visites ni de la production. */
+  readonly ownActivities = computed(
+    () => (this.profile().id === 'secteur' && !this.hasProduction()) || this.organismActivities(),
+  );
   /** Chef de département sans production : le graphique s'intitule « Activités par mois » (ses données restent celles du tableau de bord). */
   private readonly departmentActivities = computed(
     () => this.profile().id === 'operateur' && !this.hasProduction(),
@@ -414,6 +424,11 @@ export class DashboardStore {
     }
     if (this.departmentActivities()) {
       return 'Activités validées, prévues et réalisées, sur les derniers mois';
+    }
+    if (this.organismActivities()) {
+      const scope =
+        this._operator() === ALL_OPERATORS ? 'tous opérateurs' : `opérateur ${this._operator()}`;
+      return `Activités prévues et réalisées au programme ${this.clock.now().getFullYear()}, ${scope}`;
     }
     return this.ownActivities()
       ? `Activités prévues et réalisées au planning ${this.clock.now().getFullYear()}`
@@ -446,7 +461,8 @@ export class DashboardStore {
   readonly chartSeries = computed<readonly AreaSeries[]>(() => {
     if (this.ownActivities()) {
       const months =
-        this._ownMonths() ?? SHORT_MONTHS.map((_, i) => ({ month: i + 1, planned: 0, done: 0 }));
+        (this.organismActivities() ? this.national()?.months : this._ownMonths()) ??
+        SHORT_MONTHS.map((_, i) => ({ month: i + 1, planned: 0, done: 0 }));
       return [
         { name: 'Prévues', tone: 'violet', values: months.map((m) => m.planned) },
         { name: 'Réalisées', tone: 'green', values: months.map((m) => m.done) },
@@ -524,6 +540,18 @@ export class DashboardStore {
       .list()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ next: (list) => this._plantations.set(list), error: () => undefined });
+  }
+
+  /** Administrateur : synthèse nationale de l'année (une lecture par mois, comme le Reporting national). */
+  private loadNational(): void {
+    this.injector
+      .get(ReportingApi)
+      .national()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (report) => this._national.set(report),
+        error: () => this._national.set(null),
+      });
   }
 
   /** Planning du chef secteur : ses activités de l'année, prévues et réalisées par mois. */
@@ -650,6 +678,9 @@ export class DashboardStore {
           if (data.sectors) {
             this._sectors.set(data.sectors);
           }
+          if (this.organismActivities()) {
+            this.loadNational();
+          }
         },
         error: () => undefined,
       });
@@ -679,6 +710,9 @@ export class DashboardStore {
           if (data.sectors) {
             this._sectors.set(data.sectors);
           }
+          if (this.organismActivities()) {
+            this.loadNational();
+          }
           this._status.set('ready');
         },
         error: (error: unknown) => {
@@ -695,7 +729,10 @@ export class DashboardStore {
 
   setOperator(operator: string): void {
     this._operator.set(operator);
-    this.load();
+    // Le programme national est déjà lu : le choix de l'opérateur ne fait que filtrer, sans relire une synthèse par mois.
+    if (!this.organismActivities()) {
+      this.load();
+    }
   }
 
   setPeriod(period: PeriodId): void {

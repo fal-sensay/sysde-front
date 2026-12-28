@@ -27,13 +27,13 @@ const LABEL: Readonly<Record<RateTone, string>> = {
   imports: [StatusPillComponent],
   template: `
     @if (rows().length === 0) {
-      <p class="empty">Aucun secteur à afficher.</p>
+      <p class="empty">Aucun {{ firstColumn().toLowerCase() }} à afficher.</p>
     } @else {
       <div class="scroll">
         <table>
           <thead>
             <tr>
-              <th scope="col">Secteur</th>
+              <th scope="col">{{ firstColumn() }}</th>
               <th scope="col">Réalisation</th>
               <th scope="col" class="num">Taux</th>
               <th scope="col" class="num">Retards</th>
@@ -213,6 +213,8 @@ const LABEL: Readonly<Record<RateTone, string>> = {
 })
 export class SectorProgramsComponent {
   readonly rows = input.required<readonly SectorProgramRow[]>();
+  /** Intitulé de la première colonne : « Secteur » (chef de département) ou « Opérateur » (administrateur). */
+  readonly firstColumn = input('Secteur');
 
   protected readonly tone = TONE;
   protected readonly label = LABEL;

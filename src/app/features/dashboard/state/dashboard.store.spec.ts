@@ -60,6 +60,7 @@ function setup(
         provide: ReportingApi,
         useValue: {
           department: () => of({ today: '2026-10-15', sectors: [], months: {} }),
+          national: () => of({ today: '2026-10-15', operators: [], months: {} }),
           departmentAnalysis: () => of({ sectorId: 's', lots: [1], cells: [] }),
         },
       },
@@ -130,19 +131,72 @@ describe('DashboardStore', () => {
       unavailable: ['PRODUCTION', 'PLANTEURS', 'HECTARES', 'RAPPORTS'],
     });
 
-    it("n'affiche que le taux de visites et les indicateurs d'organisme, sans « 0 » trompeur", () => {
+    it("administrateur : quatre cartes d'activités, comme le contrôleur ordinaire, sans « 0 » trompeur", () => {
       const store = setup(of(FROM_BACK));
       store.load();
-      expect(store.kpis().map((k) => k.id)).toEqual([
-        'visits',
-        'organism-planned',
-        'organism-late',
-        'organism-area',
-      ]);
+      expect(store.kpis().map((k) => k.id)).toEqual(['rate', 'planned', 'done', 'late']);
     });
 
-    it('montre les visites par mois à la place de la production', () => {
+    it('administrateur : le graphique montre les activités par mois, tous opérateurs', () => {
       const store = setup(of(FROM_BACK));
+      store.load();
+      expect(store.hasProduction()).toBe(false);
+      expect(store.organismActivities()).toBe(true);
+      expect(store.chartHeading()).toBe('Activités par mois');
+      expect(store.chartSubheading()).toBe(
+        'Activités prévues et réalisées au programme 2026, tous opérateurs',
+      );
+      expect(store.chartUnit()).toBe('activités');
+      expect(store.chartLabels()).toHaveLength(12);
+      expect(store.chartSeries().map((s) => s.name)).toEqual(['Prévues', 'Réalisées']);
+    });
+
+    it('administrateur : lit le programme dans la synthèse nationale et filtre par opérateur sans la relire', () => {
+      let reads = 0;
+      const row = (id: string, planned: number, done: number, late: number) => ({
+        id,
+        planned,
+        done,
+        late,
+        toCheck: 0,
+      });
+      const operator = (id: string, acronym: string) => ({
+        id,
+        acronym,
+        name: acronym,
+        sectors: 1,
+        collaborators: 1,
+        plans: { validated: 0, submitted: 0, draft: 0 },
+      });
+      const store = setup(of(FROM_BACK), 'admin', [
+        {
+          provide: ReportingApi,
+          useValue: {
+            national: () => {
+              reads++;
+              return of({
+                today: '2026-10-15',
+                operators: [operator('a', 'SAPH'), operator('b', 'SOGB')],
+                months: { '2026-10': [row('a', 10, 8, 1), row('b', 10, 2, 5)] },
+              });
+            },
+          },
+        },
+      ]);
+      store.load();
+      expect(reads).toBe(1);
+      expect(store.nationalProgress()?.planned).toBe(20);
+      expect(store.nationalProgress()?.percent).toEqual({ done: 50, late: 30, remaining: 20 });
+      expect(store.nationalProgressSubheading()).toBe('50 % du programme 2026 réalisé');
+      expect(store.nationalOperatorRows().map((r) => r.name)).toEqual(['SOGB', 'SAPH']);
+      store.setOperator('SAPH');
+      expect(reads).toBe(1);
+      expect(store.nationalProgress()?.planned).toBe(10);
+      expect(store.nationalOperatorRows().map((r) => r.name)).toEqual(['SAPH']);
+    });
+
+    it('supervision : montre les visites par mois à la place de la production', () => {
+      const store = setup(of(FROM_BACK), 'su');
       store.load();
       expect(store.hasProduction()).toBe(false);
       expect(store.chartHeading()).toBe('Visites par mois');
