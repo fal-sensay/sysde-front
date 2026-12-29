@@ -135,10 +135,7 @@ export class UserDialog extends EntityDialog<User, UserInput> {
     ],
     lastName: [this.item?.lastName ?? '', [Validators.required, Validators.maxLength(80)]],
     firstName: [this.item?.firstName ?? '', [Validators.required, Validators.maxLength(80)]],
-    email: [
-      this.item?.email ?? '',
-      [Validators.required, Validators.email, (c: AbstractControl) => this.emailTaken(c)],
-    ],
+    email: [this.item?.email ?? '', [Validators.email, (c: AbstractControl) => this.emailTaken(c)]],
     phone: [this.item?.phone ?? '', Validators.pattern(PHONE)],
     operatorId: [{ value: this.item?.operatorId ?? this.own()?.id ?? '', disabled: true }],
     poste: [(this.item?.poste ?? '') as Poste | '', Validators.required],

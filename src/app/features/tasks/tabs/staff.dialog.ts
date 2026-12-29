@@ -281,10 +281,7 @@ export class StaffDialog extends EntityDialog<User, UserInput> {
   protected readonly form = this.fb.group({
     lastName: [this.item?.lastName ?? '', [Validators.required, Validators.maxLength(80)]],
     firstName: [this.item?.firstName ?? '', [Validators.required, Validators.maxLength(80)]],
-    email: [
-      this.item?.email ?? '',
-      [Validators.required, Validators.email, (c: AbstractControl) => this.emailTaken(c)],
-    ],
+    email: [this.item?.email ?? '', [Validators.email, (c: AbstractControl) => this.emailTaken(c)]],
     phone: [this.item?.phone ?? '', Validators.pattern(PHONE)],
     operatorId: [this.item?.operatorId ?? this.scope.operator()?.id ?? '', Validators.required],
     poste: [
